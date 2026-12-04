@@ -1,0 +1,3 @@
+t3  slm:Qwen3-1.7B:p1:rev                    acc=0.777 macroF1=0.774 ECE=0.214 p50=2813ms p95=3398ms tok=214 mass=1.00
+t4  slm:Qwen3-1.7B:p1:rev                    acc=0.480 macroF1=0.482 ECE=0.493 p50=2298ms p95=2677ms tok=172 mass=1.00
+META {"model": "Qwen/Qwen3-1.7B", "variant": "p1", "order": "rev", "load_seconds": 19.241814900073223, "load_rss_mb": 2862.91968, "first_inference_s": 4.192846499965526, "threads": 8}

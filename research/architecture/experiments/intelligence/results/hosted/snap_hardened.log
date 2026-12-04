@@ -1,0 +1,6 @@
+t1  hosted:subq-snap-1.2:hardened          acc=0.962 macroF1=0.954 P+=0.90 R+=0.97 ECE=0.029 p50=303ms p95=348ms tok_in=304 tok_out=0 err=0 retries=0
+t2  hosted:subq-snap-1.2:hardened          acc=0.929 macroF1=0.929 P+=0.87 R+=1.00 ECE=0.034 p50=303ms p95=337ms tok_in=242 tok_out=0 err=0 retries=0
+t3  hosted:subq-snap-1.2:hardened          acc=0.928 macroF1=0.927 ECE=0.050 p50=309ms p95=336ms tok_in=284 tok_out=0 err=0 retries=0
+t4  hosted:subq-snap-1.2:hardened          acc=0.944 macroF1=0.939 P+=0.95 R+=0.98 ECE=0.035 p50=307ms p95=351ms tok_in=229 tok_out=0 err=0 retries=0
+t5  hosted:subq-snap-1.2:hardened          acc=0.815 macroF1=0.811 P+=1.00 R+=0.88 ECE=0.131 p50=308ms p95=352ms tok_in=229 tok_out=0 err=0 retries=0
+t6  hosted:subq-snap-1.2:hardened          acc=0.950 macroF1=0.959 ECE=0.043 p50=307ms p95=355ms tok_in=221 tok_out=0 err=0 retries=0

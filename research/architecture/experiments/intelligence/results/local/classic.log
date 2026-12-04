@@ -1,0 +1,57 @@
+t1  rules:explicit_mention_or_reply            acc=0.785 macroF1=0.653 P+=0.85 R+=0.30
+t1  rules:explicit+keyword_overlap             acc=0.692 macroF1=0.648 P+=0.47 R+=0.59
+t1  hybrid:rules+emb_threshold[all-MiniLM-L6-v2] acc=0.785 macroF1=0.697 P+=0.70 R+=0.43 ECE=0.114
+t1  hybrid:rules+emb_LR[all-MiniLM-L6-v2]      acc=0.777 macroF1=0.666 P+=0.72 R+=0.35 ECE=0.034
+t1  hybrid:rules+emb_threshold[bge-small-en-v1.5] acc=0.762 macroF1=0.652 P+=0.65 R+=0.35 ECE=0.079
+t1  hybrid:rules+emb_LR[bge-small-en-v1.5]     acc=0.792 macroF1=0.689 P+=0.78 R+=0.38 ECE=0.070
+t1  hybrid:rules+emb_threshold[bge-base-en-v1.5] acc=0.762 macroF1=0.643 P+=0.67 R+=0.32 ECE=0.085
+t1  hybrid:rules+emb_LR[bge-base-en-v1.5]      acc=0.769 macroF1=0.667 P+=0.67 R+=0.38 ECE=0.087
+t1  hybrid:rules+crossenc_LR[ms-marco-MiniLM-L6-v2] acc=0.777 macroF1=0.666 P+=0.72 R+=0.35 ECE=0.033
+t1  hybrid:rules+crossenc_LR[bge-reranker-base] acc=0.792 macroF1=0.680 P+=0.81 R+=0.35 ECE=0.063
+t1  hybrid:rules+nli_zeroshot@0.5              acc=0.746 macroF1=0.668 P+=0.57 R+=0.46 ECE=0.141
+t1  hybrid:rules+nli_zeroshot_LR               acc=0.777 macroF1=0.656 P+=0.75 R+=0.32 ECE=0.058
+--- t1 done in 115.2s
+t2  rules:keyword_overlap_threshold            acc=0.646 macroF1=0.646 P+=0.61 R+=0.68 ECE=0.071
+t2  lexical:tfidf_cosine_threshold             acc=0.735 macroF1=0.733 P+=0.72 R+=0.72 ECE=0.202
+t2  emb:cosine_threshold[all-MiniLM-L6-v2]     acc=0.637 macroF1=0.637 P+=0.60 R+=0.66 ECE=0.090
+t2  emb:cosine_threshold[bge-small-en-v1.5]    acc=0.655 macroF1=0.655 P+=0.61 R+=0.72 ECE=0.142
+t2  emb:cosine_threshold[bge-base-en-v1.5]     acc=0.611 macroF1=0.610 P+=0.58 R+=0.62 ECE=0.092
+t2  crossenc:threshold[ms-marco-MiniLM-L6-v2]  acc=0.743 macroF1=0.740 P+=0.67 R+=0.91 ECE=0.250
+t2  crossenc:threshold[bge-reranker-base]      acc=0.681 macroF1=0.679 P+=0.62 R+=0.81 ECE=0.186
+t2  nli:zeroshot@0.5                           acc=0.611 macroF1=0.591 P+=0.55 R+=0.89 ECE=0.210
+t2  nli:zeroshot_threshold                     acc=0.575 macroF1=0.574 P+=0.54 R+=0.68 ECE=0.047
+t2  hybrid:all_features_LR                     acc=0.655 macroF1=0.651 P+=0.65 R+=0.58 ECE=0.085
+--- t2 done in 52.7s
+t3  rules:regex_cascade                        acc=0.525 macroF1=0.544
+t3  classical:tfidf_LR(5fold)                  acc=0.532 macroF1=0.514 ECE=0.198
+t3  emb:frozen_LR(5fold)[all-MiniLM-L6-v2]     acc=0.403 macroF1=0.408 ECE=0.294
+t3  emb:frozen_LR(5fold)[bge-small-en-v1.5]    acc=0.511 macroF1=0.517 ECE=0.205
+t3  emb:frozen_LR(5fold)[bge-base-en-v1.5]     acc=0.576 macroF1=0.589 ECE=0.182
+t3  nli:zeroshot_argmax                        acc=0.633 macroF1=0.626 ECE=0.204
+t3  emb:frozen_LR_with_context(5fold)[bge-small-en-v1.5] acc=0.504 macroF1=0.511 ECE=0.258
+--- t3 done in 74.3s
+t4  rules:overlap+negation/number_mismatch     acc=0.352 macroF1=0.351 P+=0.38 R+=0.14
+t4  nli:deberta-v3-small_contradiction+emb_relatedness acc=0.520 macroF1=0.423 P+=0.58 R+=0.63
+t4  nli:bidirectional_contradiction_threshold+emb acc=0.528 macroF1=0.411 P+=0.62 R+=0.61
+t4  nli:zeroshot_v2c@0.5+emb                   acc=0.376 macroF1=0.266 P+=0.00 R+=0.00
+t4  hybrid:nli+emb+rules_LR(5fold)             acc=0.544 macroF1=0.516 P+=0.55 R+=0.68 ECE=0.109
+t4  emb:pair_LR(5fold)[all-MiniLM-L6-v2]       acc=0.344 macroF1=0.309 P+=0.36 R+=0.47 ECE=0.453
+t4  emb:pair_LR(5fold)[bge-small-en-v1.5]      acc=0.328 macroF1=0.302 P+=0.39 R+=0.46 ECE=0.469
+--- t4 done in 31.6s
+t5  lexical:tfidf_two_thresholds               acc=0.261 macroF1=0.261 P+=0.29 R+=0.24
+t5  emb:cosine_two_thresholds[all-MiniLM-L6-v2] acc=0.435 macroF1=0.377 P+=0.41 R+=0.85
+t5  emb:cosine_two_thresholds[bge-small-en-v1.5] acc=0.467 macroF1=0.427 P+=0.41 R+=0.85
+t5  emb:cosine_two_thresholds[bge-base-en-v1.5] acc=0.370 macroF1=0.343 P+=0.36 R+=0.64
+t5  crossenc:two_thresholds[bge-reranker-base] acc=0.500 macroF1=0.488 P+=0.46 R+=0.70
+t5  nli:bidirectional_entailment_two_thresholds acc=0.457 macroF1=0.440 P+=0.45 R+=0.70
+t5  hybrid:lexical+emb+ce+nli_LR(5fold)        acc=0.543 macroF1=0.538 P+=0.67 R+=0.67 ECE=0.116
+--- t5 done in 42.8s
+t6  rules:keyword_overlap_argmax               acc=0.325 macroF1=0.322
+t6  emb:argmax+none_threshold[all-MiniLM-L6-v2] acc=0.600 macroF1=0.634
+t6  emb:argmax+none_threshold[bge-small-en-v1.5] acc=0.517 macroF1=0.549
+t6  emb:argmax+none_threshold[bge-base-en-v1.5] acc=0.617 macroF1=0.677
+t6  crossenc:argmax+none_threshold[ms-marco-MiniLM-L6-v2] acc=0.567 macroF1=0.620
+t6  crossenc:argmax+none_threshold[bge-reranker-base] acc=0.525 macroF1=0.578
+t6  nli:zeroshot_argmax+none@0.5               acc=0.183 macroF1=0.083
+t6  nli:zeroshot_argmax+none_threshold         acc=0.600 macroF1=0.633
+--- t6 done in 117.1s

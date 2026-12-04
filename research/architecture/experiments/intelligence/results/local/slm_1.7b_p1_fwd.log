@@ -1,0 +1,7 @@
+t1  slm:Qwen3-1.7B:p1:fwd                    acc=0.354 macroF1=0.322 ECE=0.597 p50=5361ms p95=8342ms tok=234 mass=1.00
+t2  slm:Qwen3-1.7B:p1:fwd                    acc=0.504 macroF1=0.390 ECE=0.490 p50=4243ms p95=5944ms tok=177 mass=1.00
+t3  slm:Qwen3-1.7B:p1:fwd                    acc=0.712 macroF1=0.704 ECE=0.269 p50=4404ms p95=6652ms tok=214 mass=1.00
+t4  slm:Qwen3-1.7B:p1:fwd                    acc=0.424 macroF1=0.355 ECE=0.516 p50=2923ms p95=3870ms tok=172 mass=1.00
+t5  slm:Qwen3-1.7B:p1:fwd                    acc=0.337 macroF1=0.224 ECE=0.611 p50=2899ms p95=3726ms tok=172 mass=1.00
+t6  slm:Qwen3-1.7B:p1:fwd                    acc=0.608 macroF1=0.629 ECE=0.363 p50=2887ms p95=3735ms tok=166 mass=1.00
+META {"model": "Qwen/Qwen3-1.7B", "variant": "p1", "order": "fwd", "load_seconds": 31.55413750000298, "load_rss_mb": 1572.036608, "first_inference_s": 19.5063370000571, "threads": 4}

@@ -1,0 +1,3 @@
+t1  slm:Qwen3-0.6B:p2:fwd                    acc=0.715 macroF1=0.417 ECE=0.189 p50=2109ms p95=3178ms tok=238 mass=1.00
+t2  slm:Qwen3-0.6B:p2:fwd                    acc=0.531 macroF1=0.347 ECE=0.280 p50=1414ms p95=1998ms tok=157 mass=1.00
+META {"model": "Qwen/Qwen3-0.6B", "variant": "p2", "order": "fwd", "load_seconds": 21.051485900068656, "load_rss_mb": 1664.73728, "first_inference_s": 2.7234143000096083, "threads": 4}

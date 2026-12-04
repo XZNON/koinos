@@ -1,0 +1,52 @@
+# Decision log
+
+**Approved** records explicit product direction. A **working agreement** is a direction accepted for the next research walkthrough. **Proposed** records a candidate that still needs a product decision or validation.
+
+## Approved product decisions
+
+| ID | Decision |
+| --- | --- |
+| D01 | Build a unified organizational workspace for people and agents, with project and team collaboration, assignments to individual engineers, and access to the relevant room or conversation as allowed. Keep Codegeist small and make the platform extensible beyond Atlassian. |
+| D02 | Support private rooms with one or more other users and selected agents. Support ask-only, direct context access, and both for permissioned agent collaboration. Connected tools should be usable from Koinos. |
+| D03 | Support both an authorized temporary take-the-wheel handover and full session transfer to another user who may never have participated. The user accepted the temporary control-lease approach, and asked for personal and room sessions to carry their history and working context. |
+| D04 | Give rooms watchers that observe, maintain context, propagate relevant changes in both directions and intervene when work conflicts with established decisions or cross-team dependencies. Support resolution and overrides where policy permits. |
+| D05 | Support human-to-team, human-to-person through their agent, and autonomous agent-to-agent delegation. Monitor assignments against team or room responsibility and skills. |
+| D06 | Include a simple native task manager as a local source of truth and fallback. Leverage Jira and other connected tools for their work rather than requiring agents to keep task state in memory. |
+| D07 | Reuse a single open-source full harness selected for fit and delivery speed. Consider reusing source directly. Keep watchers and other non-interactive system work in a separate lightweight agent class. |
+| D08 | Prioritize context fundamentals as core MVP research, including persistence, chunking, visibility, routing, distribution and control. Preserve the broader roadmap and consider Atlassian apps and separate prize opportunities. |
+| D09 | Use Markdown first for human- and agent-readable context. Research will determine which records are authoritative in files and which storage, indexing and update mechanisms support them. |
+| D10 | Give each participating agent, room lead and delegated worker a durable way to discover the current direction, its responsibilities and relevant changes. The exact file name, scope hierarchy, ownership and refresh mechanism remain research questions. |
+| D11 | Keep Koinos multipurpose. A room can support ordinary multiplayer conversation as well as organized work across domains. |
+| D12 | A main agent or room agent with delegation authority can spawn subagents. Give each worker the permitted context necessary for its task, and apply the same scope checks to further delegation. |
+| D13 | Make the graphical workspace the primary Koinos experience. People can participate in shared rooms, talk to the same agent and complete the Codegeist walkthrough through the UI. |
+| D14 | A backup reviewer with permission both to clear an editorial hold and to publish may do both. They record why they cleared the hold, then separately confirm sending. The disclosure owner authorizes release to guests. |
+| D15 | After a full session transfer, a current publisher must give fresh approval for each pending send, even when the draft and recipients are identical to those previously approved. |
+| D16 | Give each promised result a named owner, who can be a person or an agent. Contributors can own distinct pieces. Within its team responsibilities, an agent can accept routine work, coordinate contributors and sign off when the agreed criteria are met. Route unresolved conflicts to the appropriate reviewer. |
+| D17 | Ordinary work can proceed without special permission or a task-by-task approval. Apply existing access automatically when protected resources are involved. Ask for a decision at the specific step that needs new authority or explicit approval. |
+| D18 | The master agent in each session or room monitors its tasks and subagents and directs a restart or reassignment when needed. Run one agent at a time on each atomic task. Its replacement receives the relevant working context so it can continue the same task. [Worker recovery](WORKER-RECOVERY.md) |
+| D19 | When Koinos cannot tell whether an approved Jira comment was posted, the agent gives notifying the user top priority. Explain what happened, say that sending again may post a duplicate, and offer the publisher the choice to retry. |
+
+## Working agreements from the walkthroughs
+
+| Topic | Direction to carry forward | Still to settle |
+| --- | --- | --- |
+| Sharing task responsibility | Use the Checkout-to-QA case to exercise D16–D18 across people and agents. | Which checks are routine for each team, and how quickly the runtime can confirm a stop and restore the latest reliable checkpoint. [Delegated QA](DELEGATED-QA.md) |
+| Recovering an atomic task | Working agreement, December 3, 2026. The room master directs recovery. Once the runtime confirms the old worker stopped, its replacement resumes the same task from saved context and evidence. Each attempt has a number so only the current worker can close the task. | Verify stop confirmation, checkpoint restoration and handling of late results in the demo. [Worker recovery](WORKER-RECOVERY.md) |
+| Updating shared work | Review the current artifact alongside the change and any replacement draft. Check which details depend on the changed fact. The findings determine whether to edit a line, revise a section or rewrite. | Whether the room agent reviews its own draft, delegates the check, or uses a different method for larger documents. [Room handoffs](ROOM-HANDOFFS.md) |
+| Two people addressing the same agent | Use the room-chat walkthrough as the working baseline. Each question keeps its author and visible reply. Start ordinary questions in room arrival order. Let independent work proceed when a request is waiting. Relevant shared context can inform a follow-up, while proposals remain distinguishable from approved facts. | Test ambiguous replies, concurrent updates and waiting time with two accounts. Exact queue and UI behavior remain provisional. [Room chat](ROOM-CHAT.md) |
+
+## Provisional architecture and scope
+
+| ID | Candidate | Decision still needed |
+| --- | --- | --- |
+| P01 | Shared, scoped, versioned context units plus retained original evidence, an event history and current views. PostgreSQL is an initial candidate, with hybrid retrieval or pgvector if evidence supports it. | Representation, granularity, retention, and physical storage. |
+| P02 | Dynamic Context Compiler with pinned constraints, permission-aware retrieval and versioned freshness. Hybrid push of scoped change signals and pull of authorized content. | Context contract, labeling, ranking, cache and revocation behavior. |
+| P03 | Event-driven Daemons, model-assisted conflict detection and deterministic policy enforcement. | Category name, event and action gates, exceptions, and override authority. |
+| P04 | OpenCode as the leading full harness, with selected source reuse or a limited fork. Pi is the fallback candidate. | Verify source, license notices, modification cost, runtime overhead and speed to integrate. The earlier two-harness idea was superseded by D07. |
+| P05 | Preserve a session's identity and authorized work state through transfer at a safe checkpoint. Resolve any non-transferable material explicitly before claiming complete transfer. | Grant rules, artifact and tool-state portability, and how in-flight work is handled. |
+| P06 | Assign authority per task field, with Koinos owning native tasks and task execution state and Jira owning Jira issue fields. Keep a reconciled workspace view. | Confirm the precise boundary and fallback behavior during Jira outages or delays. |
+| P07 | Forge interface with Forge Remote for isolated execution. Jira and Confluence are the leading integrations. Rovo, Teamwork Graph, MCP and Bitbucket are conditional. | Validate installation, access, current rules and the smallest viable demo. |
+| P08 | Record which approved decision revision informed a draft. Use the link to find affected work, then use scoped search for missing evidence. | Compare this with search alone. Measure missed indirect changes, retrieval time and text read before choosing an index or graph store. |
+| P09 | Release a private answer to a named audience. An editor can pause a pending send, and a designated publisher confirms the exact draft and recipients. A temporary control lease alone grants no publication rights. | Decide who grants each permission, appoints backup reviewers and handles revoked access. D14 and D15 govern dual-role reviewers and pending sends after full transfer. [Session handoffs](SESSION-HANDOFFS.md) |
+
+[Hackathon Idea Link](https://chatgpt.com/c/6b03dad7-afb4-83ee-ad67-0d9930324742) · [Architecture proposals](ARCHITECTURE-PROPOSALS.md)

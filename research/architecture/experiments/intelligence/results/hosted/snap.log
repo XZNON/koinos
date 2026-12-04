@@ -1,0 +1,19 @@
+t1  hosted:subq-snap-1.2:direct            acc=0.954 macroF1=0.945 P+=0.88 R+=0.97 ECE=0.024 p50=300ms p95=336ms tok_in=234 tok_out=0 err=0 retries=0
+t2  hosted:subq-snap-1.2:direct            acc=0.894 macroF1=0.894 P+=0.85 R+=0.94 ECE=0.039 p50=301ms p95=349ms tok_in=179 tok_out=0 err=0 retries=0
+t3  hosted:subq-snap-1.2:direct            acc=0.921 macroF1=0.918 ECE=0.031 p50=315ms p95=394ms tok_in=214 tok_out=0 err=0 retries=0
+t4  hosted:subq-snap-1.2:direct            acc=0.944 macroF1=0.939 P+=0.95 R+=0.98 ECE=0.036 p50=307ms p95=339ms tok_in=166 tok_out=0 err=0 retries=0
+t5  hosted:subq-snap-1.2:direct            acc=0.848 macroF1=0.847 P+=1.00 R+=0.88 ECE=0.132 p50=309ms p95=362ms tok_in=166 tok_out=0 err=0 retries=0
+t6  hosted:subq-snap-1.2:direct            acc=0.908 macroF1=0.913 ECE=0.053 p50=313ms p95=391ms tok_in=157 tok_out=0 err=0 retries=0
+t1  hosted:subq-snap-1.2:invert            acc=0.946 macroF1=0.937 P+=0.84 R+=1.00 ECE=0.036 p50=300ms p95=340ms tok_in=238 tok_out=0 err=0 retries=0
+t2  hosted:subq-snap-1.2:invert            acc=0.903 macroF1=0.903 P+=0.86 R+=0.94 ECE=0.047 p50=300ms p95=354ms tok_in=159 tok_out=0 err=0 retries=0
+t3  hosted:subq-snap-1.2:invert            acc=0.921 macroF1=0.918 ECE=0.031 p50=306ms p95=398ms tok_in=214 tok_out=0 err=0 retries=0
+t4  hosted:subq-snap-1.2:invert            acc=0.944 macroF1=0.939 P+=0.95 R+=0.98 ECE=0.036 p50=306ms p95=353ms tok_in=166 tok_out=0 err=0 retries=0
+t5  hosted:subq-snap-1.2:invert            acc=0.848 macroF1=0.847 P+=1.00 R+=0.88 ECE=0.132 p50=306ms p95=353ms tok_in=166 tok_out=0 err=0 retries=0
+t6  hosted:subq-snap-1.2:invert            acc=0.908 macroF1=0.913 ECE=0.053 p50=308ms p95=344ms tok_in=157 tok_out=0 err=0 retries=0
+t1  hosted:subq-snap-1.2:repeat            acc=0.954 macroF1=0.945 P+=0.88 R+=0.97 ECE=0.024 p50=302ms p95=346ms tok_in=234 tok_out=0 err=0 retries=0
+t2  hosted:subq-snap-1.2:repeat            acc=0.894 macroF1=0.894 P+=0.85 R+=0.94 ECE=0.039 p50=301ms p95=360ms tok_in=179 tok_out=0 err=0 retries=0
+t3  hosted:subq-snap-1.2:repeat            acc=0.921 macroF1=0.918 ECE=0.031 p50=309ms p95=373ms tok_in=214 tok_out=0 err=0 retries=0
+t4  hosted:subq-snap-1.2:repeat            acc=0.944 macroF1=0.939 P+=0.95 R+=0.98 ECE=0.036 p50=306ms p95=347ms tok_in=166 tok_out=0 err=0 retries=0
+t5  hosted:subq-snap-1.2:repeat            acc=0.848 macroF1=0.847 P+=1.00 R+=0.88 ECE=0.132 p50=306ms p95=338ms tok_in=166 tok_out=0 err=0 retries=0
+t6  hosted:subq-snap-1.2:repeat            acc=0.908 macroF1=0.913 ECE=0.053 p50=306ms p95=331ms tok_in=157 tok_out=0 err=0 retries=0
+t1  hosted:subq-snap-1.2:atomic            acc=0.962 macroF1=0.953 P+=0.92 R+=0.95 ECE=0.048 p50=303ms p95=365ms tok_in=349 tok_out=0 err=0 retries=0

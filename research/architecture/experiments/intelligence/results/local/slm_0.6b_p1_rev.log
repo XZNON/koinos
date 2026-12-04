@@ -1,0 +1,5 @@
+t3  slm:Qwen3-0.6B:p1:rev                    acc=0.532 macroF1=0.532 ECE=0.293 p50=1807ms p95=2474ms tok=214 mass=1.00
+t4  slm:Qwen3-0.6B:p1:rev                    acc=0.392 macroF1=0.328 ECE=0.540 p50=1491ms p95=1927ms tok=172 mass=1.00
+t5  slm:Qwen3-0.6B:p1:rev                    acc=0.380 macroF1=0.365 ECE=0.372 p50=1522ms p95=2079ms tok=172 mass=1.00
+t6  slm:Qwen3-0.6B:p1:rev                    acc=0.533 macroF1=0.566 ECE=0.269 p50=1487ms p95=2051ms tok=166 mass=1.00
+META {"model": "Qwen/Qwen3-0.6B", "variant": "p1", "order": "rev", "load_seconds": 18.422257099999115, "load_rss_mb": 1237.204992, "first_inference_s": 2.390984799945727, "threads": 4}

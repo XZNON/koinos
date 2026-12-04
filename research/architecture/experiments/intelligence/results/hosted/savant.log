@@ -1,0 +1,6 @@
+t1  hosted:subq-savant-1.4:direct          acc=0.915 macroF1=0.918 P+=0.85 R+=0.95 ECE=0.060 p50=10085ms p95=38530ms tok_in=252 tok_out=81 err=3 retries=0
+t2  hosted:subq-savant-1.4:direct          acc=0.903 macroF1=0.932 P+=0.94 R+=0.96 ECE=0.125 p50=16397ms p95=60004ms tok_in=182 tok_out=120 err=7 retries=0
+t3  hosted:subq-savant-1.4:direct          acc=0.906 macroF1=0.922 ECE=0.051 p50=9322ms p95=38334ms tok_in=223 tok_out=58 err=5 retries=0
+t4  hosted:subq-savant-1.4:direct          acc=0.920 macroF1=0.932 P+=0.97 R+=0.98 ECE=0.044 p50=11287ms p95=52780ms tok_in=180 tok_out=67 err=6 retries=0
+t5  hosted:subq-savant-1.4:direct          acc=0.728 macroF1=0.732 P+=1.00 R+=0.85 ECE=0.079 p50=20438ms p95=60001ms tok_in=169 tok_out=96 err=10 retries=0
+t6  hosted:subq-savant-1.4:direct          acc=0.858 macroF1=0.935 ECE=0.074 p50=16266ms p95=60041ms tok_in=158 tok_out=38 err=16 retries=0

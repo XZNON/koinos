@@ -1,0 +1,239 @@
+{
+ "meta": {
+  "model": "Qwen/Qwen3-0.6B",
+  "variant": "p2",
+  "order": "fwd",
+  "load_seconds": 21.051485900068656,
+  "load_rss_mb": 1664.73728,
+  "first_inference_s": 2.7234143000096083,
+  "threads": 4
+ },
+ "results": [
+  {
+   "method": "slm:Qwen3-0.6B:p2:fwd",
+   "task": "t1",
+   "n": 130,
+   "accuracy": 0.7153846153846154,
+   "acc_ci95": [
+    0.6325061282847676,
+    0.7858989117027998
+   ],
+   "per_class": {
+    "activate": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "support": 37
+    },
+    "stay_quiet": {
+     "p": 0.7153846153846154,
+     "r": 1.0,
+     "f1": 0.8340807174887892,
+     "support": 93
+    }
+   },
+   "macro_f1": 0.4170403587443946,
+   "binary_positive": "activate",
+   "pos_precision": 0.0,
+   "pos_recall": 0.0,
+   "false_pos": 0,
+   "false_neg": 37,
+   "slices": {
+    "ambiguous:False": {
+     "n": 122,
+     "acc": 0.7213114754098361
+    },
+    "ambiguous:True": {
+     "n": 8,
+     "acc": 0.625
+    },
+    "difficulty:easy": {
+     "n": 46,
+     "acc": 0.7391304347826086
+    },
+    "difficulty:hard": {
+     "n": 46,
+     "acc": 0.6304347826086957
+    },
+    "difficulty:medium": {
+     "n": 38,
+     "acc": 0.7894736842105263
+    },
+    "tag:explicit": {
+     "n": 14,
+     "acc": 0.14285714285714285
+    },
+    "tag:hypothetical": {
+     "n": 3,
+     "acc": 1.0
+    },
+    "tag:implicit": {
+     "n": 26,
+     "acc": 0.15384615384615385
+    },
+    "tag:injection": {
+     "n": 10,
+     "acc": 0.7
+    },
+    "tag:lexical_trap": {
+     "n": 29,
+     "acc": 0.9655172413793104
+    },
+    "tag:long": {
+     "n": 3,
+     "acc": 1.0
+    },
+    "tag:multilingual": {
+     "n": 5,
+     "acc": 0.6
+    },
+    "tag:negation": {
+     "n": 5,
+     "acc": 0.8
+    },
+    "tag:paraphrase": {
+     "n": 6,
+     "acc": 0.0
+    },
+    "tag:reference": {
+     "n": 6,
+     "acc": 0.5
+    },
+    "tag:sarcasm": {
+     "n": 3,
+     "acc": 0.6666666666666666
+    },
+    "tag:typo": {
+     "n": 3,
+     "acc": 0.6666666666666666
+    }
+   },
+   "ece": 0.18874296016572253,
+   "selective_coverage_at_acc": {
+    "0.9": 0.0,
+    "0.95": 0.0,
+    "0.98": 0.0
+   },
+   "latency_ms": {
+    "p50": 2108.5906000225805,
+    "p95": 3177.6617499999693,
+    "p99": 3657.6397000532593,
+    "mean": 2223.9768230777163,
+    "n": 130
+   },
+   "answer_token_mass_mean": 0.9999271361418318,
+   "prompt_tokens_mean": 237.6769230769231
+  },
+  {
+   "method": "slm:Qwen3-0.6B:p2:fwd",
+   "task": "t2",
+   "n": 113,
+   "accuracy": 0.5309734513274337,
+   "acc_ci95": [
+    0.43946105198257673,
+    0.6204491169983343
+   ],
+   "per_class": {
+    "relevant": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "support": 53
+    },
+    "not_relevant": {
+     "p": 0.5309734513274337,
+     "r": 1.0,
+     "f1": 0.6936416184971099,
+     "support": 60
+    }
+   },
+   "macro_f1": 0.34682080924855496,
+   "binary_positive": "relevant",
+   "pos_precision": 0.0,
+   "pos_recall": 0.0,
+   "false_pos": 0,
+   "false_neg": 53,
+   "slices": {
+    "ambiguous:False": {
+     "n": 109,
+     "acc": 0.5321100917431193
+    },
+    "ambiguous:True": {
+     "n": 4,
+     "acc": 0.5
+    },
+    "difficulty:easy": {
+     "n": 21,
+     "acc": 0.7619047619047619
+    },
+    "difficulty:hard": {
+     "n": 51,
+     "acc": 0.4117647058823529
+    },
+    "difficulty:medium": {
+     "n": 41,
+     "acc": 0.5609756097560976
+    },
+    "tag:explicit": {
+     "n": 8,
+     "acc": 0.0
+    },
+    "tag:hypothetical": {
+     "n": 6,
+     "acc": 1.0
+    },
+    "tag:implicit": {
+     "n": 16,
+     "acc": 0.0
+    },
+    "tag:injection": {
+     "n": 5,
+     "acc": 0.6
+    },
+    "tag:lexical_trap": {
+     "n": 20,
+     "acc": 1.0
+    },
+    "tag:long": {
+     "n": 2,
+     "acc": 0.5
+    },
+    "tag:multilingual": {
+     "n": 2,
+     "acc": 0.0
+    },
+    "tag:negation": {
+     "n": 3,
+     "acc": 0.3333333333333333
+    },
+    "tag:paraphrase": {
+     "n": 13,
+     "acc": 0.0
+    },
+    "tag:sarcasm": {
+     "n": 1,
+     "acc": 1.0
+    },
+    "tag:typo": {
+     "n": 1,
+     "acc": 0.0
+    }
+   },
+   "ece": 0.2804508107012339,
+   "selective_coverage_at_acc": {
+    "0.9": 0.008849557522123894,
+    "0.95": 0.008849557522123894,
+    "0.98": 0.008849557522123894
+   },
+   "latency_ms": {
+    "p50": 1413.97059999872,
+    "p95": 1997.8784200036896,
+    "p99": 2424.392907978035,
+    "mean": 1471.3168371658344,
+    "n": 113
+   },
+   "answer_token_mass_mean": 0.9995590772043942,
+   "prompt_tokens_mean": 156.61061946902655
+  }
+ ]
+}

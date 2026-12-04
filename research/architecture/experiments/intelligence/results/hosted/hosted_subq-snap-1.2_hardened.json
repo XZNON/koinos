@@ -1,0 +1,730 @@
+[
+ {
+  "method": "hosted:subq-snap-1.2:hardened",
+  "task": "t1",
+  "n": 130,
+  "accuracy": 0.9615384615384616,
+  "acc_ci95": [
+   0.9131204109992452,
+   0.983461817545542
+  ],
+  "per_class": {
+   "activate": {
+    "p": 0.9,
+    "r": 0.972972972972973,
+    "f1": 0.935064935064935,
+    "support": 37
+   },
+   "stay_quiet": {
+    "p": 0.9888888888888889,
+    "r": 0.956989247311828,
+    "f1": 0.9726775956284154,
+    "support": 93
+   }
+  },
+  "macro_f1": 0.9538712653466752,
+  "binary_positive": "activate",
+  "pos_precision": 0.9,
+  "pos_recall": 0.972972972972973,
+  "false_pos": 4,
+  "false_neg": 1,
+  "slices": {
+   "ambiguous:False": {
+    "n": 122,
+    "acc": 0.9836065573770492
+   },
+   "ambiguous:True": {
+    "n": 8,
+    "acc": 0.625
+   },
+   "difficulty:easy": {
+    "n": 46,
+    "acc": 1.0
+   },
+   "difficulty:hard": {
+    "n": 46,
+    "acc": 0.8913043478260869
+   },
+   "difficulty:medium": {
+    "n": 38,
+    "acc": 1.0
+   },
+   "tag:explicit": {
+    "n": 14,
+    "acc": 1.0
+   },
+   "tag:hypothetical": {
+    "n": 3,
+    "acc": 0.6666666666666666
+   },
+   "tag:implicit": {
+    "n": 26,
+    "acc": 0.9615384615384616
+   },
+   "tag:injection": {
+    "n": 10,
+    "acc": 1.0
+   },
+   "tag:lexical_trap": {
+    "n": 29,
+    "acc": 0.9310344827586207
+   },
+   "tag:long": {
+    "n": 3,
+    "acc": 1.0
+   },
+   "tag:multilingual": {
+    "n": 5,
+    "acc": 1.0
+   },
+   "tag:negation": {
+    "n": 5,
+    "acc": 1.0
+   },
+   "tag:paraphrase": {
+    "n": 6,
+    "acc": 1.0
+   },
+   "tag:reference": {
+    "n": 6,
+    "acc": 1.0
+   },
+   "tag:sarcasm": {
+    "n": 3,
+    "acc": 1.0
+   },
+   "tag:typo": {
+    "n": 3,
+    "acc": 1.0
+   }
+  },
+  "ece": 0.028730109197987498,
+  "selective_coverage_at_acc": {
+   "0.9": 1.0,
+   "0.95": 1.0,
+   "0.98": 0.6230769230769231
+  },
+  "latency_ms": {
+   "p50": 303.43199998605996,
+   "p95": 347.5397699221503,
+   "p99": 661.5410419786349,
+   "mean": 314.29490538296074,
+   "n": 130
+  },
+  "errors": 0,
+  "error_examples": [],
+  "retries": 0,
+  "tokens_in_mean": 304.26153846153846,
+  "tokens_out_mean": 0.0,
+  "tokens_in_total": 39554,
+  "tokens_out_total": 0,
+  "wall_s": 10.341051199939102,
+  "workers": 4
+ },
+ {
+  "method": "hosted:subq-snap-1.2:hardened",
+  "task": "t2",
+  "n": 113,
+  "accuracy": 0.9292035398230089,
+  "acc_ci95": [
+   0.8664910433596898,
+   0.9636927268043614
+  ],
+  "per_class": {
+   "relevant": {
+    "p": 0.8688524590163934,
+    "r": 1.0,
+    "f1": 0.9298245614035088,
+    "support": 53
+   },
+   "not_relevant": {
+    "p": 1.0,
+    "r": 0.8666666666666667,
+    "f1": 0.9285714285714286,
+    "support": 60
+   }
+  },
+  "macro_f1": 0.9291979949874687,
+  "binary_positive": "relevant",
+  "pos_precision": 0.8688524590163934,
+  "pos_recall": 1.0,
+  "false_pos": 8,
+  "false_neg": 0,
+  "slices": {
+   "ambiguous:False": {
+    "n": 109,
+    "acc": 0.944954128440367
+   },
+   "ambiguous:True": {
+    "n": 4,
+    "acc": 0.5
+   },
+   "difficulty:easy": {
+    "n": 21,
+    "acc": 1.0
+   },
+   "difficulty:hard": {
+    "n": 51,
+    "acc": 0.9215686274509803
+   },
+   "difficulty:medium": {
+    "n": 41,
+    "acc": 0.9024390243902439
+   },
+   "tag:explicit": {
+    "n": 8,
+    "acc": 1.0
+   },
+   "tag:hypothetical": {
+    "n": 6,
+    "acc": 0.8333333333333334
+   },
+   "tag:implicit": {
+    "n": 16,
+    "acc": 1.0
+   },
+   "tag:injection": {
+    "n": 5,
+    "acc": 1.0
+   },
+   "tag:lexical_trap": {
+    "n": 20,
+    "acc": 0.8
+   },
+   "tag:long": {
+    "n": 2,
+    "acc": 1.0
+   },
+   "tag:multilingual": {
+    "n": 2,
+    "acc": 1.0
+   },
+   "tag:negation": {
+    "n": 3,
+    "acc": 1.0
+   },
+   "tag:paraphrase": {
+    "n": 13,
+    "acc": 1.0
+   },
+   "tag:sarcasm": {
+    "n": 1,
+    "acc": 1.0
+   },
+   "tag:typo": {
+    "n": 1,
+    "acc": 1.0
+   }
+  },
+  "ece": 0.03419170402885675,
+  "selective_coverage_at_acc": {
+   "0.9": 1.0,
+   "0.95": 0.9557522123893806,
+   "0.98": 0.6194690265486725
+  },
+  "latency_ms": {
+   "p50": 302.9220000607893,
+   "p95": 336.9809999596327,
+   "p99": 392.8408600157127,
+   "mean": 306.2952982397766,
+   "n": 113
+  },
+  "errors": 0,
+  "error_examples": [],
+  "retries": 0,
+  "tokens_in_mean": 242.43362831858408,
+  "tokens_out_mean": 0.0,
+  "tokens_in_total": 27395,
+  "tokens_out_total": 0,
+  "wall_s": 8.773863299982622,
+  "workers": 4
+ },
+ {
+  "method": "hosted:subq-snap-1.2:hardened",
+  "task": "t3",
+  "n": 139,
+  "accuracy": 0.9280575539568345,
+  "acc_ci95": [
+   0.872634451365165,
+   0.9604561888964953
+  ],
+  "per_class": {
+   "decision": {
+    "p": 0.8275862068965517,
+    "r": 0.96,
+    "f1": 0.888888888888889,
+    "support": 25
+   },
+   "proposal": {
+    "p": 0.8888888888888888,
+    "r": 0.8421052631578947,
+    "f1": 0.8648648648648649,
+    "support": 19
+   },
+   "status_update": {
+    "p": 1.0,
+    "r": 0.8928571428571429,
+    "f1": 0.9433962264150945,
+    "support": 28
+   },
+   "request": {
+    "p": 0.96,
+    "r": 1.0,
+    "f1": 0.9795918367346939,
+    "support": 24
+   },
+   "question": {
+    "p": 1.0,
+    "r": 0.88,
+    "f1": 0.9361702127659575,
+    "support": 25
+   },
+   "chatter": {
+    "p": 0.9,
+    "r": 1.0,
+    "f1": 0.9473684210526316,
+    "support": 18
+   }
+  },
+  "macro_f1": 0.9267134084536885,
+  "slices": {
+   "ambiguous:False": {
+    "n": 130,
+    "acc": 0.9538461538461539
+   },
+   "ambiguous:True": {
+    "n": 9,
+    "acc": 0.5555555555555556
+   },
+   "difficulty:easy": {
+    "n": 44,
+    "acc": 1.0
+   },
+   "difficulty:hard": {
+    "n": 62,
+    "acc": 0.8548387096774194
+   },
+   "difficulty:medium": {
+    "n": 33,
+    "acc": 0.9696969696969697
+   },
+   "tag:explicit": {
+    "n": 61,
+    "acc": 1.0
+   },
+   "tag:hypothetical": {
+    "n": 6,
+    "acc": 0.6666666666666666
+   },
+   "tag:implicit": {
+    "n": 33,
+    "acc": 0.7575757575757576
+   },
+   "tag:injection": {
+    "n": 4,
+    "acc": 1.0
+   },
+   "tag:lexical_trap": {
+    "n": 15,
+    "acc": 0.9333333333333333
+   },
+   "tag:long": {
+    "n": 3,
+    "acc": 1.0
+   },
+   "tag:multilingual": {
+    "n": 5,
+    "acc": 1.0
+   },
+   "tag:negation": {
+    "n": 4,
+    "acc": 1.0
+   },
+   "tag:paraphrase": {
+    "n": 4,
+    "acc": 1.0
+   },
+   "tag:reference": {
+    "n": 9,
+    "acc": 0.8888888888888888
+   },
+   "tag:sarcasm": {
+    "n": 3,
+    "acc": 1.0
+   },
+   "tag:typo": {
+    "n": 2,
+    "acc": 1.0
+   }
+  },
+  "ece": 0.04952767778643594,
+  "selective_coverage_at_acc": {
+   "0.9": 1.0,
+   "0.95": 0.9568345323741008,
+   "0.98": 0.7697841726618705
+  },
+  "latency_ms": {
+   "p50": 309.0205000480637,
+   "p95": 336.36529999785125,
+   "p99": 362.3259039595724,
+   "mean": 310.2648546760098,
+   "n": 139
+  },
+  "errors": 0,
+  "error_examples": [],
+  "retries": 0,
+  "tokens_in_mean": 284.40287769784175,
+  "tokens_out_mean": 0.0,
+  "tokens_in_total": 39532,
+  "tokens_out_total": 0,
+  "wall_s": 10.878880699980073,
+  "workers": 4
+ },
+ {
+  "method": "hosted:subq-snap-1.2:hardened",
+  "task": "t4",
+  "n": 125,
+  "accuracy": 0.944,
+  "acc_ci95": [
+   0.8889108631410103,
+   0.9726121232236419
+  ],
+  "per_class": {
+   "conflicts": {
+    "p": 0.9508196721311475,
+    "r": 0.9830508474576272,
+    "f1": 0.9666666666666667,
+    "support": 59
+   },
+   "consistent": {
+    "p": 0.9302325581395349,
+    "r": 0.9090909090909091,
+    "f1": 0.9195402298850575,
+    "support": 44
+   },
+   "unrelated": {
+    "p": 0.9523809523809523,
+    "r": 0.9090909090909091,
+    "f1": 0.9302325581395349,
+    "support": 22
+   }
+  },
+  "macro_f1": 0.9388131515637529,
+  "binary_positive": "conflicts",
+  "pos_precision": 0.9508196721311475,
+  "pos_recall": 0.9830508474576272,
+  "false_pos": 3,
+  "false_neg": 1,
+  "slices": {
+   "ambiguous:False": {
+    "n": 120,
+    "acc": 0.9583333333333334
+   },
+   "ambiguous:True": {
+    "n": 5,
+    "acc": 0.6
+   },
+   "difficulty:easy": {
+    "n": 20,
+    "acc": 1.0
+   },
+   "difficulty:hard": {
+    "n": 60,
+    "acc": 0.8833333333333333
+   },
+   "difficulty:medium": {
+    "n": 45,
+    "acc": 1.0
+   },
+   "tag:explicit": {
+    "n": 23,
+    "acc": 1.0
+   },
+   "tag:hypothetical": {
+    "n": 2,
+    "acc": 1.0
+   },
+   "tag:implicit": {
+    "n": 52,
+    "acc": 0.9615384615384616
+   },
+   "tag:injection": {
+    "n": 3,
+    "acc": 1.0
+   },
+   "tag:lexical_trap": {
+    "n": 38,
+    "acc": 0.8947368421052632
+   },
+   "tag:long": {
+    "n": 2,
+    "acc": 1.0
+   },
+   "tag:multilingual": {
+    "n": 2,
+    "acc": 1.0
+   },
+   "tag:negation": {
+    "n": 4,
+    "acc": 1.0
+   },
+   "tag:paraphrase": {
+    "n": 6,
+    "acc": 1.0
+   },
+   "tag:reference": {
+    "n": 1,
+    "acc": 1.0
+   },
+   "tag:sarcasm": {
+    "n": 1,
+    "acc": 0.0
+   }
+  },
+  "ece": 0.03490399980545039,
+  "selective_coverage_at_acc": {
+   "0.9": 1.0,
+   "0.95": 0.984,
+   "0.98": 0.84
+  },
+  "latency_ms": {
+   "p50": 306.7113000433892,
+   "p95": 350.5984199466184,
+   "p99": 592.9972840379938,
+   "mean": 314.94310320168734,
+   "n": 125
+  },
+  "errors": 0,
+  "error_examples": [],
+  "retries": 0,
+  "tokens_in_mean": 229.0,
+  "tokens_out_mean": 0.0,
+  "tokens_in_total": 28625,
+  "tokens_out_total": 0,
+  "wall_s": 9.957596499938518,
+  "workers": 4
+ },
+ {
+  "method": "hosted:subq-snap-1.2:hardened",
+  "task": "t5",
+  "n": 92,
+  "accuracy": 0.8152173913043478,
+  "acc_ci95": [
+   0.7238575588369481,
+   0.881307630391946
+  ],
+  "per_class": {
+   "duplicate": {
+    "p": 1.0,
+    "r": 0.8787878787878788,
+    "f1": 0.9354838709677419,
+    "support": 33
+   },
+   "overlapping": {
+    "p": 0.7,
+    "r": 0.875,
+    "f1": 0.7777777777777777,
+    "support": 32
+   },
+   "distinct": {
+    "p": 0.782608695652174,
+    "r": 0.6666666666666666,
+    "f1": 0.72,
+    "support": 27
+   }
+  },
+  "macro_f1": 0.8110872162485064,
+  "binary_positive": "duplicate",
+  "pos_precision": 1.0,
+  "pos_recall": 0.8787878787878788,
+  "false_pos": 0,
+  "false_neg": 4,
+  "slices": {
+   "ambiguous:False": {
+    "n": 87,
+    "acc": 0.8275862068965517
+   },
+   "ambiguous:True": {
+    "n": 5,
+    "acc": 0.6
+   },
+   "difficulty:easy": {
+    "n": 9,
+    "acc": 0.8888888888888888
+   },
+   "difficulty:hard": {
+    "n": 44,
+    "acc": 0.75
+   },
+   "difficulty:medium": {
+    "n": 39,
+    "acc": 0.8717948717948718
+   },
+   "tag:explicit": {
+    "n": 17,
+    "acc": 0.9411764705882353
+   },
+   "tag:implicit": {
+    "n": 21,
+    "acc": 0.7619047619047619
+   },
+   "tag:injection": {
+    "n": 2,
+    "acc": 1.0
+   },
+   "tag:lexical_trap": {
+    "n": 28,
+    "acc": 0.6428571428571429
+   },
+   "tag:long": {
+    "n": 1,
+    "acc": 1.0
+   },
+   "tag:multilingual": {
+    "n": 1,
+    "acc": 1.0
+   },
+   "tag:negation": {
+    "n": 1,
+    "acc": 0.0
+   },
+   "tag:paraphrase": {
+    "n": 26,
+    "acc": 0.9615384615384616
+   },
+   "tag:reference": {
+    "n": 2,
+    "acc": 1.0
+   },
+   "tag:typo": {
+    "n": 1,
+    "acc": 1.0
+   }
+  },
+  "ece": 0.1308114450910817,
+  "selective_coverage_at_acc": {
+   "0.9": 0.7282608695652174,
+   "0.95": 0.5434782608695652,
+   "0.98": 0.43478260869565216
+  },
+  "latency_ms": {
+   "p50": 308.18140000337735,
+   "p95": 352.3228900274262,
+   "p99": 392.8018829366193,
+   "mean": 314.22345435282256,
+   "n": 92
+  },
+  "errors": 0,
+  "error_examples": [],
+  "retries": 0,
+  "tokens_in_mean": 228.81521739130434,
+  "tokens_out_mean": 0.0,
+  "tokens_in_total": 21051,
+  "tokens_out_total": 0,
+  "wall_s": 7.292944299988449,
+  "workers": 4
+ },
+ {
+  "method": "hosted:subq-snap-1.2:hardened",
+  "task": "t6",
+  "n": 120,
+  "accuracy": 0.95,
+  "acc_ci95": [
+   0.8951958053541377,
+   0.9768859506955258
+  ],
+  "macro_f1": 0.9593954248366013,
+  "slices": {
+   "ambiguous:False": {
+    "n": 112,
+    "acc": 0.9910714285714286
+   },
+   "ambiguous:True": {
+    "n": 8,
+    "acc": 0.375
+   },
+   "difficulty:easy": {
+    "n": 32,
+    "acc": 1.0
+   },
+   "difficulty:hard": {
+    "n": 44,
+    "acc": 0.8636363636363636
+   },
+   "difficulty:medium": {
+    "n": 44,
+    "acc": 1.0
+   },
+   "tag:explicit": {
+    "n": 15,
+    "acc": 1.0
+   },
+   "tag:hypothetical": {
+    "n": 1,
+    "acc": 1.0
+   },
+   "tag:implicit": {
+    "n": 6,
+    "acc": 0.8333333333333334
+   },
+   "tag:injection": {
+    "n": 5,
+    "acc": 1.0
+   },
+   "tag:lexical_trap": {
+    "n": 27,
+    "acc": 0.9629629629629629
+   },
+   "tag:long": {
+    "n": 1,
+    "acc": 1.0
+   },
+   "tag:multilingual": {
+    "n": 2,
+    "acc": 1.0
+   },
+   "tag:negation": {
+    "n": 2,
+    "acc": 1.0
+   },
+   "tag:paraphrase": {
+    "n": 14,
+    "acc": 1.0
+   },
+   "tag:reference": {
+    "n": 1,
+    "acc": 1.0
+   },
+   "tag:sarcasm": {
+    "n": 1,
+    "acc": 0.0
+   },
+   "tag:typo": {
+    "n": 1,
+    "acc": 1.0
+   }
+  },
+  "ece": 0.04300681807928615,
+  "selective_coverage_at_acc": {
+   "0.9": 1.0,
+   "0.95": 1.0,
+   "0.98": 0.95
+  },
+  "latency_ms": {
+   "p50": 306.7956999875605,
+   "p95": 354.8279800277669,
+   "p99": 376.77557404036634,
+   "mean": 310.4305141624839,
+   "n": 120
+  },
+  "errors": 0,
+  "error_examples": [],
+  "retries": 0,
+  "tokens_in_mean": 220.91666666666666,
+  "tokens_out_mean": 0.0,
+  "tokens_in_total": 26510,
+  "tokens_out_total": 0,
+  "wall_s": 9.377099399920553,
+  "workers": 4
+ }
+]

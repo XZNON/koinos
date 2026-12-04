@@ -1,0 +1,15 @@
+# Open questions and risks
+
+| Area | Question to resolve | Failure to look for |
+| --- | --- | --- |
+| A — Context fundamentals | Which state is canonical, what counts as a versioned unit, which originals are retained, and when can data be superseded, archived or deleted? How should conflicting sources, concurrent decisions and historical views work? | Context bloat, summary loss, stale facts, duplicate state or lost provenance. |
+| B — Permissions | Who can see each scope and which grant, if any, enables org-wide visibility? How do derived facts, private answers, source citations, linked artifacts, search, external writes and in-flight revocation inherit policy? Who can authorize disclosure or transfer? | Raw or derived leakage, metadata exposure, stale access or an agent acting as a proxy for a denied user. |
+| C — Context Compiler | What is pinned or retrieved per task, when do context and permission caches expire, how does compaction preserve constraints, and when does an agent abstain or request more context? | Missed constraints, over-retrieval, outdated context and costly compilation. |
+| D — Routing and watchers | Which events matter, how are dependencies and audiences determined, what warrants a pause or block, and who may resolve or override it? | Notification noise, agent loops, false stops, missed conflicts or unauthorized dissemination. |
+| E — Harness reuse | Which OpenCode modules have safe, maintainable seams? Can a harness intercept consequential actions and resume across checkpoints? Where are license notices, upstream changes and runner isolation handled? | Deep fork maintenance, overhead, ineffective interrupts or unsafe tool execution. |
+| F — Rooms and sessions | How do membership and policy relate across houses, rooms, conversations and tasks? What can a recipient inherit, what remains restricted, and what happens to running tools, approvals, credentials and local files when ownership or control changes? | Hidden omissions in a full transfer, conflicting controllers or an unauthorized continuation. |
+| G — Tasks and orchestration | Who monitors and approves cross-team assignments? How are native fallback tasks linked to Jira without dual authority? What is visible while a write is pending, fails or is replayed? | Misrouting, escalation of authority, double updates or divergent task state. |
+| H — Atlassian | Which product access, module availability, scopes, install path and bonus criteria can be verified? What does the demo do if early access is unavailable? | Ineligible or untestable submission, integration lock-in or an optional API becoming a blocker. |
+| I — Validation | Which single workflow best demonstrates human ownership, working delegation, context restoration and actual actions? What baselines and thresholds establish that the chosen design earns its complexity? | A chat-only demo, user confusion about authority, or unmeasured reliability and performance. |
+
+[Research roadmap](RESEARCH-ROADMAP.md) · [Original idea](references/idea_AGENTS%282%29.md)
