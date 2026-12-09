@@ -83,6 +83,21 @@ describe('auth routes', () => {
     await limited.close();
   });
 
+  it('requests with invalid bodies are counted: the limiter runs before validation', async () => {
+    const limited = await startApp(
+      { rateLimits: { authPerMinute: 2, principalPerMinute: 300 } },
+      s.t,
+    );
+    const statuses: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      statuses.push(
+        (await api(limited.app, 'POST', '/auth/sign-in', { body: { nope: 1 } })).status,
+      );
+    }
+    expect(statuses).toEqual([400, 400, 429, 429, 429]);
+    await limited.close();
+  });
+
   it('the limit also counts per email across IPs', async () => {
     const limited = await startApp(
       { rateLimits: { authPerMinute: 2, principalPerMinute: 300 } },

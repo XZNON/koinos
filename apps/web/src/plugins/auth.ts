@@ -109,8 +109,8 @@ export function registerAuth(app: FastifyInstance, opts: AuthPluginOptions): voi
     }
   });
 
-  // Step 4 needs the parsed body for the per-email key.
-  app.addHook('preHandler', async (req) => {
+  // Step 4 runs in preValidation: after auth and CSRF (onRequest), before validation (step 5), with the body parsed for the per-email key.
+  app.addHook('preValidation', async (req) => {
     const config = req.routeOptions.config;
     if (!config.auth) return;
     if (config.limit === 'auth') await opts.limiters.auth(req, emailOf(req));

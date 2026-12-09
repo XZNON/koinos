@@ -22,11 +22,11 @@ export interface Limiters {
 
 /**
  * Builds the limiters on `@fastify/rate-limit` (in-memory store: one web process, 12 §1). They run
- * from the auth plugin's `preHandler`, so the parsed body is available for the per-email key. A
+ * from the auth plugin's `preValidation` hook, so the parsed body is available for the per-email key. A
  * request over the limit fails with `rate_limited` and `Retry-After`.
  */
 export async function createLimiters(app: FastifyInstance, limits: RateLimits): Promise<Limiters> {
-  await app.register(rateLimit, { global: false, hook: 'preHandler' });
+  await app.register(rateLimit, { global: false, hook: 'preValidation' });
   const make = (max: number, key: (req: FastifyRequest) => string): Check => {
     const limit = app.createRateLimit({
       max,
