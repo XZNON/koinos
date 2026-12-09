@@ -1,0 +1,331 @@
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { postMessageCommand } from '@koinos/core';
+import {
+  FAKE_OPENCODE_PATH,
+  roomWithMaster,
+  startFakeProvider,
+  type FakeProvider,
+  type RoomWithMaster,
+} from '@koinos/testkit';
+import {
+  claimedRun,
+  createTestDb,
+  fakeModels,
+  startWebApp,
+  type TestDb,
+  type WebApp,
+} from '@koinos/testkit/web-app';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { buildHandlers } from '../src/handlers/index.js';
+import { runOnce } from '../src/loop.js';
+import { sweepStaleRuns } from '../src/startup-sweep.js';
+import { RUN_ENV_KEYS } from '../src/supervisor/env.js';
+import { Slots } from '../src/supervisor/slots.js';
+import { processSpawner, type SpawnInput, type Spawner } from '../src/supervisor/spawner.js';
+import { RunSupervisor } from '../src/supervisor/supervisor.js';
+
+let t: TestDb;
+let web: WebApp;
+let provider: FakeProvider;
+let tmp: string;
+beforeAll(async () => {
+  t = await createTestDb();
+  provider = await startFakeProvider({ answers: ['The plan is to ship on Friday.'] });
+  web = await startWebApp(t, { models: fakeModels(provider) });
+  tmp = mkdtempSync(join(tmpdir(), 'koinos-turn-'));
+});
+afterAll(async () => {
+  await web.close();
+  await provider.close();
+  await t.destroy();
+  rmSync(tmp, { recursive: true, force: true });
+});
+
+const key = (): string => `01900000-0000-7000-8000-${crypto.randomUUID().slice(-12)}`;
+
+interface Harness {
+  inflight: Set<Promise<void>>;
+  logs: string[];
+  spawned: SpawnInput[];
+  pids: number[];
+  maxLive: () => number;
+  step(): Promise<number>;
+  drain(): Promise<void>;
+  runsRoot: string;
+}
+
+function harness(
+  options: { slots?: number; wallClockMs?: number; startTimeoutMs?: number } = {},
+): Harness {
+  const runsRoot = join(tmp, crypto.randomUUID());
+  const slots = new Slots(options.slots ?? 2);
+  const logs: string[] = [];
+  const spawned: SpawnInput[] = [];
+  const pids: number[] = [];
+  let live = 0;
+  let max = 0;
+  const spawner: Spawner = (input) => {
+    spawned.push(input);
+    const proc = processSpawner(input);
+    if (proc.pid) pids.push(proc.pid);
+    live++;
+    max = Math.max(max, live);
+    void proc.exit.then(() => live--);
+    return proc;
+  };
+  const supervisor = new RunSupervisor({
+    command: [process.execPath, FAKE_OPENCODE_PATH],
+    mcpUrl: `${web.url}/mcp`,
+    gatewayUrl: `${web.url}/gateway/v1`,
+    runsRoot,
+    slots,
+    limits: () => ({ contextWindow: 32000, maxOutputTokens: 4000 }),
+    status: async (runId) => {
+      const row = await t.db
+        .selectFrom('run')
+        .select(['state', 'token_revoked_at'])
+        .where('id', '=', runId)
+        .executeTakeFirst();
+      return row ? { state: row.state, tokenRevoked: row.token_revoked_at !== null } : null;
+    },
+    wallClockMs: options.wallClockMs ?? 20_000,
+    startTimeoutMs: options.startTimeoutMs ?? 20_000,
+    pollMs: 100,
+    stopTimings: { termGraceMs: 500, exitWaitMs: 3_000 },
+    spawner,
+    isolate: false,
+    log: (line, fields) => logs.push(JSON.stringify({ line, ...fields })),
+  });
+  const inflight = new Set<Promise<void>>();
+  const handlers = buildHandlers({
+    supervisor,
+    slots,
+    wallClockSeconds: Math.ceil((options.wallClockMs ?? 20_000) / 1000),
+    contextTokens: () => undefined,
+    deferMs: 100,
+    routeOf: async (d, runId) =>
+      (
+        await d
+          .selectFrom('run as r')
+          .innerJoin('agent_definition as a', 'a.id', 'r.agent_definition_id')
+          .select('a.model_route')
+          .where('r.id', '=', runId)
+          .executeTakeFirstOrThrow()
+      ).model_route,
+    stop: (runId) => supervisor.stop(runId, 'wall_clock'),
+    inflight,
+    log: (line, fields) => logs.push(JSON.stringify({ line, ...fields })),
+  });
+  return {
+    inflight,
+    logs,
+    spawned,
+    pids,
+    maxLive: () => max,
+    runsRoot,
+    step: () =>
+      runOnce({
+        db: t.db,
+        concurrency: 4,
+        handlers,
+        heartbeatPath: join(tmp, 'heartbeat'),
+      }),
+    drain: async () => {
+      await Promise.all([...inflight]);
+    },
+  };
+}
+
+async function mention(f: RoomWithMaster, text: string) {
+  const out = await postMessageCommand(t.db, f.person.actor, f.roomId, {
+    commandKey: key(),
+    body: text,
+    addressedIds: [f.masterAgentId],
+  });
+  const request = out.body.replyRequests[0];
+  const run = await t.db
+    .selectFrom('run')
+    .select('id')
+    .where('reply_request_id', '=', request?.id ?? '')
+    .executeTakeFirstOrThrow();
+  return { requestId: request?.id ?? '', runId: run.id, messageId: out.body.message.id };
+}
+
+const runRow = (id: string) =>
+  t.db.selectFrom('run').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
+const requestState = async (id: string) =>
+  (
+    await t.db
+      .selectFrom('reply_request')
+      .select('state')
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow()
+  ).state;
+
+/** Runs the loop until the run is over (deferred jobs need another iteration). */
+async function untilEnded(h: Harness, runId: string): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    await h.step();
+    await h.drain();
+    if (!['queued', 'starting', 'running'].includes((await runRow(runId)).state)) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error('run did not end');
+}
+
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+describe('agent turn, end to end with the fake OpenCode and fake provider', () => {
+  afterEach(() => {
+    provider.requests.length = 0;
+  });
+
+  it('a mention → request answered, the reply attached to the question, the run completed, the run dir deleted', async () => {
+    const f = await roomWithMaster(t.db);
+    const { requestId, runId, messageId } = await mention(f, 'what is the plan?');
+    const h = harness();
+    await untilEnded(h, runId);
+    expect((await runRow(runId)).state).toBe('completed');
+    expect(await requestState(requestId)).toBe('answered');
+    const reply = await t.db
+      .selectFrom('message')
+      .selectAll()
+      .where('run_id', '=', runId)
+      .executeTakeFirstOrThrow();
+    expect(reply).toMatchObject({
+      room_id: f.roomId,
+      reply_to_id: messageId,
+      body: 'The plan is to ship on Friday.',
+    });
+    expect(existsSync(join(h.runsRoot, runId))).toBe(false);
+    expect(provider.requests).toHaveLength(1);
+    expect(provider.requests[0]).toMatchObject({ model: 'fake-model-1', hasTemperature: false });
+  });
+
+  it('INV-27 the child gets exactly the allowlisted environment', async () => {
+    const f = await roomWithMaster(t.db);
+    const { runId } = await mention(f, 'env check');
+    const h = harness();
+    await untilEnded(h, runId);
+    expect(h.spawned).toHaveLength(1);
+    expect(Object.keys(h.spawned[0]?.env ?? {}).sort()).toEqual([...RUN_ENV_KEYS].sort());
+    expect(h.spawned[0]?.args.slice(0, 4)).toEqual(['run', '--format', 'json', '--model']);
+  });
+
+  it('INV-30 after the run ends, its token gets 401 from /mcp and /gateway', async () => {
+    const f = await roomWithMaster(t.db);
+    const { runId } = await mention(f, 'token check');
+    const h = harness();
+    await untilEnded(h, runId);
+    const run = await runRow(runId);
+    expect(run.token_revoked_at).not.toBeNull();
+    // The token itself is gone with the process; mint-free check: a claimed-then-ended run rejects its token.
+    const other = await claimedRun(t.db);
+    await t.db
+      .updateTable('run')
+      .set({ state: 'completed', token_revoked_at: new Date(), ended_at: new Date() })
+      .where('id', '=', other.runId)
+      .execute();
+    const mcp = await fetch(`${web.url}/mcp`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        authorization: `Bearer ${other.token}`,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    });
+    const gateway = await fetch(`${web.url}/gateway/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${other.token}` },
+      body: JSON.stringify({ model: 'turns.default', messages: [] }),
+    });
+    expect([mcp.status, gateway.status]).toEqual([401, 401]);
+  });
+
+  it('exit 0 with no reply → declined', async () => {
+    const f = await roomWithMaster(t.db);
+    const { requestId, runId } = await mention(f, 'say nothing [fake:noreply]');
+    await untilEnded(harness(), runId);
+    expect((await runRow(runId)).state).toBe('completed');
+    expect(await requestState(requestId)).toBe('declined');
+  });
+
+  it('a non-zero exit → failed(nonzero_exit) and the request failed', async () => {
+    const f = await roomWithMaster(t.db);
+    const { requestId, runId } = await mention(f, 'crash [fake:exit=3]');
+    await untilEnded(harness(), runId);
+    const run = await runRow(runId);
+    expect([run.state, run.error]).toEqual(['failed', 'nonzero_exit']);
+    expect(run.token_revoked_at).not.toBeNull();
+    expect(await requestState(requestId)).toBe('failed');
+  });
+
+  it('no bridge contact within the injected timeout → failed(start_timeout), and the process is gone', async () => {
+    const f = await roomWithMaster(t.db);
+    const { runId } = await mention(f, 'never connect [fake:silent]');
+    const h = harness({ startTimeoutMs: 600 });
+    await untilEnded(h, runId);
+    const run = await runRow(runId);
+    expect([run.state, run.error]).toEqual(['failed', 'start_timeout']);
+    expect(h.pids).toHaveLength(1);
+    expect(alive(h.pids[0] ?? 0)).toBe(false);
+  });
+
+  it('the injected wall clock → failed(wall_clock)', async () => {
+    const f = await roomWithMaster(t.db);
+    const { runId } = await mention(f, 'run forever [fake:hang]');
+    const h = harness({ wallClockMs: 1_000 });
+    await untilEnded(h, runId);
+    const run = await runRow(runId);
+    expect([run.state, run.error]).toEqual(['failed', 'wall_clock']);
+    expect(alive(h.pids[0] ?? 0)).toBe(false);
+  });
+
+  it('never more than the slot count of live runs', async () => {
+    const fixtures = await Promise.all([1, 2, 3].map(() => roomWithMaster(t.db)));
+    const runs = await Promise.all(fixtures.map((f) => mention(f, 'parallel')));
+    const h = harness({ slots: 1 });
+    for (let i = 0; i < 200; i++) {
+      await h.step();
+      await h.drain();
+      const states = await Promise.all(runs.map((r) => runRow(r.runId)));
+      if (states.every((s) => s.state === 'completed')) break;
+      await new Promise((r) => setTimeout(r, 120));
+    }
+    expect(h.maxLive()).toBe(1);
+    for (const r of runs) expect(await requestState(r.requestId)).toBe('answered');
+  });
+
+  it('the supervisor log has no message text and no token', async () => {
+    const f = await roomWithMaster(t.db);
+    const { runId } = await mention(f, 'MESSAGE-TEXT-MARKER');
+    const h = harness();
+    await untilEnded(h, runId);
+    const all = h.logs.join('\n');
+    expect(all).toContain('run process exited');
+    expect(all).not.toContain('MESSAGE-TEXT-MARKER');
+    expect(all).not.toContain('Friday');
+    expect(all).not.toMatch(/kr_/);
+    expect(readdirSync(h.runsRoot)).toEqual([]);
+  });
+
+  it('INV-30 startup sweep: a run left running → failed(worker_restart), token revoked', async () => {
+    const run = await claimedRun(t.db);
+    await t.db.updateTable('run').set({ state: 'running' }).where('id', '=', run.runId).execute();
+    expect(await sweepStaleRuns(t.db)).toBeGreaterThanOrEqual(1);
+    const row = await runRow(run.runId);
+    expect([row.state, row.error]).toEqual(['failed', 'worker_restart']);
+    expect(row.token_revoked_at).not.toBeNull();
+    expect(await requestState(run.requestId)).toBe('failed');
+  });
+});

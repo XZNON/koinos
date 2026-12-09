@@ -14,6 +14,8 @@ export interface RunStartDeps {
   /** Route of the run's agent definition. */
   routeOf: (db: Db, runId: string) => Promise<string>;
   log?: (line: string, fields: Record<string, unknown>) => void;
+  /** Delay before a job that found no free slot is tried again; default 2 s. */
+  deferMs?: number;
   /** Runs supervised in the background; tests await these. */
   inflight: Set<Promise<void>>;
 }
@@ -47,7 +49,7 @@ export function runStartHandler(deps: RunStartDeps): JobHandler {
           state: 'queued',
           attempts: Math.max(0, job.attempts - 1),
           locked_until: null,
-          run_at: new Date(Date.now() + 2_000),
+          run_at: new Date(Date.now() + (deps.deferMs ?? 2_000)),
         })
         .where('id', '=', job.id)
         .where('state', '=', 'claimed')
