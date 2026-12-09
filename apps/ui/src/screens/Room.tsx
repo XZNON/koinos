@@ -8,10 +8,13 @@ import { NotFound } from './NotFound.js';
 export function RoomChat({ roomId }: { roomId: string }) {
   const chat = useRoomChat(roomId);
 
-  if (chat.noAccess) return <p className="p-6 text-sm">You no longer have access to this room</p>;
-  if (chat.failed)
+  if (chat.view === 'not_found') return <NotFound />;
+  if (chat.view === 'lost_access')
+    return <p className="p-6 text-sm">You no longer have access to this room</p>;
+  if (chat.view === 'failed')
     return <p className="p-6 text-sm text-red-700">Could not load this room. Reload to retry.</p>;
-  if (chat.loading || !chat.room) return <p className="p-6 text-sm text-gray-500">Loading…</p>;
+  if (chat.view === 'loading' || !chat.room)
+    return <p className="p-6 text-sm text-gray-500">Loading…</p>;
 
   return (
     <section className="flex h-full flex-col">

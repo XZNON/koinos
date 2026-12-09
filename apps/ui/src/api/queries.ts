@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createCommandKeys } from '../lib/command-key.js';
 import { mergeBySeq, nextCursor } from '../lib/merge-feed.js';
 import { type PollStatus, createPoller } from '../lib/poll.js';
+import { roomView } from '../lib/room-view.js';
 import { isNotFound } from './client.js';
 import { useApiClient } from './context.js';
 
@@ -75,15 +76,19 @@ export function useRoomChat(roomId: string) {
     };
   }, [ready, startSeq, roomId, client, queryClient]);
 
-  const noAccess =
-    pollStatus === 'no_access' || isNotFound(room.error) || isNotFound(messages.error);
+  const view = roomView({
+    roomNotFound: isNotFound(room.error),
+    messagesNotFound: isNotFound(messages.error),
+    roomFailed: room.isError,
+    messagesFailed: messages.isError,
+    loading: room.isPending || (room.isSuccess && messages.isPending),
+    pollStatus,
+  });
   return {
     room: room.data,
     messages: messages.data ?? [],
-    loading: room.isPending || (room.isSuccess && messages.isPending),
-    noAccess,
+    view,
     reconnecting: pollStatus === 'reconnecting',
-    failed: !noAccess && (room.isError || messages.isError),
   };
 }
 

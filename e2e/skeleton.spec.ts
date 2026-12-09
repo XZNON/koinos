@@ -3,12 +3,13 @@ import type { Page } from '@playwright/test';
 
 // Needs the whole stack up and a fresh admin invitation from the CLI (S0 acceptance):
 //   KOINOS_E2E_INVITE_URL  the link printed by `koinos invite-admin` (http://localhost:5173/invite#...)
-// The skeleton is skipped when it is unset, so `pnpm test:e2e` never fails on a bare checkout.
+//   KOINOS_E2E_EMAIL       the `--email` that invitation was created for (invite-admin requires it)
+// The skeleton is skipped when the link is unset, so `pnpm test:e2e` never fails on a bare checkout.
 const inviteUrl = process.env.KOINOS_E2E_INVITE_URL;
-const email = `e2e-${Date.now()}@example.test`;
+const email = process.env.KOINOS_E2E_EMAIL ?? '';
 const password = 'e2e-password-123';
 
-test.skip(!inviteUrl, 'KOINOS_E2E_INVITE_URL is not set (the stack is not up)');
+test.skip(!inviteUrl || !email, 'KOINOS_E2E_INVITE_URL and KOINOS_E2E_EMAIL are not set');
 
 const bodies = (page: Page) => page.getByTestId('message').locator('p');
 
@@ -22,7 +23,8 @@ test('one admin in two browsers sees both messages in server order within 3 s', 
 
   // Browser A: accept the invitation and land in Home.
   await pageA.goto(inviteUrl ?? '');
-  await pageA.getByLabel('Email').fill(email);
+  // An invitation that carries an email shows it as text, with no Email input.
+  await expect(pageA.getByText(`Account: ${email}`)).toBeVisible();
   await pageA.getByLabel(/Password/).fill(password);
   await pageA.getByRole('button', { name: 'Create account and join' }).click();
   await expect(pageA).toHaveURL(/\/home$/);
