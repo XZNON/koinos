@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { RouterProvider } from 'react-router';
+import { RouterProvider, createBrowserRouter } from 'react-router';
 import { createFetchClient } from './api/client.js';
 import { ApiClientContext } from './api/context.js';
-import { router } from './routes.js';
+import { appRoutes } from './routes.js';
 import './styles.css';
 
+const router = createBrowserRouter(appRoutes('standalone'));
 const queryClient = new QueryClient();
 const client = createFetchClient();
 

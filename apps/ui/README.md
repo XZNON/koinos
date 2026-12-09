@@ -1,8 +1,8 @@
 # @koinos/ui
 
-React 19 + Vite 6 single page app. S0 ships the standalone build only (`dist/standalone`); the Forge build is S3's.
+React 19 + Vite 6 single page app. The standalone build is `dist/standalone`; the Forge build is `dist-forge`.
 
-Imports `@koinos/contracts` only (02). Every response is parsed with the contract schema.
+Imports `@koinos/contracts` only among workspace packages (02); `@forge/bridge` only in Forge code. Every response is parsed with the contract schema.
 
 ## Screens (S0)
 
@@ -14,6 +14,15 @@ Imports `@koinos/contracts` only (02). Every response is parsed with the contrac
 - `src/lib/poll.ts`: room feed every 2 s visible, 15 s hidden; back off 2, 4, 8, 16, 30 s; "Reconnecting..." after two failures; a 404 stops polling (10 §5).
 - `src/lib/merge-feed.ts`: merges by `seq`, ignores redelivery. Messages render in server order.
 - `src/lib/command-key.ts`: one uuid v7 `commandKey` per user action, reused when the same click is retried (INV-24). Mutations are not optimistic.
+
+## Forge build (S3b)
+
+`vite build --mode forge` builds `dist-forge` with entry `src/forge/main.tsx`; `scripts/check-forge-dist.mjs` (run by `build`) checks relative assets and no remote script.
+
+- `src/api/forge-client.ts`: the same `ApiClient` over `invokeRemote` (`/api/v1` paths, no CSRF header, no `fetch`); the route table is shared with the fetch client through `createClient` in `client.ts`.
+- `src/forge/history.ts`: syncs the memory router with `view.createHistory()` (deep links, no echo loop).
+- `src/routes.tsx`: `standaloneOnly` routes (login, invite; later reset and link) are left out of `appRoutes('forge')`.
+- `src/lib/open-external.ts`: `<a target=_blank>` standalone, `router.open()` in Forge. The Shell hides sign-out in Forge and never redirects to `/login`.
 
 ## Dev
 
