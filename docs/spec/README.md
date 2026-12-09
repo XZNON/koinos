@@ -6,7 +6,7 @@ The normative description of what V1 builds and how it is checked. Implementers 
 
 1. [research/DECISIONS.md](../../research/DECISIONS.md) (approved decisions) wins over this spec. A conflict between them is a spec bug: report it on the issue tracker and follow DECISIONS.md until it is fixed.
 2. This spec wins over everything in `research/`. Research is an archive; a spec line may link one research section for its reasoning, never as a requirement.
-3. Inside the spec: [03 invariants](03-invariants.md) > [05 state machines](05-state-machines.md) > [04 data model](04-data-model.md) > the remaining files. A contradiction between spec files is also a bug to report.
+3. Inside the spec: [03 invariants](03-invariants.md) > [05 state machines](05-state-machines.md) > [04 data model](04-data-model.md) > the remaining files; 01, 04, 05 and 06 (error codes) own their terms, tables, states and codes, and no other file redefines them. A contradiction between spec files is also a bug to report.
 
 Use the names in [01 glossary](01-glossary.md) verbatim. MUST marks rules whose violation is a defect even if tests pass.
 
@@ -20,31 +20,36 @@ Use the names in [01 glossary](01-glossary.md) verbatim. MUST marks rules whose 
 | [03-invariants.md](03-invariants.md) | Normative invariants `INV-01…`: rule, enforcing module, required test |
 | [04-data-model.md](04-data-model.md) | PostgreSQL DDL for every V1 table, with the constraints and indexes that enforce invariants |
 | [05-state-machines.md](05-state-machines.md) | Transition tables for task, attempt, run, hold, approval, action, handoffs, publication, invitation |
-| `06-http-api.md` | HTTP endpoints under `/api/v1`: auth, request and response schemas, errors, idempotency, polling feed |
-| `07-mcp-tools.md` | Koinos MCP tools for internal runs and external agents: inputs, outputs, grants, idempotency keys |
-| `08-runtime.md` | Model gateway, OpenCode worker and supervisor, context compiler, judgments, egress lock |
-| `09-integrations.md` | Connector contract, Forge entry and FIT, Jira send, reconcile and read |
-| `10-ui.md` | Screens, journeys, polling behavior, demo mode presentation |
-| `11-slices.md` | Implementation slices with dependencies, starting with the walking skeleton |
-| `12-ops.md` | Compose files, environment, deploy, backups, monitoring for the VM |
-
-Files 06–12 are written in a later stage against 00–05 and MUST NOT redefine terms, tables or states defined here.
+| [06-http-api.md](06-http-api.md) | HTTP endpoints under `/api/v1`: auth, request and response schemas, errors, idempotency, polling feed |
+| [07-mcp-tools.md](07-mcp-tools.md) | Koinos MCP tools for internal runs and external agents: inputs, outputs, grants, idempotency keys |
+| [08-runtime.md](08-runtime.md) | Router, context compiler, OpenCode supervisor, egress lock, model gateway, judgments, watcher, job kinds |
+| [09-integrations.md](09-integrations.md) | Connector contract, Forge entry and FIT, account link, Jira send, reconcile and read |
+| [10-ui.md](10-ui.md) | Screens, attribution, UI states, polling, standalone vs Forge, demo mode, the journey by screen |
+| [11-slices.md](11-slices.md) | Walking skeleton, slices with owners and dependencies, parallel lanes, dated schedule, Phase 4 |
+| [12-ops.md](12-ops.md) | Compose, environment, migrations, operator CLI, backup and restore, logs, deploy, judging checklist |
 
 ## Decisions needed
 
-New product decisions this spec had to make. Each states the default the spec currently assumes; approve or change before the slice that depends on it.
+New product decisions the spec had to make. Each line is the recommendation, which is also the default the spec currently assumes. Approve or change each before the slice that depends on it ([11](11-slices.md)).
 
-| # | Decision | Recommendation = current default | Affects |
-| --- | --- | --- | --- |
-| DN-1 | Standalone sign-in method | Email + password (argon2id). No email service: invitation and password-reset links are shown once to the admin who creates them, who passes them on. | V1-01, V1-02, `user_account`, `invitation` |
-| DN-2 | Who creates workspaces | No open sign-up. The operator CLI creates a standalone workspace and its first admin invitation; each Forge installation creates its own workspace on first use. Binding a Forge installation to an existing standalone workspace is not in V1. | V1-02, V1-03, `workspace.origin` |
-| DN-3 | Joining a Forge identity and a standalone account | "Use Koinos outside Jira" in the Forge entry creates a one-time link code; redeeming it in the standalone app (signing in or creating an account) sets `principal.user_account_id` on the Forge principal, so the person reaches the same workspace from both entries. | V1-04 |
-| DN-4 | Where a Jira send can be confirmed | `confirm_send` for a Jira action runs only inside a Forge invocation, using the publisher's invocation user token; the standalone app can approve and shows "Confirm in Jira". Reconcile reads run when a Forge invocation provides a token. Alternative: Forge offline user impersonation so the standalone app can confirm, at the cost of extra consent and policy work. | V1-43, V1-44, 09 |
-| DN-5 | What an external agent may see and post | Reads as its person (including their Home and private rooms); every write is labelled "<agent> for <person>". Koinos cannot apply I-1 inside a process it does not compile, so the person is accountable for what their agent posts. Alternative: restrict each token to selected rooms. | V1-46, INV-05 |
-| DN-6 | Who creates Houses and rooms | Workspace admins create Houses and grant House admin. House admins and full-grant members create rooms and workrooms. Any member creates a private room with people they can see. The room lead assigns room roles. | V1-06, V1-07, V1-08 |
-| DN-7 | Default durations | Control lease 30 min (max 4 h); work lease 10 min, renewable; handoff offer 24 h; invitation 7 days; reset link 1 h; account link code 10 min; PAT 30 days; auth session 30 days sliding. | 05, 06, 07 |
-| DN-8 | Judgment switches | Judgments run only in rooms with `judgments_enabled` (off by default, on in the demo seed); a conflict warning shows at P(conflicts) ≥ 0.95, the decision chip at P ≥ 0.95. | V1-36, V1-37, 08 |
-| DN-9 | Who may act as a persona in demo mode | Workspace admins of a demo workspace only (the judge account is made admin by the demo seed). | V1-49, INV-29 |
+1. **DN-1** Sign-in: email and password; no email service, so invitation and reset links are shown once to the admin who passes them on.
+2. **DN-2** Workspaces: no open sign-up; the operator CLI creates standalone workspaces; each Forge installation gets its own workspace and cannot be bound to an existing standalone one in V1.
+3. **DN-3** Account link: "Use Koinos outside Jira" in the Forge entry issues a 10-minute code that, redeemed in the standalone app, attaches a standalone account to the same principal.
+4. **DN-4** Jira sends are confirmed only inside the Forge entry with the publisher's own user token; the standalone app approves and shows "Confirm in Jira" (alternative: Forge offline impersonation).
+5. **DN-5** A bring-your-own agent reads everything its person can and posts as "<agent> for <person>"; the person is accountable because Koinos cannot apply I-1 inside an external process (alternative: tokens limited to chosen rooms).
+6. **DN-6** Workspace admins create Houses; House admins and full-grant members create rooms and workrooms; any member creates private rooms; the room lead assigns room roles.
+7. **DN-7** Durations: control lease 30 min (max 4 h), work lease 10 min renewable, handoff offer 24 h, invitation 7 days, reset link 1 h, link code 10 min, PAT 30 days, sign-in session 30 days sliding.
+8. **DN-8** Judgments only in rooms with judgments switched on (off by default, on in the demo seed), threshold P ≥ 0.95, at most 200 per room per day, decision chip only on messages of 20 or more characters.
+9. **DN-9** Only workspace admins of a demo workspace may act as personas; the judge's account (an admin) becomes Asha at demo setup.
+10. **DN-10** The first person to open a new Forge workspace becomes its admin.
+11. **DN-11** Jira issue content is never stored or given to agents; each viewer reads it under their own Jira authority, Jira tokens live only in server memory (after a restart a Forge page must be reopened before confirming), and delivery checks may read comments with the app's own token.
+12. **DN-12** Spend ceilings: $5 per workspace per day, $25 across the installation per day, $0.50 per run; a run stopped by a daily ceiling resumes the next UTC day.
+13. **DN-13** Data of an uninstalled Forge workspace is kept 30 days, then purged by the operator.
+14. **DN-14** Demo setup is irreversible: it turns the workspace into a demo workspace and is offered only in an empty workspace on a demo-enabled installation.
+15. **DN-15** Demo mode offers "Drop the next Jira reply" so the unknown-delivery step (D19) can be shown with a real send.
+16. **DN-16** Recovery (Q-12): only a failed internal attempt restarts automatically, once; an attempt stopped by a person, or an external agent whose lease expired, waits for a person to restart or reassign.
+17. **DN-17** Each agent run starts a fresh one-shot OpenCode process (about 7 s cold per G7) rather than a warm process; revisit if chat latency is judged too slow.
+18. **DN-18** The operations view (spend, queues, failures) is visible to workspace admins only.
 
 ## Resolved conflicts between research and decisions
 

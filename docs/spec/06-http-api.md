@@ -21,14 +21,17 @@ Every endpoint the V1 UI and the Forge entry call. One Fastify server (`apps/web
 | `validation_failed` | 400 | zod failure, empty required reason (D14). `details.issues` = zod paths |
 | `unauthenticated` | 401 | No, expired, revoked or forged credential |
 | `csrf_failed` / `forbidden` | 403 | CSRF rule / role, controller, real-principal or persona rule |
+| `installation_revoked` | 403 | FIT of an uninstalled Forge installation ([09](09-integrations.md) §2.2) |
 | `forge_invocation_required` | 403 | Jira confirm or Check again with no usable Forge user token for the publisher ([09](09-integrations.md) §2.4, DN-4); checked before the claim |
 | `not_found` | 404 | Missing or not visible (INV-02, INV-04) |
 | `conflict` | 409 | State guard failed; `details.current = { state, version? }` (05) |
 | `stale_generation` | 409 | `controlGeneration` / `expectedGeneration` outdated |
 | `head_moved` | 409 | `baseRevNo` or `expectedHeadRevNo` is not the head; `details.headRevNo` |
 | `idempotency_mismatch` | 409 | Reused `commandKey` with a different fingerprint |
+| `already_linked` | 409 | Account link: target principal already has an account, or the account already has a principal in that workspace (09 §2.3) |
 | `limit_exceeded` | 409 | Delegation depth, Q-06 ask limits; the escalation is already created (INV-08) |
 | `fenced` | 409 | Write from a non-current attempt; stored as evidence (INV-18) |
+| `connector_unavailable` | 422 | No connector or no live Forge installation for a Jira operation (09 C-4) |
 | `rate_limited` | 429 | `@fastify/rate-limit`; `Retry-After` set |
 | `spend_ceiling_reached` / `kill_switch` / `provider_unavailable` | 429 / 503 / 503 | Gateway refusals (INV-28), surfaced on runs |
 | `internal` | 500 | Unexpected; logged with request ID, no body content |
@@ -51,8 +54,8 @@ Every endpoint the V1 UI and the Forge entry call. One Fastify server (`apps/web
 | GET | /invitations | either | — | Pending invitations the actor created or administers | `forbidden` | 02 |
 | DELETE | /invitations/:id | either | `{commandKey}` | 204 → `revoked` | `conflict` | 02 |
 | POST | /invitations/preview | public | `PreviewInvitationBody {token}` | `{kind, workspaceName, houseName?, email?, expiresAt}` | `not_found` (bad, used, expired) | 02 |
-| POST | /invitations/accept | public or cookie | `AcceptInvitationBody {token, email?, password?, displayName?}`: member = new or existing account; reset = new `password`; account_link = sign in or create | `SessionDto` + Set-Cookie. Reset revokes all sessions of the account first | `not_found`, `unauthenticated` (existing account, bad password), `conflict` (already a member) | 02, 04 |
-| POST | /account-links | FIT | `{commandKey}` | 201 `{code, url, expiresAt}` (`account_link` invitation for the FIT principal, 10 min, DN-3) | `conflict` (already linked) | 04 |
+| POST | /invitations/accept | public or cookie | `AcceptInvitationBody {token, email?, password?, displayName?}`: member = new or existing account; reset = new `password`; account_link = sign in or create | `SessionDto` + Set-Cookie. Reset revokes all sessions of the account first | `not_found`, `unauthenticated` (existing account, bad password), `conflict` (already a member), `already_linked`, `rate_limited` (5 wrong link codes per account per hour) | 02, 04 |
+| POST | /account-links | FIT | `{commandKey}` | 201 `{code, url, expiresAt}` (`account_link` invitation for the FIT principal, 10 min, DN-3) | `already_linked` | 04 |
 
 Tokens travel only in bodies, never in paths or query strings (log hygiene, V1-53).
 
@@ -70,11 +73,14 @@ Tokens travel only in bodies, never in paths or query strings (log hygiene, V1-5
 | --- | --- | --- | --- | --- | --- | --- |
 | GET | /demo/personas | either | — | `PrincipalRef[]` of personas | `not_found` unless INV-29 holds | 49 |
 | POST | /demo/act-as | cookie | `ActAsBody {principalId \| null}` | `SessionDto`; `null` returns to the real principal | `not_found` | 49 |
+| POST | /demo/setup | either | `DemoSetupBody {commandKey, issueKey}` | 201 `{houseId}`: sets `workspace.demo_mode = true` (irreversible), seeds V1-50, gives the caller Asha's grants and roles ([10](10-ui.md) §7) | `not_found` (env off, not admin), `conflict` (workspace has Houses), `connector_unavailable` | 49, 50 |
+| POST | /demo/faults | either | `DemoFaultBody {commandKey, kind: 'drop_next_jira_reply'}` | 204; held in `web` memory per workspace; the next Jira send is made and its response discarded → `unknown('connection_reset')` | `not_found` unless INV-29 holds | 44, 49 |
 
 ## Places and people (V1-05…V1-08)
 
 | Method | Path | Auth | Body | Response | Errors | V1 |
 | --- | --- | --- | --- | --- | --- | --- |
+| GET | /home | either | — | `HomeDto {homeRoomId, inbox: NotificationDto[≤5], myTasks: TaskSummaryDto[], openHandoffs: HandoffDto[], houses: {house, rooms[]}[]}` | — | 05, 12 |
 | GET | /houses | either | — | Houses where the actor has a grant | — | 06 |
 | POST | /houses | either | `CreateHouseBody {commandKey, name}` | 201 `HouseDto` | `forbidden` (workspace admin, DN-6) | 06 |
 | GET | /houses/:id | either | — | `HouseDto {grants[], rooms[] visible, agents[]}` | `not_found` | 06 |
@@ -101,9 +107,9 @@ Tokens travel only in bodies, never in paths or query strings (log hygiene, V1-5
 | POST | /runs/:id/stop | either | `{commandKey}` | 202 `RunDto`; token revoked now, run `stopped` after confirmed stop (Q-03) | `forbidden` (requester, room controller, task controller or owner) | 20 |
 | GET | /runs/:id | either | — | `RunDto {state, readOnly, agent, spentMicrousd, budgetMicrousd, error, startedAt, endedAt}` | `not_found` | 19 |
 | GET | /messages/:id/provenance | either | — | `{runId, sources: ProvenanceSourceDto[]}`; only manifest sources the viewer may read; others counted as `hiddenCount` | `not_found` | 13 |
-| GET | /notifications | either | `?state&priority` | `NotificationDto[]` (subject reference only, INV-26); P0 first | — | 12 |
+| GET | /notifications | either | `?state&priority&after` | `{items: NotificationDto[], unreadCount, p0Count}` (subject reference only, INV-26); P0 first; `after` = last seen notification id | — | 12 |
 | POST | /notifications/:id/open | either | `{commandKey}` | `{subject: {kind, id, roomId}}`; re-runs `check`; marks `seen` | `not_found` (lost access) | 12 |
-| GET | /rooms/:id/presence | either | — | `{present: PrincipalRef[]}` (30 s window) | `not_found` | 09 |
+| GET | /rooms/:id/presence | either | — | `{present: PrincipalRef[]}` (30 s window). Presence lives only in `web` memory (one process), is never persisted and is empty after a restart | `not_found` | 09 |
 | POST | /rooms/:id/presence | either | — (no commandKey; heartbeat) | 204 | `not_found` | 09 |
 
 ## Tasks, delegation and recovery (V1-21…V1-30)
@@ -122,7 +128,7 @@ Tokens travel only in bodies, never in paths or query strings (log hygiene, V1-5
 | POST | /tasks/:id/cancel, /fail | either | `{commandKey}` | `TaskDto` | `forbidden` (owner) | 21 |
 | POST | /tasks/:id/accept-result, /request-revision | either | `{commandKey, note?}` | `TaskDto` | `forbidden` (reviewer), `conflict` | 28 |
 | POST | /tasks/:id/jira-link **G** | either | `{commandKey, controlGeneration, issueKey}` | `TaskDto`; DELETE `/tasks/:id/jira-link` unlinks | `validation_failed` (key format) | 30 |
-| GET | /tasks/:id/jira | either | — | `JiraIssueDto {summary, status, url, readAt}` via connector read ([09](09-integrations.md)); without a FIT user token `{available: false}` | `not_found` | 30 |
+| GET | /jira/issues/:key | either | — | `JiraIssueDto {key, summary, status, statusCategory, url, readAt}` read synchronously under the viewer's own Forge user token, never stored ([09](09-integrations.md) §3.1); without one `{key, url, available: false}` | `not_found`, `connector_unavailable` | 30, 50 |
 
 ## Handoffs (V1-31, V1-32)
 
@@ -130,6 +136,7 @@ Tokens travel only in bodies, never in paths or query strings (log hygiene, V1-5
 | --- | --- | --- | --- | --- | --- | --- |
 | POST | /handoffs | either | `OfferHandoffBody {commandKey, kind: lease\|transfer, roomId?, taskId?, toPrincipalId, expectedGeneration, leaseMinutes? (≤240, default 30)}` | 201 `HandoffDto` | `forbidden` (owner), `stale_generation`, `conflict` (open handoff) | 31, 32 |
 | GET | /handoffs | either | `?mine` | Open handoffs to or from the actor | — | 31 |
+| GET | /handoffs/:id | either | — | `HandoffDto {kind, target, from, to, state, offerExpiresAt, leaseExpiresAt?}`; visible to grantor and recipient only | `not_found` | 31, 32 |
 | POST | /handoffs/:id/accept | either | `{commandKey, expectedGeneration}` | `HandoffDto`: lease `active`; transfer `accepted`, or 202 `pending_checkpoint` | `forbidden`, `stale_generation`, `conflict` | 31, 32 |
 | POST | /handoffs/:id/decline, /cancel, /return, /revoke | either | `{commandKey}` | `HandoffDto` | `forbidden`, `conflict` | 31 |
 
@@ -174,7 +181,8 @@ Tokens travel only in bodies, never in paths or query strings (log hygiene, V1-5
 | Method | Path | Auth | Body | Response | Errors | V1 |
 | --- | --- | --- | --- | --- | --- | --- |
 | GET | /ops/summary | either | `?days=7` | `{spend: [{day, scope, ceiling, spent, reserved}] (own workspace and global totals only), jobs: {lane, queued, oldestQueuedAgeS, dead}, runs: {failedLast24h, pausedProvider, byError}, killSwitch}` | `forbidden` (workspace admin) | 53 |
-| GET | /healthz | public | — | `{ok, db}`; no auth, not under `/api/v1` | — | 51 |
+| GET | /healthz | public | — | `{ok}`, process up, no I/O; not under `/api/v1` | — | 51 |
+| GET | /readyz | public | — | `{ok}` when `SELECT 1` succeeds and applied migrations equal the image's ([12](12-ops.md) §1); else 503 | — | 51 |
 
 ## Forge routes (V1-03)
 

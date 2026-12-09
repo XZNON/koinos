@@ -3,17 +3,16 @@
 PostgreSQL 18. SQL migrations under `packages/db/migrations/` ([02](02-stack.md)). Conventions:
 
 - IDs: `uuid DEFAULT uuidv7()` (PostgreSQL 18 built-in) everywhere. Timestamps `timestamptz`, server clock, UTC. Money: integer micro-USD (`bigint`). Bodies: Markdown `text` in the row (D09).
-- Every scoped table carries `workspace_id`. References to `room`, `principal` and `house` are composite `(workspace_id, id)` foreign keys, so no row points across workspaces. Every repository query filters by `workspace_id` (INV-02). No RLS (Q-13).
-- State columns are `text` with `CHECK` lists; transitions are in [05](05-state-machines.md).
+- Every scoped table carries `workspace_id`. References to `room`, `principal` and `house` are composite `(workspace_id, id)` foreign keys, so no row points across workspaces. Every repository query filters by `workspace_id` (INV-02). No RLS (Q-13). State columns are `text` with `CHECK` lists; transitions are in [05](05-state-machines.md).
 
 ## Identity and access
 ```sql
 -- Tenant. Standalone: created by the operator CLI. Forge: created by the first invocation of an installation.
 CREATE TABLE workspace (id uuid PRIMARY KEY DEFAULT uuidv7(), name text NOT NULL, origin text NOT NULL CHECK (origin IN ('standalone','forge')), demo_mode boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (id, demo_mode));
--- Binds one Forge installation (one Jira site) to one workspace.
+-- Binds one Forge installation (one Jira site) to one workspace. environment_id comes from the FIT (deep links into Jira).
 CREATE TABLE forge_installation (installation_id text PRIMARY KEY, workspace_id uuid NOT NULL UNIQUE REFERENCES workspace,
-  cloud_id text NOT NULL, site_url text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), revoked_at timestamptz);
+  cloud_id text NOT NULL, site_url text NOT NULL, environment_id text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), revoked_at timestamptz);
 -- Standalone credentials of a person; global across workspaces.
 CREATE TABLE user_account (id uuid PRIMARY KEY DEFAULT uuidv7(), email text NOT NULL, password_hash text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), disabled_at timestamptz);
 CREATE UNIQUE INDEX user_account_email_uq ON user_account (lower(email));
@@ -138,16 +137,19 @@ CREATE TABLE attempt (task_id uuid NOT NULL REFERENCES task, attempt_no int NOT 
   PRIMARY KEY (task_id, attempt_no), CHECK ((state = 'ended') = (outcome IS NOT NULL)), CHECK (executor_kind = 'external' OR lease_expires_at IS NULL),
   CHECK (executor_kind = 'internal' OR state = 'ended' OR lease_expires_at IS NOT NULL));
 CREATE UNIQUE INDEX attempt_one_live_uq ON attempt (task_id) WHERE state <> 'ended';
--- One disposable harness execution: a chat reply (reply_request) or work on an attempt. Output audience fixed at creation (I-1).
+-- One disposable harness execution: a chat reply (reply_request) or work on an attempt. Output audience fixed at creation (I-1). token_hash is minted at
+-- claim (NULL while queued). control_generation: the room's (reply runs) or task's (attempt runs) value at compile, NULL for read-only runs. tool_grant: computed at compile (07).
 CREATE TABLE run (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NULL, room_id uuid NOT NULL,
   agent_principal_id uuid NOT NULL, agent_definition_id uuid NOT NULL REFERENCES agent_definition,
   reply_request_id uuid REFERENCES reply_request, task_id uuid, attempt_no int, acting_for_principal_id uuid,
-  audience_room_id uuid NOT NULL, read_only boolean NOT NULL DEFAULT false, state text NOT NULL DEFAULT 'queued'
+  audience_room_id uuid NOT NULL, read_only boolean NOT NULL DEFAULT false, control_generation int, tool_grant text[] NOT NULL DEFAULT '{}',
+  state text NOT NULL DEFAULT 'queued'
     CHECK (state IN ('queued','starting','running','paused_provider','completed','failed','stopped')),
-  token_hash bytea NOT NULL UNIQUE, token_revoked_at timestamptz, budget_microusd bigint NOT NULL,
+  token_hash bytea UNIQUE, token_revoked_at timestamptz, budget_microusd bigint NOT NULL,
   spent_microusd bigint NOT NULL DEFAULT 0, error text, created_at timestamptz NOT NULL DEFAULT now(), started_at timestamptz, ended_at timestamptz,
   FOREIGN KEY (task_id, attempt_no) REFERENCES attempt (task_id, attempt_no), FOREIGN KEY (workspace_id, audience_room_id) REFERENCES room (workspace_id, id),
   CHECK ((reply_request_id IS NULL) <> (task_id IS NULL)), CHECK ((task_id IS NULL) = (attempt_no IS NULL)),
+  CHECK (state IN ('queued','failed') OR token_hash IS NOT NULL), CHECK (read_only OR state IN ('queued','failed') OR control_generation IS NOT NULL),
   CHECK (state NOT IN ('completed','failed','stopped') OR token_revoked_at IS NOT NULL));
 -- What was compiled into a run, and why; sources = [{kind, id, revision, reason}]. Doubles as the watcher's dependency index.
 CREATE TABLE manifest (run_id uuid PRIMARY KEY REFERENCES run, workspace_id uuid NOT NULL, audience_principal_ids uuid[] NOT NULL, sources jsonb NOT NULL,
@@ -246,4 +248,4 @@ CREATE TABLE job (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid, lane 
 CREATE INDEX job_due_idx ON job (lane, run_at) WHERE state = 'queued';
 ```
 
-Job kinds: `run.start`, `run.watchdog`, `attempt.lease_expiry`, `handoff.expiry`, `judgment.evaluate`, `notification.expire` (lane `worker`); `action.reconcile`, `jira.read` (lane `web`). A claimed job whose `locked_until` passed returns to `queued`.
+Job kinds: `run.start`, `run.watchdog`, `attempt.lease_expiry`, `handoff.expiry`, `judgment.evaluate`, `notification.expire` (lane `worker`); `action.reconcile` (lane `web`). A claimed job whose `locked_until` passed returns to `queued`.

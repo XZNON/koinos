@@ -6,15 +6,16 @@ Each transition is one database transaction that also writes its `event` row, no
 
 | From | Event | Guard | To | Side effects |
 | --- | --- | --- | --- | --- |
-| — | `create` / `delegate` | Actor may delegate in the room; depth ≤ 2; child grant ⊆ parent (INV-07); no dependency cycle | offered | Notify assignee (P2) or enqueue its acceptance check |
+| — | `create` / `delegate` | Actor may delegate in the room; depth ≤ 2; child grant ⊆ parent (INV-07); no dependency cycle | offered, or unassigned without an assignee | Notify assignee (P2) or enqueue its acceptance check |
 | offered | `accept` | Actor is assignee; agent assignee: `kind ∈ accepts` and team matches (D05) | active | Attempt 1 created for an internal agent (`run.start` job) |
 | offered | `decline` or suitability fails | — | unassigned | Notify owner and the room lead (P1) |
 | unassigned | `assign` | Actor is owner or lead | offered | As `create` |
 | active | `request_input` / dependency open | Current attempt (INV-18) | waiting | `waiting_kind`, `waiting_on_principal_id`, `waiting_message_id` set; notify (P1) |
 | waiting | reply in thread (router R3) / dependency `done` | — | active | Run on the current attempt |
-| active | attempt ended `failed`, `stopped` or `fenced`, or attempt `unresolved` | — | recovering | Notify master and owner (P1) |
-| recovering | `restart` | No live attempt; previous attempt ended; `restart_count = 0` for the automatic path (Q-12) | active | New attempt `current_attempt_no + 1`, `restart_count + 1`, checkpoint copied |
-| recovering | `restart` by master or owner after escalation | No live attempt | active | As above; explicit direction, any count |
+| active | internal attempt ended `failed` or `stopped`, or attempt `unresolved` | — | recovering | Notify master and owner (P1) |
+| active | external attempt ended `fenced` or `released` (D23) | — | unassigned | Notify owner (P1); owner reassigns |
+| recovering | automatic `restart` (same transaction as the end) | Previous attempt ended `failed`; `restart_count = 0` (Q-12). A person's `stop` never auto-restarts | active | New attempt `current_attempt_no + 1`, `restart_count + 1`, checkpoint copied |
+| recovering | `restart` by master, controller or owner | No live attempt (INV-19) | active | As above; explicit direction, any count |
 | recovering | second failure (`restart_count ≥ 1`) | — | recovering | Escalation notification to owner (P1); no automatic restart |
 | active | `report` | Current attempt; result passes schema | review, or done if no reviewer and `completion_requires = {work}` | Attempt ends `completed`; result stored and shown in `requested_in_room_id`; kind `ask`: the answer becomes a publication to `requested_in_room_id` |
 | review | `accept_result` | Actor is reviewer (person or agent within remit, D16) | **done** | Notify requester (P2); parent task wakes if waiting on it |
@@ -37,7 +38,7 @@ Each transition is one database transaction that also writes its `event` row, no
 | starting, running, stopping | supervisor cannot confirm stop within limit | — | unresolved | Task stays recovering; independent tasks continue |
 | unresolved | later confirmation | — | ended (`stopped`) | — |
 | running (external) | `renew_lease` | Current attempt; before expiry | running | `lease_expires_at` extended |
-| running (external) | lease expiry job | `lease_expires_at ≤ now()` | ended (`fenced`) | Task → recovering; later calls rejected, payload stored as `attempt.late_result` event |
+| running (external) | lease expiry job | `lease_expires_at ≤ now()` | ended (`fenced`) | Task → unassigned (P1 to owner); later calls rejected, payload stored as `attempt.late_result` event |
 | running (external) | `release_task` | Current attempt | ended (`released`) | Task → unassigned; notify owner (P1) |
 | any live | task cancelled | — | stopping, or ended (`cancelled`) for external | — |
 
@@ -77,7 +78,7 @@ Reply request: `queued → running → answered | declined | failed`; `queued �
 | --- | --- | --- | --- | --- |
 | — | `approve` | Actor has `publisher` in the room and is a real principal; action `proposed`; no active hold; revision = action's revision | active | Binds `(artifact_revision_id, target, audience)` |
 | active | dispatch claim | INV-13 | consumed | — |
-| consumed | connector reports the request never left Koinos | — | **retired** (`presend_failure`) | Publisher re-approves |
+| consumed | connector outcome `not_sent`: the request definitely had no effect | — | **retired** (`presend_failure`) | Publisher re-approves |
 | active | action revision, target or audience changes | — | **retired** (`revision_changed`) | — |
 | active | hold placed | — | **retired** (`hold_placed`) | — |
 | active | full transfer accepted on the room or task (D15) | — | **retired** (`transfer`) | Notify publisher (P1): fresh approval needed |
@@ -92,10 +93,10 @@ Reply request: `queued → running → answered | declined | failed`; `queued �
 | --- | --- | --- | --- | --- |
 | — | `propose_send` | Actor may edit the artifact; target issue linked to the workspace's site | proposed | Clearance holds created |
 | proposed | draft saved | — | proposed | `artifact_revision_id` = new head; approvals retired |
-| proposed | `confirm_send` (claim) | INV-13: actor's active approval matches; no active hold; actor still publisher; real principal | dispatching | Approval consumed; connector call made after commit |
+| proposed | `confirm_send` (claim) | INV-13: actor's active approval matches; no active hold; actor still publisher; real principal; Jira: the publisher's Forge user token is present in this request (DN-4), checked before the claim | dispatching | Approval consumed; connector call made after commit |
 | dispatching | connector `confirmed` | Receipt verified (issue, author, marker) | **posted** | `provider_receipt`; notify room (P2) |
 | dispatching | connector `definitively_rejected` (provider refused) | — | **failed** | Notify publisher (P1) with reason |
-| dispatching | connector reports the request never left Koinos | — | proposed | Approval retired (`presend_failure`); publisher re-confirms |
+| dispatching | connector outcome `not_sent` (auth expired, rate limited, connect failed): the request definitely had no effect | — | proposed | Approval retired (`presend_failure`); publisher re-confirms |
 | dispatching | connector `unknown` (timeout, lost reply) | — | unknown | `uncertain_since`; P0 pinned notification to publisher (D19); `action.reconcile` job |
 | unknown | reconcile finds one matching comment | Marker, issue, author, body match | **posted** | P0 resolved, updated to "Posted" with link |
 | unknown | reconcile finds a mismatch or several matches | — | unknown | `discrepancy` stored for the publisher |

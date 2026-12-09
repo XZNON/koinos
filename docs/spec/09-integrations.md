@@ -25,7 +25,7 @@ export interface SendRequest {
 export type SendOutcome =
   | { kind: 'confirmed'; receipt: ProviderReceipt }
   | { kind: 'rejected'; reason: 'forbidden' | 'not_found' | 'invalid' | 'too_large'; status: number; detail: string }
-  | { kind: 'not_sent'; reason: 'no_credential' | 'auth_expired' | 'rate_limited' | 'connect_failed'; retryAfterMs?: number }
+  | { kind: 'not_sent'; reason: 'auth_expired' | 'rate_limited' | 'connect_failed'; retryAfterMs?: number }   // definitely no effect
   | { kind: 'unknown'; reason: 'timeout' | 'connection_reset' | 'server_error' | 'receipt_mismatch'; detail: string };
 export interface ProviderReceipt { commentId: string; issueKey: string; authorAccountId: string; created: string; markerVerified: boolean; url: string }
 export interface ReconcileRequest { actionId: string; target: SendRequest['target']; publisherAccountId: string; bodyFingerprint: string; claimedAt: string }
@@ -93,7 +93,7 @@ No other scopes. Adding a remote or scope later is a major version that needs ad
 ### 2.2 Request authentication (`apps/web` auth plugin)
 
 1. Every Forge request carries `Authorization: Bearer <FIT>`. Verify with `jose` against `FORGE_JWKS_URL` (default `https://forge.cdn.prod.atlassian-dev.net/.well-known/jwks.json`, cached, refetched on unknown `kid`): `iss = forge/invocation-token`, `aud = FORGE_APP_ID`, `exp`/`nbf` with 10 s skew. Failure → `401` (Forge reserves 401 for token failure; every other error body is JSON).
-2. `app.installationId` → `forge_installation`. Unknown → create, in one transaction, `workspace(origin='forge', name = context.siteUrl host)` and `forge_installation(installation_id, cloud_id = context.cloudId, site_url = context.siteUrl)`; concurrent firsts resolve by the primary key (loser re-reads). `revoked_at` set → `403 installation_revoked`.
+2. `app.installationId` → `forge_installation`. Unknown → create, in one transaction, `workspace(origin='forge', name = context.siteUrl host)` and `forge_installation(installation_id, cloud_id = context.cloudId, site_url = context.siteUrl, environment_id = app.environment.id)`; concurrent firsts resolve by the primary key (loser re-reads). `revoked_at` set → `403 installation_revoked`.
 3. `principal` (accountId) → `principal(kind='user', atlassian_account_id)` in that workspace; unknown → create with `display_name` from `GET {apiBaseUrl}/rest/api/3/myself` (user token) and a Home (V1-05). The first user principal of a Forge workspace gets `is_admin = true`. A FIT without `principal` (lifecycle, scheduled) may call only `/forge/*`.
 4. `x-forge-oauth-user` and `x-forge-oauth-system` are kept in the request context as `ConnectorAuth` (with `app.apiBaseUrl`) and also cached per §2.4. They are never written to the database, logs, jobs or events.
 5. Persona header (demo mode, INV-29): the Forge build sends `X-Koinos-Act-As: <principal id>`; the auth plugin applies the same check as the standalone persona switch on every request and sets `Actor.principalId`, keeping `real_principal_id`. Without both flags and an admin real principal → `404`.
@@ -104,7 +104,7 @@ No other scopes. Adding a remote or scope later is a major version that needs ad
 
 - Forge: Settings → "Use Koinos outside Jira" → `POST /api/v1/account-links` creates `invitation(kind='account_link', target_principal_id = actor, expires_at = now()+10 min)`; the UI shows the 8-character code (Crockford base32) and the URL `<KOINOS_PUBLIC_URL>/link#<code>` via `router.open`.
 - Standalone `/link`: sign in or create an account (email + password), then `POST /api/v1/invitations/accept {token: code}` (kind `account_link`) sets `principal.user_account_id` on the target principal (05 Invitation `accept`). Guard: the target has no `user_account_id`, and the account has no principal in that workspace (`principal_account_uq`) → else `409 already_linked`. Five wrong codes per account per hour → `429`.
-- After linking, the workspace appears in the standalone workspace switcher. Jira sends from the standalone app show "Confirm in Jira" (DN-4) linking to `<site_url>/jira/apps/<app uuid>/<environment id>/actions/<action id>`.
+- After linking, the workspace appears in the standalone workspace switcher. Jira sends from the standalone app show "Confirm in Jira" (DN-4) linking to `<site_url>/jira/apps/<app uuid>/<forge_installation.environment_id>/actions/<action id>`.
 
 ### 2.4 Token availability
 
@@ -118,7 +118,7 @@ No other scopes. Adding a remote or scope later is a major version that needs ad
 - `comment.list`: only inside `reconcile`.
 
 ### 3.2 The one write (V1-43)
-Inside `POST /api/v1/actions/:id/confirm`, after the claim transaction commits (INV-13), with the publisher's `forge_user` auth from that same request; without it → `not_sent('no_credential')` (standalone or expired cache):
+Inside `POST /api/v1/actions/:id/confirm`, after the claim transaction commits (INV-13), with the publisher's `forge_user` auth from that same request. A confirm without a usable publisher user token (standalone, or an expired cache) is rejected with `403 forge_invocation_required` before the claim ([06](06-http-api.md)), so `send` is always called with `forge_user` auth:
 
 `POST {apiBaseUrl}/rest/api/3/issue/{issueKey}/comment`, `Content-Type: application/json`, 10 s timeout, body `{ "body": <ADF>, "properties": [{ "key": "koinos.action", "value": { "actionId": "<uuid>", "v": 1 } }] }`.
 

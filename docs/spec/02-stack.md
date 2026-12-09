@@ -1,6 +1,6 @@
 # 02 · Stack and repository layout
 
-One TypeScript pnpm monorepo. Node 22 LTS, pnpm 9, TypeScript 5 (`strict`, ESM, `moduleResolution: bundler` for the UI, `nodenext` elsewhere). Pin exact versions in `package.json`.
+One TypeScript pnpm monorepo. Node 22 LTS, pnpm 10 (pinned by the root `packageManager` field, e.g. `"packageManager": "pnpm@10.x.y"`), TypeScript 5 (`strict`, ESM, `moduleResolution: bundler` for the UI, `nodenext` elsewhere). Pin exact versions in `package.json`.
 
 ## Fixed choices
 
@@ -22,7 +22,7 @@ One TypeScript pnpm monorepo. Node 22 LTS, pnpm 9, TypeScript 5 (`strict`, ESM, 
 | MCP | `@modelcontextprotocol/sdk`, Streamable HTTP transport, stateless, mounted at `web` `POST /mcp`. One server; the tool list depends on the bearer (run vs PAT) |
 | Model gateway | In `web` at `/gateway/v1/chat/completions` (OpenAI-compatible, streaming pass-through) and `/gateway/v1/systemone` (judgments). Provider routes in `config/models.yaml` |
 | Harness | OpenCode `2.0.23` pinned (Q-04, G7), unmodified, run by the worker supervisor as a child process per run with a disposable data directory |
-| Tests | Vitest 3 with two projects: `unit` (`*.test.ts`) and `integration` (`*.int.test.ts`, real PostgreSQL 18). Each integration worker gets its own database cloned from a migrated template. Fakes for Jira, providers and OpenCode live in `packages/testkit` |
+| Tests | Vitest 3 with two projects: `unit` (`*.test.ts`) and `integration` (`*.int.test.ts`, real PostgreSQL 18; CI runs a `postgres:18` service, local runs use compose). Each integration worker gets its own database cloned from a migrated template. Fakes for Jira, providers and OpenCode live in `packages/testkit` |
 | End to end | Playwright, `pnpm test:e2e`, run before rehearsals; not in CI |
 | Lint and format | ESLint 9 flat config + `typescript-eslint` (type-aware) + `eslint-plugin-import-x` for boundaries; Prettier 3 |
 | IDs | `uuidv7()` in PostgreSQL; `uuid` v7 in code only for client `command_key`s |
@@ -37,11 +37,11 @@ apps/
   ui/         React SPA (both builds)
   forge/      Forge app: manifest.yml (jira:globalPage, Custom UI resource = apps/ui forge build, remote = web)
 packages/
-  contracts/  zod schemas, DTOs, enums, error codes, MCP tool schemas. Depends on nothing internal
+  contracts/  zod schemas, DTOs, enums, error codes, MCP tool schemas, Connector types (09 §1). Depends on nothing internal
   db/         migrations, Kysely client and generated types, withTx, job enqueue/claim, test database helper
   core/       Domain: authz, places, chat (router), tasks, compiler, decisions, watcher, releases, sends (actions,
               holds, approvals), handoffs, runs, notifications, judgments, demo, feed, commands. Defines the
-              ports ModelClient, Connector and Supervisor; never performs network I/O itself
+              ports ModelClient and Supervisor and re-exports the Connector types from contracts; no network I/O
   gateway/    Provider routes, OpenAI-compatible and SubQ systemone adapters, spend reservation, kill switch
   connectors/ Connector contract implementation for Jira through Forge (send, reconcile, read)
   mcp/        Koinos MCP server: tool definitions mapped to core commands
@@ -78,17 +78,17 @@ Inside `core`, `authz`, `sends`, `tasks` and `handoffs` MUST NOT import `judgmen
 | `test:integration` | `vitest run --project integration` (needs `TEST_DATABASE_URL`) |
 | `build` | `pnpm -r build` (UI both builds, server bundles) |
 
-Also: `dev` (web + worker + ui with watch), `db:migrate`, `db:codegen`, `seed:demo`, `test:e2e`, `smoke:egress`, `format` (write).
+Also: `dev` (web + worker + ui with watch), `db:migrate`, `db:codegen`, `seed:demo`, `test:e2e`, `smoke:egress`, `forge:manifest` (renders `apps/forge/manifest.yml` from `manifest.template.yml` with `KOINOS_PUBLIC_URL`, 09 §2.1), `format` (write).
 
 ## Processes and networks
 
-`ops/compose.yaml` runs three services on one VM (Hosting decision): `web` (Node, ports 3000 behind Caddy for TLS), `worker` (Node + OpenCode binary), `postgres` (18, volume). Networks: `edge` (Caddy, web; internet), `internal` (`internal: true`; web, worker, postgres). `worker` joins only `internal` (INV-27). Every call to the internet (providers, Atlassian) is made by `web`; jobs needing it run in lane `web`.
+`ops/compose.yaml` runs the three application services of the Hosting decision plus `caddy` (TLS) on one VM: `web` (Node, port 3000, reached only through Caddy), `worker` (Node + OpenCode binary), `postgres` (18, volume). Networks: `edge` (Caddy, web; internet), `internal` (`internal: true`; web, worker, postgres). `worker` joins only `internal` (INV-27). Every call to the internet (providers, Atlassian) is made by `web`; jobs needing it run in lane `web`.
 
 ## Local development
 
 - `docker compose -f ops/compose.dev.yaml up postgres` (port 5432 dev, database `koinos`; test databases `koinos_test_*` created by the test helper).
 - `pnpm dev` runs `web` on `http://localhost:3000`, Vite on `5173` with a proxy to `web`, `worker` in watch mode.
-- Forge development: `cloudflared tunnel --url http://localhost:3000`; set `KOINOS_PUBLIC_URL` to the tunnel URL and `forge variables set REMOTE_BASE_URL` to the same; `forge deploy && forge install` on the developer site.
+- Forge development: a named Cloudflare tunnel with a stable host to `http://localhost:3000`; `KOINOS_PUBLIC_URL=<tunnel URL> pnpm forge:manifest && forge deploy -e development && forge install` on the developer site (Forge does not substitute variables in `remotes.baseUrl`; 12 §8).
 - The egress lock is not active in `pnpm dev`; it is tested only through compose (`pnpm smoke:egress`).
 
 ## Environment variables (names only)
@@ -99,5 +99,6 @@ Also: `dev` (web + worker + ui with watch), `db:migrate`, `db:codegen`, `seed:de
 | worker | `DATABASE_URL`, `KOINOS_INTERNAL_URL` (web on the internal network), `KOINOS_SERVICE_TOKEN`, `OPENCODE_BIN`, `KOINOS_RUN_WALL_CLOCK_SECONDS`, `KOINOS_WORKER_CONCURRENCY`, `LOG_LEVEL` |
 | tests | `TEST_DATABASE_URL` (admin URL of the test PostgreSQL) |
 | postgres | `POSTGRES_PASSWORD`, `POSTGRES_DB` |
+| caddy (`ops/.env`) | `KOINOS_DOMAIN` |
 
 `KOINOS_SERVICE_TOKEN` authenticates the worker's non-run calls to `/gateway` (judgments). It is never passed to OpenCode (INV-27).
