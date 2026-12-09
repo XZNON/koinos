@@ -9,7 +9,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "dev": "tsx --conditions=source --env-file-if-exists=../../.env watch src/main.ts",
+    "dev": "tsx watch --conditions=source --env-file-if-exists=../../.env src/main.ts",
     "start": "node dist/main.js",
     "koinos": "tsx --conditions=source --env-file-if-exists=../../.env src/cli/main.ts"
   },
