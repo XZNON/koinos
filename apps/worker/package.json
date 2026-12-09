@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "dev": "tsx --conditions=source --env-file-if-exists=../../.env watch src/main.ts"
+    "dev": "tsx watch --conditions=source --env-file-if-exists=../../.env src/main.ts"
   },
   "dependencies": {
     "@koinos/contracts": "workspace:*",
