@@ -1,97 +1,384 @@
-import { RoomAccess, RoomKind, RoomRole, type PrincipalRef, type RoomDto } from '@koinos/contracts';
-import { int8ToNumber, type Db } from '@koinos/db';
+import {
+  RoomAccess,
+  RoomKind,
+  RoomRole,
+  RoomStatus,
+  type CreateRoomBody,
+  type PrincipalRef,
+  type RoomDto,
+  type RoomMemberDto,
+  type RoomSummaryDto,
+  type RoomsQuery,
+  type UpdateRoomBody,
+} from '@koinos/contracts';
+import { int8ToNumber, type Db, type Tx } from '@koinos/db';
+import { decideRoomAccess, type RoomFacts } from '../authz/access.js';
 import type { Actor } from '../authz/actor.js';
-import { check, type RoomOp, type RoomResource } from '../authz/check.js';
+import { check } from '../authz/check.js';
+import { authorizeHouse, authorizeRoom, loadRoomFacts, loadRoomResource } from '../authz/load.js';
+import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
+import { appendEvent } from '../feed/append.js';
 import { principalRefs } from './principals.js';
 
-/** Loads the room and the actor's membership as an authz resource. `not_found` when the room is absent. */
-export async function loadRoomResource(
-  db: Db,
-  actor: Actor,
-  roomId: string,
-): Promise<RoomResource> {
-  const room = await db
-    .selectFrom('room')
-    .select(['id', 'workspace_id'])
-    .where('id', '=', roomId)
-    .executeTakeFirst();
-  if (!room) throw new KoinosError('not_found', 'Not found');
-  const member = await db
-    .selectFrom('room_member')
-    .select('access')
-    .where('room_id', '=', roomId)
-    .where('principal_id', '=', actor.principalId)
-    .executeTakeFirst();
-  return {
-    kind: 'room',
-    roomId: room.id,
-    workspaceId: room.workspace_id,
-    membership: member ? RoomAccess.parse(member.access) : null,
-  };
-}
+// S1 and S3 import these from here; the loaders live with the access rules.
+export { authorizeRoom, loadRoomResource };
 
-/** Loads the room resource and checks `op` for the actor. */
-export async function authorizeRoom(
-  db: Db,
-  actor: Actor,
-  roomId: string,
-  op: RoomOp,
-): Promise<RoomResource> {
-  const resource = await loadRoomResource(db, actor, roomId);
-  check(actor, op, resource);
-  return resource;
-}
+const notFound = (): KoinosError => new KoinosError('not_found', 'Not found');
 
-/** `GET /rooms/:id`: the S0 fields (agents, Houses and handoffs come with later slices). */
-export async function getRoom(db: Db, actor: Actor, roomId: string): Promise<RoomDto> {
-  const resource = await authorizeRoom(db, actor, roomId, 'room.read');
+/** Builds the `RoomDto` as `principalId` sees it. The caller has checked `room.read`. */
+export async function buildRoomDto(
+  db: Db,
+  workspaceId: string,
+  principalId: string,
+  roomId: string,
+): Promise<RoomDto> {
+  const loaded = await loadRoomFacts(db, workspaceId, principalId, roomId);
+  if (!loaded) throw notFound();
   const room = await db
     .selectFrom('room')
     .selectAll()
     .where('id', '=', roomId)
-    .where('workspace_id', '=', actor.workspaceId)
+    .where('workspace_id', '=', workspaceId)
     .executeTakeFirstOrThrow();
-  const members = await db
+  const rows = await db
     .selectFrom('room_member')
     .select(['principal_id', 'access', 'roles'])
     .where('room_id', '=', roomId)
+    .where('workspace_id', '=', workspaceId)
     .orderBy('created_at')
     .execute();
+  const rowIds = new Set(rows.map((m) => m.principal_id));
+  // A full grant reaches every room and workroom of the House without a row (INV-03).
+  const fullGrantIds =
+    room.house_id && (room.kind === 'room' || room.kind === 'workroom')
+      ? (
+          await db
+            .selectFrom('house_grant')
+            .select('principal_id')
+            .where('house_id', '=', room.house_id)
+            .where('workspace_id', '=', workspaceId)
+            .where('level', '=', 'full')
+            .execute()
+        ).map((g) => g.principal_id)
+      : [];
   const ids = [
-    ...members.map((m) => m.principal_id),
+    ...rows.map((m) => m.principal_id),
+    ...fullGrantIds,
     ...[room.lead_principal_id, room.controller_principal_id, room.master_agent_id].filter(
       (v): v is string => v !== null,
     ),
   ];
-  const refs = await principalRefs(db, actor.workspaceId, ids);
+  const refs = await principalRefs(db, workspaceId, ids);
   const ref = (id: string | null): PrincipalRef | null => (id ? (refs.get(id) ?? null) : null);
-  const me = members.find((m) => m.principal_id === actor.principalId);
+  const fullSet = new Set(fullGrantIds);
+  const members: RoomMemberDto[] = [];
+  for (const m of rows) {
+    const principal = refs.get(m.principal_id);
+    if (!principal) continue;
+    members.push({
+      principal,
+      access: fullSet.has(m.principal_id) ? 'direct' : RoomAccess.parse(m.access),
+      roles: m.roles.map((r) => RoomRole.parse(r)),
+      via: 'member',
+    });
+  }
+  for (const id of fullGrantIds) {
+    const principal = refs.get(id);
+    if (!principal || rowIds.has(id)) continue;
+    members.push({ principal, access: 'direct', roles: [], via: 'house' });
+  }
+  const mine = rows.find((m) => m.principal_id === principalId);
   return {
     id: room.id,
     houseId: room.house_id,
     kind: RoomKind.parse(room.kind),
     name: room.name,
+    status: RoomStatus.parse(room.status),
     lead: ref(room.lead_principal_id),
     controller: ref(room.controller_principal_id),
     controlGeneration: room.control_generation,
     ownershipGeneration: room.ownership_generation,
     master: ref(room.master_agent_id),
-    myAccess: resource.membership ?? 'direct',
-    myRoles: (me?.roles ?? []).map((r) => RoomRole.parse(r)),
-    members: members.flatMap((m) => {
-      const principal = refs.get(m.principal_id);
-      return principal
-        ? [
-            {
-              principal,
-              access: RoomAccess.parse(m.access),
-              roles: m.roles.map((r) => RoomRole.parse(r)),
-            },
-          ]
-        : [];
-    }),
+    myAccess: decideRoomAccess(loaded.facts).access ?? 'direct',
+    myRoles: (mine?.roles ?? []).map((r) => RoomRole.parse(r)),
+    members,
     judgmentsEnabled: room.judgments_enabled,
     lastSeq: int8ToNumber(room.last_seq),
   };
+}
+
+/** `GET /rooms/:id`. */
+export async function getRoom(db: Db, actor: Actor, roomId: string): Promise<RoomDto> {
+  await authorizeRoom(db, actor, roomId, 'room.read');
+  return buildRoomDto(db, actor.workspaceId, actor.principalId, roomId);
+}
+
+/**
+ * `GET /rooms`: the rooms the actor reaches by row or grant, as decided by `decideRoomAccess`.
+ * `ask_only` entries carry name and master only (INV-04). Homes are listed only for `kind=home`.
+ */
+export async function listRooms(
+  db: Db,
+  actor: Actor,
+  query: Partial<RoomsQuery> = {},
+): Promise<RoomSummaryDto[]> {
+  // A House the actor cannot see is as absent as a random ID (INV-02).
+  if (query.houseId) await authorizeHouse(db, actor, query.houseId, 'house.read');
+  const me = await db
+    .selectFrom('principal')
+    .select('acts_for_principal_id')
+    .where('id', '=', actor.principalId)
+    .where('workspace_id', '=', actor.workspaceId)
+    .where('status', '=', 'active')
+    .executeTakeFirst();
+  if (!me) return [];
+  let q = db
+    .selectFrom('room as r')
+    .leftJoin('room_member as m', (j) =>
+      j.onRef('m.room_id', '=', 'r.id').on('m.principal_id', '=', actor.principalId),
+    )
+    .leftJoin('house_grant as g', (j) =>
+      j.onRef('g.house_id', '=', 'r.house_id').on('g.principal_id', '=', actor.principalId),
+    )
+    .select([
+      'r.id',
+      'r.name',
+      'r.kind',
+      'r.house_id',
+      'r.owner_principal_id',
+      'r.lead_principal_id',
+      'r.master_agent_id',
+      'r.last_seq',
+      'm.access as m_access',
+      'g.level as g_level',
+      'g.is_admin as g_admin',
+    ])
+    .where('r.workspace_id', '=', actor.workspaceId)
+    .where('r.status', '=', 'active')
+    .where((eb) =>
+      eb.or([eb('m.principal_id', 'is not', null), eb('g.principal_id', 'is not', null)]),
+    )
+    .where('r.kind', query.kind ? '=' : '<>', query.kind ?? 'home');
+  if (query.houseId) q = q.where('r.house_id', '=', query.houseId);
+  const rows = await q.orderBy('r.created_at').orderBy('r.id').execute();
+
+  const visible = rows.flatMap((r) => {
+    const facts: RoomFacts = {
+      kind: 'room',
+      workspaceId: actor.workspaceId,
+      principalWorkspaceId: actor.workspaceId,
+      principalId: actor.principalId,
+      principalActsFor: me.acts_for_principal_id,
+      roomKind: RoomKind.parse(r.kind),
+      ownerPrincipalId: r.owner_principal_id,
+      leadPrincipalId: r.lead_principal_id,
+      membership: r.m_access ? RoomAccess.parse(r.m_access) : null,
+      grant: r.g_level
+        ? { level: r.g_level as 'full' | 'explicit', isAdmin: r.g_admin ?? false }
+        : null,
+    };
+    const { access } = decideRoomAccess(facts);
+    return access ? [{ r, access }] : [];
+  });
+  const refs = await principalRefs(
+    db,
+    actor.workspaceId,
+    visible.flatMap(({ r }) => [r.master_agent_id, r.lead_principal_id]).filter((v) => v !== null),
+  );
+  const ref = (id: string | null): PrincipalRef | null => (id ? (refs.get(id) ?? null) : null);
+  return visible.map(({ r, access }): RoomSummaryDto => {
+    if (access === 'ask_only') {
+      return { id: r.id, name: r.name, master: ref(r.master_agent_id), access: 'ask_only' };
+    }
+    return {
+      id: r.id,
+      name: r.name,
+      master: ref(r.master_agent_id),
+      access: 'direct',
+      houseId: r.house_id,
+      kind: RoomKind.parse(r.kind),
+      lead: ref(r.lead_principal_id),
+      lastSeq: int8ToNumber(r.last_seq),
+    };
+  });
+}
+
+export const CREATE_ROOM_ROUTE_ID = 'POST /rooms';
+export const UPDATE_ROOM_ROUTE_ID = 'PATCH /rooms/:id';
+
+async function validateCreate(tx: Tx, actor: Actor, body: CreateRoomBody): Promise<void> {
+  const ids = [...new Set([...body.memberIds, ...body.agentIds])];
+  const found = ids.length
+    ? await tx
+        .selectFrom('principal as p')
+        .leftJoin('house_grant as g', (j) =>
+          j.onRef('g.principal_id', '=', 'p.id').on('g.house_id', '=', body.houseId),
+        )
+        .select(['p.id', 'p.kind', 'p.status', 'g.level as g_level'])
+        .where('p.workspace_id', '=', actor.workspaceId)
+        .where('p.id', 'in', ids)
+        .execute()
+    : [];
+  const byId = new Map(found.map((p) => [p.id, p]));
+  // A principal of another workspace is as absent as a random ID (INV-02).
+  if (ids.some((id) => !byId.has(id))) throw notFound();
+  for (const id of body.memberIds) {
+    const p = byId.get(id);
+    if (!p || p.status !== 'active' || p.kind === 'system') {
+      throw new KoinosError('validation_failed', 'A member cannot be added to a room');
+    }
+    if (p.kind === 'user' && !p.g_level) {
+      throw new KoinosError('validation_failed', 'Members must hold a grant in the House');
+    }
+  }
+  for (const id of body.agentIds) {
+    const p = byId.get(id);
+    if (!p || p.status !== 'active' || (p.kind !== 'agent' && p.kind !== 'external_agent')) {
+      throw new KoinosError('validation_failed', 'agentIds must be agents');
+    }
+  }
+  if (body.originTaskId) {
+    const task = await tx
+      .selectFrom('task')
+      .select('room_id')
+      .where('id', '=', body.originTaskId)
+      .where('workspace_id', '=', actor.workspaceId)
+      .executeTakeFirst();
+    if (!task) throw notFound();
+    // The actor must be able to read the room the task lives in (ruling 7).
+    await authorizeRoom(tx, actor, task.room_id, 'room.read');
+  }
+}
+
+/** `POST /rooms` as an idempotent command (INV-24); `room.created` is the room's seq 1 (INV-23). */
+export function createRoomCommand(
+  db: Db,
+  actor: Actor,
+  body: CreateRoomBody,
+): Promise<CommandOutcome<RoomDto>> {
+  const authorize = async (d: Db): Promise<void> => {
+    const house = await authorizeHouse(d, actor, body.houseId, 'house.read');
+    check(actor, `room.create:${body.kind}`, house);
+  };
+  return runCommand<RoomDto>(
+    db,
+    {
+      principalId: actor.principalId,
+      commandKey: body.commandKey,
+      routeId: CREATE_ROOM_ROUTE_ID,
+      authorize,
+      body,
+    },
+    async (tx) => {
+      await authorize(tx);
+      await validateCreate(tx, actor, body);
+      const agents = body.agentIds.length
+        ? await tx
+            .selectFrom('principal')
+            .select(['id', 'kind'])
+            .where('id', 'in', body.agentIds)
+            .where('workspace_id', '=', actor.workspaceId)
+            .execute()
+        : [];
+      const kindOf = new Map(agents.map((a) => [a.id, a.kind]));
+      const master = body.agentIds.find((id) => kindOf.get(id) === 'agent') ?? null;
+      const room = await tx
+        .insertInto('room')
+        .values({
+          workspace_id: actor.workspaceId,
+          house_id: body.houseId,
+          kind: body.kind,
+          name: body.name,
+          lead_principal_id: actor.principalId,
+          master_agent_id: master,
+          origin_task_id: body.originTaskId ?? null,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      const memberIds = [...new Set([actor.principalId, ...body.memberIds, ...body.agentIds])];
+      await tx
+        .insertInto('room_member')
+        .values(
+          memberIds.map((principalId) => ({
+            workspace_id: actor.workspaceId,
+            room_id: room.id,
+            principal_id: principalId,
+            access: 'direct',
+            added_by: actor.principalId,
+          })),
+        )
+        .execute();
+      await appendEvent(tx, {
+        workspaceId: actor.workspaceId,
+        roomId: room.id,
+        kind: 'room.created',
+        subjectKind: 'room',
+        subjectId: room.id,
+        actorPrincipalId: actor.principalId,
+        realPrincipalId: actor.realPrincipalId,
+        payload: { roomId: room.id, kind: body.kind, name: body.name },
+      });
+      return {
+        status: 201,
+        body: await buildRoomDto(tx, actor.workspaceId, actor.principalId, room.id),
+      };
+    },
+  );
+}
+
+/** `PATCH /rooms/:id`: the lead renames, archives or toggles judgments. */
+export function updateRoomCommand(
+  db: Db,
+  actor: Actor,
+  roomId: string,
+  body: UpdateRoomBody,
+): Promise<CommandOutcome<RoomDto>> {
+  const authorize = async (d: Db): Promise<void> => {
+    await authorizeRoom(d, actor, roomId, 'room.update');
+  };
+  return runCommand<RoomDto>(
+    db,
+    {
+      principalId: actor.principalId,
+      commandKey: body.commandKey,
+      routeId: UPDATE_ROOM_ROUTE_ID,
+      authorize,
+      params: { id: roomId },
+      body,
+    },
+    async (tx) => {
+      await authorize(tx);
+      const changes: Record<string, unknown> = {};
+      if (body.name !== undefined) changes.name = body.name;
+      if (body.judgmentsEnabled !== undefined) changes.judgmentsEnabled = body.judgmentsEnabled;
+      if (body.status !== undefined) changes.status = body.status;
+      await tx
+        .updateTable('room')
+        .set({
+          ...(body.name !== undefined ? { name: body.name } : {}),
+          ...(body.judgmentsEnabled !== undefined
+            ? { judgments_enabled: body.judgmentsEnabled }
+            : {}),
+          ...(body.status !== undefined ? { status: body.status } : {}),
+        })
+        .where('id', '=', roomId)
+        .where('workspace_id', '=', actor.workspaceId)
+        .execute();
+      await appendEvent(tx, {
+        workspaceId: actor.workspaceId,
+        roomId,
+        kind: 'room.updated',
+        subjectKind: 'room',
+        subjectId: roomId,
+        actorPrincipalId: actor.principalId,
+        realPrincipalId: actor.realPrincipalId,
+        payload: changes,
+      });
+      return {
+        status: 200,
+        body: await buildRoomDto(tx, actor.workspaceId, actor.principalId, roomId),
+      };
+    },
+  );
 }

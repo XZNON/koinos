@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { IsoTimestamp } from './common.js';
-import { InvitationKind } from './states.js';
+import { CommandKey, IsoTimestamp, Uuid } from './common.js';
+import { HouseLevel, InvitationKind, InvitationState } from './states.js';
 
 /** Link tokens travel in bodies only, never in paths or query strings (06). */
 const LinkToken = z.string().min(1).max(256);
@@ -30,3 +30,30 @@ export const AcceptInvitationBody = z.object({
   displayName: z.string().trim().min(1).max(100).optional(),
 });
 export type AcceptInvitationBody = z.infer<typeof AcceptInvitationBody>;
+
+/** `POST /invitations`. S2b implements the route; the contract is frozen here. */
+export const CreateInvitationBody = z.object({
+  commandKey: CommandKey,
+  kind: z.enum(['member', 'password_reset']),
+  email: z.string().trim().min(1).max(320).optional(),
+  houseId: Uuid.optional(),
+  houseLevel: HouseLevel.optional(),
+  roomIds: z.array(Uuid).max(100).default([]),
+  targetPrincipalId: Uuid.optional(),
+});
+export type CreateInvitationBody = z.infer<typeof CreateInvitationBody>;
+
+/** A pending invitation as listed. The token and link are never part of it (DN-1). */
+export const InvitationDto = z.object({
+  id: Uuid,
+  kind: InvitationKind,
+  state: InvitationState,
+  email: z.string().nullable(),
+  houseId: Uuid.nullable(),
+  houseLevel: HouseLevel.nullable(),
+  roomIds: z.array(Uuid),
+  targetPrincipalId: Uuid.nullable(),
+  expiresAt: IsoTimestamp,
+  createdAt: IsoTimestamp,
+});
+export type InvitationDto = z.infer<typeof InvitationDto>;

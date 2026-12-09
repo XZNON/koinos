@@ -5,3 +5,4 @@ export {
   type MemberWithHomeOptions,
 } from './member-with-home.js';
 export { forgeInstallationPair, type ForgeInstallationFixture } from './forge-installation-pair.js';
+export { houseWith, twoWorkspaces, type HouseFixture, type TwoWorkspaces } from './places.js';
