@@ -33,6 +33,6 @@ Normative detail and test obligations: [docs/spec/03-invariants.md](docs/spec/03
 
 ## Safety
 
-- Never push to, commit on or force-push `main`, and never reset or switch the shared checkout. A hook enforces this.
+- Never push to, commit on or force-push `main`; a hook enforces this. Never reset or switch the shared checkout.
 - Never deploy. The user deploys to the server.
 - Never print secrets, tokens or env values. Secrets come from the environment; `.env` files are never committed. Tests use disposable data.

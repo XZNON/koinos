@@ -43,10 +43,32 @@ test('a: bare push on main branch', () => {
   blocked('git push origin HEAD', { branch: 'main' });
   blocked('git -C /repo push -u origin', { branch: 'main' });
 });
-test('a: bare push elsewhere or unknown branch is allowed', () => {
+test('a: bare push on a feature branch is allowed', () => {
   allowed('git push');
   allowed('git push origin');
-  allowed('git push', { branch: null });
+});
+test('unknown branch blocks bare push, HEAD push and commit', () => {
+  blocked('git push', { branch: null });
+  blocked('git push origin', { branch: null });
+  blocked('git push origin HEAD', { branch: null });
+  blocked('git push origin @', { branch: null });
+  blocked('git commit -m x', { branch: null });
+  blocked('git checkout - && git push');
+  allowed('git push -u origin claude/1-x', { branch: null });
+});
+test('branch changes within a command are tracked', () => {
+  blocked('git checkout main && git push');
+  blocked('git switch main && git merge claude/1-x && git push');
+  blocked('git checkout main && git push origin HEAD');
+  blocked('git push origin @', { branch: 'main' });
+  blocked('git checkout main && git commit -m x', { branch: 'claude/1-x' });
+  blocked('git checkout -B main && git commit -m x', { branch: 'claude/1-x' });
+  blocked('git switch -C main && git push', { branch: 'claude/1-x' });
+  allowed('git checkout -b claude/9-x && git commit -m x && git push -u origin claude/9-x', {
+    branch: 'main',
+  });
+  allowed('git switch claude/2-y && git push', { branch: 'main' });
+  allowed('git switch -c claude/3-z && git commit -m x', { branch: 'main' });
 });
 
 // rule b
@@ -67,7 +89,6 @@ test('c: commit on main', () => {
   blocked('git commit -m x', { branch: 'main' });
   blocked('git add . && git commit -m "x"', { branch: 'main' });
   allowed('git commit -m x');
-  allowed('git commit -m x', { branch: null });
   allowed('git checkout -b claude/2-y && git commit -m x', { branch: 'main' });
 });
 

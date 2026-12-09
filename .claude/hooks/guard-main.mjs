@@ -131,16 +131,37 @@ function checkPush(args, branchOf) {
       s = s.slice(1);
     }
     let dest = s.includes(':') ? s.slice(s.lastIndexOf(':') + 1) : s;
-    if (dest === 'HEAD') dest = branchOf() ?? 'HEAD';
+    if (dest === 'HEAD' || dest === '@') {
+      const b = branchOf();
+      if (b === null) return block('cannot tell the current branch; refusing HEAD push');
+      dest = b;
+    }
     if (isMainRef(dest)) return block('pushing to main is not allowed');
     if (del && isMainRef(s)) return block('deleting main is not allowed');
   }
   if (force || plusForce) return block('force push is not allowed');
   void lease;
-  if (refspecs.length === 0 && branchOf() === 'main') {
-    return block('pushing from main is not allowed');
+  if (refspecs.length === 0) {
+    const b = branchOf();
+    if (b === null) return block('cannot tell the current branch; refusing bare push');
+    if (b === 'main') return block('pushing from main is not allowed');
   }
   return ALLOW;
+}
+
+/** Branch after checkout/switch: string, null (unknown), or undefined (unchanged). */
+function parseCheckout(args) {
+  const flagIdx = args.findIndex((a) =>
+    /^(-b|-B|-c|-C|--create|--force-create|--orphan)$/.test(a),
+  );
+  if (flagIdx >= 0) return args[flagIdx + 1] ?? null;
+  const dd = args.indexOf('--');
+  const before = dd >= 0 ? args.slice(0, dd) : args;
+  if (before.some((a) => a === '--detach' || a === '-d' || a === '-')) return null;
+  const pos = before.filter((a) => !a.startsWith('-'));
+  if (pos.length === 0) return undefined;
+  if (/^@|^HEAD|[~^]/.test(pos[0])) return null;
+  return pos[0];
 }
 
 function checkOne(rawTokens, ctx) {
@@ -156,14 +177,17 @@ function checkOne(rawTokens, ctx) {
 
   if (cmd === 'git') {
     const { sub, args, dir } = parseGit(t, ctx.cwd);
-    const branchOf = () => (ctx.branchUnknown ? null : ctx.getBranch(dir));
+    const branchOf = () => (ctx.override ? ctx.override.value : ctx.getBranch(dir));
     if (sub === 'checkout' || sub === 'switch') {
-      ctx.branchUnknown = true;
+      const nb = parseCheckout(args);
+      if (nb !== undefined) ctx.override = { value: nb };
       return ALLOW;
     }
     if (sub === 'push') return checkPush(args, branchOf);
     if (sub === 'commit') {
-      if (branchOf() === 'main') return block('committing on main is not allowed');
+      const b = branchOf();
+      if (b === null) return block('cannot tell the current branch; refusing commit');
+      if (b === 'main') return block('committing on main is not allowed');
       return ALLOW;
     }
     if (sub === 'branch') {
@@ -231,7 +255,7 @@ export function decide(input, deps = {}) {
     cwd: input.cwd || '.',
     agentType: input.agentType,
     getBranch: deps.getBranch ?? defaultGetBranch,
-    branchUnknown: false,
+    override: null,
   };
   return checkCommand(input.command ?? '', ctx);
 }
