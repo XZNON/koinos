@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { replyRunGrant } from './grant.js';
+
+const ALL = [
+  'get',
+  'reply',
+  'save_draft',
+  'propose_decision',
+  'delegate',
+  'ask',
+  'request_input',
+  'checkpoint',
+  'report',
+  'propose_send',
+  'direct_task',
+];
+const base = { definitionGrant: ALL, readOnly: false, home: false, roomMaster: true };
+
+describe('replyRunGrant', () => {
+  it('INV-06 a Home run grant is ⊆ {get, reply, save_draft, propose_decision}: no delegate, ask, propose_send or direct_task', () => {
+    const grant = replyRunGrant({ ...base, home: true });
+    expect(grant.sort()).toEqual(['get', 'propose_decision', 'reply', 'save_draft']);
+    for (const t of ['delegate', 'ask', 'propose_send', 'direct_task']) {
+      expect(grant).not.toContain(t);
+    }
+  });
+
+  it('read-only → exactly {get, reply}', () => {
+    expect(replyRunGrant({ ...base, readOnly: true }).sort()).toEqual(['get', 'reply']);
+  });
+
+  it('a chat reply run gets no checkpoint, report or request_input', () => {
+    const grant = replyRunGrant(base);
+    for (const t of ['checkpoint', 'report', 'request_input']) expect(grant).not.toContain(t);
+  });
+
+  it('INV-07 direct_task only for the room’s master', () => {
+    expect(replyRunGrant(base)).toContain('direct_task');
+    expect(replyRunGrant({ ...base, roomMaster: false })).not.toContain('direct_task');
+  });
+
+  it('INV-07 the result is always ⊆ the definition grant', () => {
+    const grant = replyRunGrant({ ...base, definitionGrant: ['get', 'reply'] });
+    expect(grant.sort()).toEqual(['get', 'reply']);
+    expect(replyRunGrant({ ...base, definitionGrant: [] })).toEqual([]);
+  });
+});

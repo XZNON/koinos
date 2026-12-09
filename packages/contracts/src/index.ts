@@ -8,6 +8,8 @@ export * from './auth.js';
 export * from './invitations.js';
 export * from './rooms.js';
 export * from './chat.js';
+export * from './runs.js';
+export * from './agents.js';
 export * from './connector.js';
 export * from './forge.js';
 export * from './houses.js';

@@ -1,0 +1,156 @@
+import type { RunError } from '@koinos/contracts';
+import { complete, enqueue, withTx, type Db, type JobClaim, type Tx } from '@koinos/db';
+import { DEFAULT_CONTEXT_TOKENS } from '../compiler/budget.js';
+import { compile } from '../compiler/compile.js';
+import { loadSnapshot } from '../compiler/load.js';
+import { KoinosError } from '../errors.js';
+import { appendEvent } from '../feed/append.js';
+import { emitReplyRequestEvent } from '../chat/reply-requests.js';
+import { endRunInTx } from './end.js';
+import { mintRunToken } from './token.js';
+
+/** `KOINOS_RUN_WALL_CLOCK_SECONDS` default (08 §3). */
+export const DEFAULT_WALL_CLOCK_SECONDS = 600;
+
+export type ClaimResult =
+  | {
+      status: 'claimed';
+      runId: string;
+      /** The bearer token. Returned once, to the supervisor; only its SHA-256 is stored. */
+      token: string;
+      context: string;
+      modelRoute: string;
+      workspaceId: string;
+      roomId: string;
+      agentPrincipalId: string;
+      toolGrant: string[];
+    }
+  | { status: 'superseded' }
+  | { status: 'failed'; error: RunError };
+
+export interface ClaimOptions {
+  /** `route.context_tokens` of the run's model route; default 32 000. */
+  tokenBudget?: number;
+  wallClockSeconds?: number;
+  /** The claimed `run.start` job, completed in the same transaction. */
+  job?: JobClaim;
+}
+
+/**
+ * 08 §3 step 1, in one transaction. Guard: the run is `queued` and its reply request still `queued`
+ * (else the run ends `failed(superseded)` with no token ever minted). Then: mint the token and store
+ * its hash, compile the context, write the manifest, set the run `starting` with its `tool_grant`
+ * and `control_generation`, the request `running`, enqueue `run.watchdog`, and complete the job.
+ * A compile that overflows the budget fails the run `context_overflow`.
+ */
+export function claimRun(db: Db, runId: string, options: ClaimOptions = {}): Promise<ClaimResult> {
+  return withTx(db, async (tx) => {
+    const result = await claimInTx(tx, runId, options);
+    if (options.job) await complete(tx, options.job);
+    return result;
+  });
+}
+
+async function claimInTx(tx: Tx, runId: string, options: ClaimOptions): Promise<ClaimResult> {
+  const run = await tx
+    .selectFrom('run')
+    .selectAll()
+    .where('id', '=', runId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!run) throw new KoinosError('not_found', 'Not found');
+  const request = run.reply_request_id
+    ? await tx
+        .selectFrom('reply_request')
+        .selectAll()
+        .where('id', '=', run.reply_request_id)
+        .forUpdate()
+        .executeTakeFirst()
+    : undefined;
+  if (run.state !== 'queued' || !request || request.state !== 'queued') {
+    if (run.state === 'queued') {
+      await endRunInTx(tx, { runId, outcome: 'failed', error: 'superseded' });
+    }
+    return { status: 'superseded' };
+  }
+
+  const loaded = await loadSnapshot(
+    tx,
+    run,
+    request.message_id,
+    options.tokenBudget ?? DEFAULT_CONTEXT_TOKENS,
+  );
+  const compiled = compile(loaded.snapshot);
+  if (!compiled.ok) {
+    await endRunInTx(tx, { runId, outcome: 'failed', error: compiled.error });
+    return { status: 'failed', error: compiled.error };
+  }
+
+  const { token, hash } = mintRunToken();
+  await tx
+    .updateTable('run')
+    .set({
+      state: 'starting',
+      token_hash: hash,
+      tool_grant: loaded.toolGrant,
+      control_generation: loaded.controlGeneration,
+      started_at: new Date(),
+    })
+    .where('id', '=', runId)
+    .execute();
+  await tx
+    .insertInto('manifest')
+    .values({
+      run_id: runId,
+      workspace_id: run.workspace_id,
+      audience_principal_ids: loaded.snapshot.audiencePrincipalIds as string[],
+      sources: JSON.stringify(compiled.sources),
+      decision_revision_ids: compiled.decisionRevisionIds,
+      digest: compiled.digest,
+      context: compiled.context,
+      token_budget: compiled.tokenBudget,
+    })
+    .execute();
+  const running = await tx
+    .updateTable('reply_request')
+    .set({ state: 'running' })
+    .where('id', '=', request.id)
+    .returningAll()
+    .executeTakeFirstOrThrow();
+  await emitReplyRequestEvent(tx, running, run.agent_principal_id, run.agent_principal_id);
+  await appendEvent(tx, {
+    workspaceId: run.workspace_id,
+    roomId: run.room_id,
+    kind: 'run.starting',
+    subjectKind: 'run',
+    subjectId: runId,
+    actorPrincipalId: run.agent_principal_id,
+    realPrincipalId: run.agent_principal_id,
+    payload: { runId },
+  });
+  const wall = options.wallClockSeconds ?? DEFAULT_WALL_CLOCK_SECONDS;
+  await enqueue(tx, {
+    lane: 'worker',
+    kind: 'run.watchdog',
+    workspaceId: run.workspace_id,
+    payload: { runId },
+    dedupeKey: `run.watchdog:${runId}`,
+    runAt: new Date(Date.now() + wall * 1000),
+  });
+  const definition = await tx
+    .selectFrom('agent_definition')
+    .select('model_route')
+    .where('id', '=', run.agent_definition_id)
+    .executeTakeFirstOrThrow();
+  return {
+    status: 'claimed',
+    runId,
+    token,
+    context: compiled.context,
+    modelRoute: definition.model_route,
+    workspaceId: run.workspace_id,
+    roomId: run.room_id,
+    agentPrincipalId: run.agent_principal_id,
+    toolGrant: loaded.toolGrant,
+  };
+}

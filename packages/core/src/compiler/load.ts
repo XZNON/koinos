@@ -1,0 +1,183 @@
+import type { Tx } from '@koinos/db';
+import { houseGrantHolders, roomReaders } from '../authz/audience.js';
+import { KoinosError } from '../errors.js';
+import { replyRunGrant } from '../tools/grant.js';
+import type { CompileSnapshot, DecisionHead, HistoryMessage } from './types.js';
+
+export const HISTORY_LIMIT = 60;
+export const ABOUT_ROOM_HISTORY_LIMIT = 20;
+
+export interface LoadedContext {
+  snapshot: CompileSnapshot;
+  toolGrant: string[];
+  controlGeneration: number | null;
+}
+
+interface RunInput {
+  id: string;
+  workspace_id: string;
+  agent_principal_id: string;
+  agent_definition_id: string;
+  acting_for_principal_id: string;
+  audience_room_id: string;
+  read_only: boolean;
+}
+
+/**
+ * Loads the snapshot `compile` needs, with database reads only (08 §2). Audience = everyone who can
+ * read the audience room now plus the run's agent and acting-for person; later membership changes do
+ * not alter this run. A Home run reads only its Home plus the owner's referenced room (INV-06).
+ */
+export async function loadSnapshot(
+  tx: Tx,
+  run: RunInput,
+  triggerMessageId: string,
+  tokenBudget: number,
+): Promise<LoadedContext> {
+  const room = await tx
+    .selectFrom('room')
+    .selectAll()
+    .where('id', '=', run.audience_room_id)
+    .executeTakeFirstOrThrow();
+  const definition = await tx
+    .selectFrom('agent_definition')
+    .selectAll()
+    .where('id', '=', run.agent_definition_id)
+    .executeTakeFirstOrThrow();
+  const actingFor = await tx
+    .selectFrom('principal')
+    .select(['id', 'display_name'])
+    .where('id', '=', run.acting_for_principal_id)
+    .executeTakeFirstOrThrow();
+  const trigger = await tx
+    .selectFrom('message')
+    .selectAll()
+    .where('id', '=', triggerMessageId)
+    .executeTakeFirst();
+  if (!trigger) throw new KoinosError('internal', 'Trigger message is missing');
+
+  const readers = (await roomReaders(tx, [room.id])).get(room.id) ?? new Set<string>();
+  const audience = new Set([...readers, run.agent_principal_id, run.acting_for_principal_id]);
+  const audiencePrincipalIds = [...audience].sort();
+
+  const toHistory = async (
+    rows: { id: string; author_principal_id: string; body: string }[],
+    readable: ReadonlySet<string>,
+  ): Promise<HistoryMessage[]> => {
+    if (rows.length === 0) return [];
+    const authors = await tx
+      .selectFrom('principal')
+      .select(['id', 'kind', 'display_name'])
+      .where('id', 'in', [...new Set(rows.map((r) => r.author_principal_id))])
+      .execute();
+    const byId = new Map(authors.map((a) => [a.id, a]));
+    return rows.map((r) => {
+      const a = byId.get(r.author_principal_id);
+      return {
+        id: r.id,
+        authorName: a?.display_name ?? 'Unknown',
+        authorKind: (a?.kind ?? 'system') as HistoryMessage['authorKind'],
+        body: r.body,
+        readers: readable,
+      };
+    });
+  };
+
+  const recent = await tx
+    .selectFrom('message')
+    .select(['id', 'author_principal_id', 'body'])
+    .where('room_id', '=', room.id)
+    .where('id', '<>', triggerMessageId)
+    .orderBy('seq', 'desc')
+    .limit(HISTORY_LIMIT)
+    .execute();
+  let history = await toHistory(recent.reverse(), readers);
+
+  // INV-06: a Home message may be about a room its owner can read; nothing else outside the Home.
+  if (room.kind === 'home' && trigger.about_room_id) {
+    const aboutReaders = (await roomReaders(tx, [trigger.about_room_id])).get(
+      trigger.about_room_id,
+    );
+    if (aboutReaders?.has(run.acting_for_principal_id)) {
+      const about = await tx
+        .selectFrom('message')
+        .select(['id', 'author_principal_id', 'body'])
+        .where('room_id', '=', trigger.about_room_id)
+        .orderBy('seq', 'desc')
+        .limit(ABOUT_ROOM_HISTORY_LIMIT)
+        .execute();
+      // The owner reads this room, and the run's output goes to the owner alone: the Home audience may read it.
+      history = [...(await toHistory(about.reverse(), audience)), ...history];
+    }
+  }
+
+  const heads = await tx
+    .selectFrom('decision_revision as r')
+    .innerJoin('decision as d', 'd.id', 'r.decision_id')
+    .innerJoin('room as dr', 'dr.id', 'd.room_id')
+    .select(['r.id', 'r.rev_no', 'r.value', 'r.rationale', 'd.key', 'd.room_id', 'd.release_scope'])
+    .where('r.status', '=', 'approved')
+    .where('d.workspace_id', '=', run.workspace_id)
+    .where((eb) =>
+      eb.or([
+        eb('d.room_id', '=', room.id),
+        ...(room.house_id
+          ? [eb.and([eb('d.release_scope', '=', 'house'), eb('dr.house_id', '=', room.house_id)])]
+          : []),
+      ]),
+    )
+    .orderBy('r.created_at')
+    .execute();
+  const decisionRooms = [...new Set(heads.map((h) => h.room_id))];
+  const roomRead = await roomReaders(tx, decisionRooms);
+  const holders = room.house_id ? await houseGrantHolders(tx, room.house_id) : new Set<string>();
+  const decisionReaders = new Map(
+    heads.map((h) => [
+      h.id,
+      h.release_scope === 'house'
+        ? new Set([...(roomRead.get(h.room_id) ?? []), ...holders])
+        : (roomRead.get(h.room_id) ?? new Set<string>()),
+    ]),
+  );
+  const decisions: DecisionHead[] = heads
+    .sort((a, b) => Number(b.room_id === room.id) - Number(a.room_id === room.id))
+    .map((h) => ({
+      revisionId: h.id,
+      revNo: h.rev_no,
+      key: h.key,
+      value: h.value,
+      rationale: h.rationale,
+      // Real readers (I-1): a house-scope decision is readable by its room's readers and House grant holders.
+      readers: decisionReaders.get(h.id) ?? new Set<string>(),
+    }));
+
+  const isMaster = room.master_agent_id === run.agent_principal_id;
+  const toolGrant = replyRunGrant({
+    definitionGrant: definition.tool_grant,
+    readOnly: run.read_only,
+    home: room.kind === 'home',
+    roomMaster: isMaster,
+  });
+  const triggerHistory = (await toHistory([trigger], readers))[0];
+  if (!triggerHistory) throw new KoinosError('internal', 'Trigger message is missing');
+  return {
+    snapshot: {
+      audiencePrincipalIds,
+      tokenBudget,
+      definition: {
+        id: definition.id,
+        version: definition.version,
+        systemPrompt: definition.system_prompt,
+        direction: definition.direction,
+      },
+      actingFor: { id: actingFor.id, displayName: actingFor.display_name },
+      readOnly: run.read_only,
+      toolGrant,
+      trigger: triggerHistory,
+      decisions,
+      history,
+    },
+    toolGrant,
+    controlGeneration: run.read_only ? null : room.control_generation,
+  };
+}

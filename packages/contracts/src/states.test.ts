@@ -115,6 +115,7 @@ describe('05 state tables', () => {
         'superseded',
         'provider_unavailable',
         'spend_ceiling_reached',
+        'installation_revoked',
       ]),
     );
   });

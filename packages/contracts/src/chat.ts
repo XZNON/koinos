@@ -25,6 +25,8 @@ export const MessageDto = z.object({
   body: z.string(),
   addressedIds: z.array(Uuid).max(MAX_ADDRESSED_AGENTS),
   runId: Uuid.nullable(),
+  /** Home messages only: the room the message is about (the "about room" picker). */
+  aboutRoomId: Uuid.nullable().default(null),
   publicationId: Uuid.nullable(),
   createdAt: IsoTimestamp,
 });
@@ -40,6 +42,8 @@ export const PostMessageBody = z.object({
   replyToId: Uuid.optional(),
   threadRootId: Uuid.optional(),
   addressedIds: z.array(Uuid).max(MAX_ADDRESSED_AGENTS).default([]),
+  /** Home only: a room the author may read, which the personal agent may read for this message. */
+  aboutRoomId: Uuid.optional(),
 });
 export type PostMessageBody = z.infer<typeof PostMessageBody>;
 
@@ -55,6 +59,27 @@ export const ReplyRequestDto = z.object({
   createdAt: IsoTimestamp,
 });
 export type ReplyRequestDto = z.infer<typeof ReplyRequestDto>;
+
+/** `POST /reply-requests/:id/cancel|retry`. */
+export const ReplyRequestActionBody = z.object({ commandKey: CommandKey });
+export type ReplyRequestActionBody = z.infer<typeof ReplyRequestActionBody>;
+
+/** One manifest source a viewer may read (`GET /messages/:id/provenance`). `reason` is the compiler section. */
+export const ProvenanceSourceDto = z.object({
+  kind: z.enum(['agent_definition', 'message', 'decision_revision']),
+  id: Uuid,
+  revision: z.number().int().nonnegative(),
+  reason: z.string(),
+});
+export type ProvenanceSourceDto = z.infer<typeof ProvenanceSourceDto>;
+
+export const ProvenanceDto = z.object({
+  runId: Uuid,
+  sources: z.array(ProvenanceSourceDto),
+  /** Manifest sources the viewer may not read (INV-04): counted, never named. */
+  hiddenCount: z.number().int().nonnegative(),
+});
+export type ProvenanceDto = z.infer<typeof ProvenanceDto>;
 
 /** 201 response of `POST /rooms/:id/messages`. */
 export const PostMessageResponse = z.object({

@@ -7,6 +7,8 @@ import { jiraRoutes } from './jira.js';
 import { houseRoutes } from './houses.js';
 import { memberRoutes } from './members.js';
 import { messageRoutes } from './messages.js';
+import { provenanceRoutes } from './provenance.js';
+import { replyRequestRoutes } from './reply-requests.js';
 import { presenceRoutes } from './presence.js';
 import { principalRoutes } from './principals.js';
 import { roomRoutes } from './rooms.js';
@@ -18,6 +20,8 @@ export const API_ROUTES: readonly RouteRegistrar[] = [
   roomRoutes,
   messageRoutes,
   eventRoutes,
+  replyRequestRoutes,
+  provenanceRoutes,
   houseRoutes,
   memberRoutes,
   principalRoutes,
