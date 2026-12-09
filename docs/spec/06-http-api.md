@@ -10,7 +10,7 @@ Every endpoint the V1 UI and the Forge entry call. One Fastify server (`apps/web
 
 **Request pipeline (fixed order).** 1 authenticate → `401 unauthenticated`. 2 CSRF (every mutating method except FIT-authenticated ones, so public routes such as sign-in and accept are covered too): header `X-Koinos-Csrf: 1` and `Origin` equal to `KOINOS_PUBLIC_URL` → else `403 csrf_failed`. 3 resolve actor and persona. 4 rate limit → `429 rate_limited`. 5 validate body, params and query with zod → `400 validation_failed`. 6 load resource and `check(actor, op, resource)` (INV-02): not visible → `404 not_found` (identical to missing, INV-04); visible but role, control or real-principal requirement missing → `403 forbidden`. 7 command receipt lookup (below). 8 state guards → `409` codes. 9 one transaction: state change, `event`, notifications, jobs, `command_receipt` (INV-23). 10 network I/O after commit, if any.
 
-**Idempotency (INV-24).** Every `POST`, `PUT`, `PATCH` and `DELETE` carries `commandKey` (client uuid v7) in the body, except routes under `/auth`, `/invitations/preview`, `/invitations/accept` and `/forge`. Fingerprint = SHA-256 of canonical JSON `{routeId, params, body without commandKey}`. Key is `(actor principal, commandKey)` in `command_receipt`. Same key and fingerprint → the stored status and body are returned (`200`/`201` as stored), no new effect. Same key, other fingerprint → `409 idempotency_mismatch`. The receipt commits in the state transaction; a failed command stores nothing. One-time secrets (an invitation `link`) are stripped from the stored result: a replay returns the metadata without the secret.
+**Idempotency (INV-24).** Every `POST`, `PUT`, `PATCH` and `DELETE` carries `commandKey` (client uuid v7) in the body, except routes under `/auth`, `/invitations/preview`, `/invitations/accept` and `/forge`. Fingerprint = SHA-256 of canonical JSON `{routeId, params, body without commandKey}`. Key is `(actor principal, commandKey)` in `command_receipt`. Same key and fingerprint → the stored status and body are returned (`200`/`201` as stored), no new effect. Same key, other fingerprint → `409 idempotency_mismatch`. The receipt commits in the state transaction; a failed command stores nothing. One-time secrets (an invitation `link`, an account-link `code`, a PAT `token`) are stripped from the stored result: a replay returns the same metadata (`expiresAt`, IDs) without the secret.
 
 **Control generation (INV-22).** Rows marked **G** carry `controlGeneration` (room's, or task's for task routes) as seen by the client; it must equal the current value → else `409 stale_generation`. The actor must be the current controller (`403 forbidden` otherwise). Role-gated commands (holds, approvals, releases) never take a generation; a control lease never confers roles (P09).
 
@@ -19,11 +19,11 @@ Every endpoint the V1 UI and the Forge entry call. One Fastify server (`apps/web
 | Code | HTTP | When |
 | --- | --- | --- |
 | `validation_failed` | 400 | zod failure, empty required reason (D14). `details.issues` = zod paths |
-| `unauthenticated` | 401 | No, expired, revoked or forged credential |
+| `unauthenticated` | 401 | No, expired, revoked or forged credential. Also: a FIT without `principal` on `/api/v1`; a `Bearer` token never falls back to the cookie; a FIT-only route (`/account-links`) called with a cookie |
 | `csrf_failed` / `forbidden` | 403 | CSRF rule / role, controller, real-principal or persona rule |
 | `installation_revoked` | 403 | FIT of an uninstalled Forge installation ([09](09-integrations.md) §2.2) |
 | `forge_invocation_required` | 403 | Jira confirm or Check again with no usable Forge user token for the publisher ([09](09-integrations.md) §2.4, DN-4); checked before the claim |
-| `not_found` | 404 | Missing or not visible (INV-02, INV-04) |
+| `not_found` | 404 | Missing or not visible (INV-02, INV-04). Also `Bearer` requests and `/forge/*` while `FORGE_APP_ID` is unset, and `X-Koinos-Act-As` without demo mode |
 | `conflict` | 409 | State guard failed; `details.current = { state, version? }` (05) |
 | `stale_generation` | 409 | `controlGeneration` / `expectedGeneration` outdated |
 | `head_moved` | 409 | `baseRevNo` or `expectedHeadRevNo` is not the head; `details.headRevNo` |
@@ -31,7 +31,7 @@ Every endpoint the V1 UI and the Forge entry call. One Fastify server (`apps/web
 | `already_linked` | 409 | Account link: target principal already has an account, or the account already has a principal in that workspace (09 §2.3) |
 | `limit_exceeded` | 409 | Delegation depth, Q-06 ask limits; the escalation is already created (INV-08) |
 | `fenced` | 409 | Write from a non-current attempt; stored as evidence (INV-18) |
-| `connector_unavailable` | 422 | No connector or no live Forge installation for a Jira operation (09 C-4) |
+| `connector_unavailable` | 422 / 503 | 422: no connector or no live Forge installation for a Jira operation (09 C-4). 503: Jira was asked and failed (`GET /jira/issues/:key` read `failed`; the UI shows "Jira unavailable"), or a new Forge person could not be named because there was no user token or `/myself` failed (09 §2.2 step 3); nothing is created, the UI offers retry |
 | `rate_limited` | 429 | `@fastify/rate-limit`; `Retry-After` set |
 | `spend_ceiling_reached` / `kill_switch` / `provider_unavailable` | 429 / 503 / 503 | Gateway refusals (INV-28), surfaced on runs |
 | `internal` | 500 | Unexpected; logged with request ID, no body content |

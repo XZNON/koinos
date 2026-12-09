@@ -11,3 +11,5 @@ Domain use cases. Imports only `contracts` and `db` (02). It does not know HTTP,
 - `src/auth/password.ts`: argon2id hash and verify. Sessions are the web app's (S0c).
 
 Errors are `KoinosError` with a 06 error code. Tests: `*.test.ts` unit, `*.int.test.ts` real Postgres through `@koinos/testkit` and `@koinos/db/testing`.
+
+- `src/forge/`: `resolveInstallation`, `installInstallation`, `revokeInstallation` (09 §2.2 steps 2, lifecycle) and `resolveForgePrincipal` (step 3; the provider name lookup is injected and runs before the transaction).

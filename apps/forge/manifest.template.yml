@@ -1,0 +1,78 @@
+# Rendered to manifest.yml by `pnpm forge:manifest` (09 §2.1). Forge does not substitute variables in
+# `remotes`, so the script fills in ${KOINOS_PUBLIC_URL} and ${FORGE_APP_ID}.
+app:
+  id: ari:cloud:ecosystem::app/${FORGE_APP_ID}
+  runtime:
+    name: nodejs22.x
+modules:
+  jira:globalPage:
+    - key: koinos
+      title: Koinos
+      resource: ui
+      resolver:
+        endpoint: koinos-api
+  endpoint:
+    - key: koinos-api
+      remote: koinos-web
+      route:
+        path: /
+      auth:
+        appUserToken:
+          enabled: true
+        appSystemToken:
+          enabled: true
+    - key: koinos-installed
+      remote: koinos-web
+      route:
+        path: /forge/v1/lifecycle/installed
+      auth:
+        appSystemToken:
+          enabled: true
+    - key: koinos-uninstalled
+      remote: koinos-web
+      route:
+        path: /forge/v1/lifecycle/uninstalled
+      auth:
+        appSystemToken:
+          enabled: true
+    - key: koinos-tick
+      remote: koinos-web
+      route:
+        path: /forge/v1/tick
+      auth:
+        appSystemToken:
+          enabled: true
+  trigger:
+    - key: installed
+      endpoint: koinos-installed
+      events:
+        - avi:forge:installed:app
+    - key: uninstalled
+      endpoint: koinos-uninstalled
+      events:
+        - avi:forge:uninstalled:app
+  scheduledTrigger:
+    - key: tick
+      endpoint: koinos-tick
+      interval: hour
+resources:
+  - key: ui
+    path: ../ui/dist-forge
+remotes:
+  - key: koinos-web
+    baseUrl: '${KOINOS_PUBLIC_URL}'
+    operations:
+      - compute
+      - storage
+    storage:
+      inScopeEUD: true
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - read:app-user-token
+    - read:app-system-token
+  content:
+    styles:
+      - unsafe-inline

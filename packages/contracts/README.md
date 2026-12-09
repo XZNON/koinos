@@ -12,3 +12,5 @@ zod 3 schemas shared by the server, the UI and MCP: state enums, error codes, jo
 Append-only: `index.ts`, `errors.ts` and `EVENT_KINDS` only grow. A slice adds its own `src/<area>.ts` and one export line (11, shared-file rules).
 
 Pagination numbers (`bigint` columns) are plain JSON numbers in DTOs; the db package converts them at its boundary.
+
+- `src/connector.ts` (09 §1 connector contract) and `src/forge.ts` (`FitClaims`, `FORGE_ROUTES`).

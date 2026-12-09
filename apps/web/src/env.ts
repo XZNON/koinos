@@ -9,6 +9,12 @@ const EnvSchema = z.object({
   KOINOS_COOKIE_SECURE: Boolish.default('true'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  // Unset: Forge is off, so every Bearer request and /forge/* answer 404 (12 §2).
+  FORGE_APP_ID: z.string().min(1).optional(),
+  FORGE_JWKS_URL: z
+    .string()
+    .url()
+    .default('https://forge.cdn.prod.atlassian-dev.net/.well-known/jwks.json'),
 });
 
 export interface WebEnv {
@@ -19,6 +25,8 @@ export interface WebEnv {
   cookieSecure: boolean;
   logLevel: string;
   port: number;
+  forgeAppId: string | undefined;
+  forgeJwksUrl: string;
 }
 
 /**
@@ -39,5 +47,7 @@ export function parseEnv(source: Record<string, string | undefined>): WebEnv {
     cookieSecure: e.KOINOS_COOKIE_SECURE,
     logLevel: e.LOG_LEVEL,
     port: e.PORT,
+    forgeAppId: e.FORGE_APP_ID,
+    forgeJwksUrl: e.FORGE_JWKS_URL,
   };
 }

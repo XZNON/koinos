@@ -4,3 +4,4 @@ export {
   type MemberWithHome,
   type MemberWithHomeOptions,
 } from './member-with-home.js';
+export { forgeInstallationPair, type ForgeInstallationFixture } from './forge-installation-pair.js';
