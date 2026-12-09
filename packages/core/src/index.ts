@@ -54,6 +54,7 @@ export {
   type CreateAccountLinkInput,
 } from './forge/account-links.js';
 export { normalizeAccountLinkCode } from './forge/crockford.js';
+export { readJiraIssue, type ReadJiraIssueInput } from './forge/jira-issues.js';
 export {
   EMPTY_CONNECTOR_REGISTRY,
   connectorRegistry,

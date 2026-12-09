@@ -1,3 +1,5 @@
+import { createJiraConnector } from '@koinos/connectors';
+import { connectorRegistry } from '@koinos/core';
 import { createDb } from '@koinos/db';
 import { remoteKeyResolver } from './auth/fit.js';
 import { parseEnv } from './env.js';
@@ -13,6 +15,7 @@ async function main(): Promise<void> {
     cookieSecure: env.cookieSecure,
     logLevel: env.logLevel,
     staticDir: staticDirIfBuilt(),
+    connectors: connectorRegistry([createJiraConnector()]),
     ...(env.forgeAppId
       ? { forge: { appId: env.forgeAppId, keys: remoteKeyResolver(env.forgeJwksUrl) } }
       : {}),

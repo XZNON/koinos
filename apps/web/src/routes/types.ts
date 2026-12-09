@@ -1,4 +1,6 @@
+import type { ConnectorRegistry } from '@koinos/core';
 import type { Db } from '@koinos/db';
+import type { TokenCache } from '../forge/token-cache.js';
 import type { PresenceStore } from '../presence/store.js';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { SESSION_COOKIE, SESSION_TTL_MS, cookieOptions } from '../auth/sessions.js';
@@ -8,6 +10,12 @@ export interface RouteDeps {
   cookieSecure: boolean;
   /** In-memory presence of this process (06); a fresh server starts empty. */
   presence: PresenceStore;
+  /** `KOINOS_PUBLIC_URL`: the origin of standalone links such as `/link#<code>`. */
+  publicOrigin: string;
+  /** Registered connectors; empty is valid (C-4). */
+  connectors: ConnectorRegistry;
+  /** In-memory Forge tokens (09 §2.4). */
+  tokenCache: TokenCache;
 }
 
 export type RouteRegistrar = (app: FastifyInstance, deps: RouteDeps) => void;

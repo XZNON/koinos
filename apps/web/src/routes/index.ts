@@ -1,7 +1,9 @@
 // Append-only registry (11, shared-file rules): each slice adds its route file here.
+import { accountLinkRoutes } from './account-links.js';
 import { authRoutes } from './auth.js';
 import { eventRoutes } from './events.js';
 import { invitationRoutes } from './invitations.js';
+import { jiraRoutes } from './jira.js';
 import { houseRoutes } from './houses.js';
 import { memberRoutes } from './members.js';
 import { messageRoutes } from './messages.js';
@@ -20,6 +22,8 @@ export const API_ROUTES: readonly RouteRegistrar[] = [
   memberRoutes,
   principalRoutes,
   presenceRoutes,
+  accountLinkRoutes,
+  jiraRoutes,
 ];
 
 export type { RouteDeps, RouteRegistrar } from './types.js';

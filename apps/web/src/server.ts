@@ -3,6 +3,7 @@ import type { DbHandle } from '@koinos/db';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { envelope, registerErrorHandling } from './errors.js';
+import { EMPTY_CONNECTOR_REGISTRY, type ConnectorRegistry } from '@koinos/core';
 import { fetchMyself } from '@koinos/connectors';
 import { createFitVerifier, type FitKeyResolver } from './auth/fit.js';
 import { forgeAuthenticators, type MyselfFetcher } from './forge/authenticators.js';
@@ -37,6 +38,8 @@ export interface ServerOptions {
   staticDir?: string;
   /** Presence store; a new one per server unless injected (tests inject a fake clock). */
   presence?: PresenceStore;
+  /** Connectors by id, built at boot; the default is empty (C-4, D21). */
+  connectors?: ConnectorRegistry;
 }
 
 // pino redacts these headers wherever a request is logged (12 §6).
@@ -123,7 +126,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   await app.register(
     (api, _opts, done) => {
       for (const register of API_ROUTES) {
-        register(api, { db, cookieSecure: opts.cookieSecure, presence });
+        register(api, {
+          db,
+          cookieSecure: opts.cookieSecure,
+          presence,
+          publicOrigin: opts.publicOrigin,
+          connectors: opts.connectors ?? EMPTY_CONNECTOR_REGISTRY,
+          tokenCache: cache,
+        });
       }
       // Unknown API paths are 404 envelopes, never the SPA.
       api.setNotFoundHandler((_req, reply) =>
