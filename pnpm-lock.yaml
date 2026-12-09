@@ -159,7 +159,7 @@ importers:
         specifier: 0.29.9
         version: 0.29.9
       yaml:
-        specifier: ^2.9.1
+        specifier: 2.9.1
         version: 2.9.1
     devDependencies:
       '@koinos/testkit':
