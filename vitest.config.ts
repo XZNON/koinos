@@ -8,7 +8,9 @@ try {
 }
 
 // The `source` condition makes workspace packages resolve to src/, so tests need no prior build (02).
-const resolve = { conditions: ['source', 'module', 'node', 'development|production'] };
+const conditions = ['source', 'module', 'node', 'development|production'];
+const resolve = { conditions };
+const ssr = { resolve: { conditions, externalConditions: conditions } };
 const exclude = [...configDefaults.exclude, '.claude/**', 'research/**', 'docs/**', '**/dist/**'];
 
 export default defineConfig({
@@ -16,6 +18,7 @@ export default defineConfig({
     projects: [
       {
         resolve,
+        ssr,
         test: {
           name: 'unit',
           include: ['**/*.test.ts'],
@@ -24,6 +27,7 @@ export default defineConfig({
       },
       {
         resolve,
+        ssr,
         test: {
           name: 'integration',
           include: ['**/*.int.test.ts'],
