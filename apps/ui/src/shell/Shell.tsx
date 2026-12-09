@@ -6,6 +6,7 @@ import { ApiError } from '../api/client.js';
 import { isForge } from '../lib/runtime.js';
 import { InboxBell } from './InboxBell.js';
 import { Nav } from './Nav.js';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher.js';
 
 /** Signed-in frame (10 §1): workspace name, left nav with Home, sign out. */
 export function Shell() {
@@ -37,6 +38,7 @@ export function Shell() {
         <span className="font-semibold">{session.data.workspace.name}</span>
         <span className="flex items-center gap-3 text-sm">
           <InboxBell />
+          <WorkspaceSwitcher />
           {session.data.actor.displayName}
           {!isForge && (
             <button

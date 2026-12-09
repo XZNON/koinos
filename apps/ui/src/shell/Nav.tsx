@@ -46,6 +46,9 @@ export function Nav() {
           </ul>
         </div>
       ))}
+      <NavLink to="/settings" className={(s) => `mt-2 ${link(s)}`}>
+        Settings
+      </NavLink>
       {session.data?.isAdmin && (
         <NavLink to="/admin" className={(s) => `mt-2 ${link(s)}`}>
           Admin

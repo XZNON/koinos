@@ -9,6 +9,7 @@ import type { Actor } from '../authz/actor.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { createHome } from './homes.js';
+import { canonicalToken } from './invitation-kinds/index.js';
 import { hashLinkToken, newLinkToken } from './link-tokens.js';
 
 /** Member invitations last 7 days (DN-7). */
@@ -93,7 +94,7 @@ export async function expireIfDue(db: Db, tokenHash: Buffer): Promise<void> {
 
 /** `not_found` for an unknown, used, revoked or expired token (06). */
 export async function previewInvitation(db: Db, token: string): Promise<InvitationPreviewDto> {
-  await expireIfDue(db, hashLinkToken(token));
+  await expireIfDue(db, hashLinkToken(canonicalToken(token)));
   const row = await db
     .selectFrom('invitation as i')
     .innerJoin('workspace as w', 'w.id', 'i.workspace_id')
@@ -105,7 +106,7 @@ export async function previewInvitation(db: Db, token: string): Promise<Invitati
       'w.name as workspace_name',
       'h.name as house_name',
     ])
-    .where('i.token_hash', '=', hashLinkToken(token))
+    .where('i.token_hash', '=', hashLinkToken(canonicalToken(token)))
     .where('i.state', '=', 'pending')
     .where('i.expires_at', '>', new Date())
     .executeTakeFirst();

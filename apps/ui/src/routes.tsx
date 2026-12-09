@@ -5,10 +5,12 @@ import { Home } from './screens/Home.js';
 import { House } from './screens/House.js';
 import { Inbox } from './screens/Inbox.js';
 import { Invite } from './screens/Invite.js';
+import { Link } from './screens/Link.js';
 import { Login } from './screens/Login.js';
 import { NotFound } from './screens/NotFound.js';
 import { ResetPassword } from './screens/ResetPassword.js';
 import { Room } from './screens/Room.js';
+import { Settings } from './screens/Settings.js';
 
 /** A top-level route; `standaloneOnly` routes are left out of the Forge table (10 §6). */
 export type AppRoute = RouteObject & { standaloneOnly?: boolean };
@@ -18,6 +20,7 @@ export const routeTable: AppRoute[] = [
   { path: '/login', element: <Login />, standaloneOnly: true },
   { path: '/invite', element: <Invite />, standaloneOnly: true },
   { path: '/reset', element: <ResetPassword />, standaloneOnly: true },
+  { path: '/link', element: <Link />, standaloneOnly: true },
   {
     element: <Shell />,
     children: [
@@ -27,6 +30,7 @@ export const routeTable: AppRoute[] = [
       { path: '/inbox', element: <Inbox /> },
       { path: '/houses/:houseId', element: <House /> },
       { path: '/admin', element: <Admin /> },
+      { path: '/settings', element: <Settings /> },
       { path: '*', element: <NotFound /> },
     ],
   },
