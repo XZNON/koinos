@@ -48,6 +48,25 @@ export async function acceptPasswordReset(
       .executeTakeFirst();
     if (!target) throw new KoinosError('not_found', 'This invitation is not valid');
 
+    // Ruling 19 at accept: a link made by a workspace admin must not reach an account that has
+    // since joined another workspace. The operator's (system principal's) links are exempt.
+    const creator = await tx
+      .selectFrom('principal')
+      .select('kind')
+      .where('id', '=', inv.created_by)
+      .where('workspace_id', '=', inv.workspace_id)
+      .executeTakeFirst();
+    if (creator?.kind !== 'system') {
+      const elsewhere = await tx
+        .selectFrom('principal')
+        .select('id')
+        .where('user_account_id', '=', target.account_id)
+        .where('workspace_id', '<>', inv.workspace_id)
+        .where('status', '=', 'active')
+        .executeTakeFirst();
+      if (elsewhere) throw new KoinosError('not_found', 'This invitation is not valid');
+    }
+
     await tx
       .updateTable('user_account')
       .set({ password_hash: passwordHash })
