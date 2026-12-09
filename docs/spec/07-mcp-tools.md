@@ -6,12 +6,12 @@ The Koinos MCP bridge (`packages/mcp`, mounted by `apps/web` at `POST /mcp`, Str
 
 | Bearer | Prefix | Principal (`Actor`) | Authority evaluated as | Valid while |
 | --- | --- | --- | --- | --- |
-| Run token | `kr_` | `run.agent_principal_id`; `real_principal_id` = same | The agent **and** `run.acting_for_principal_id` (both checks must pass); reads further limited to sources compilable for `run.audience_room_id` (INV-05) | Run non-terminal and `token_revoked_at IS NULL` (INV-30) |
+| Run token | `kr_` | `run.agent_principal_id`; `real_principal_id` = same | The agent **and** `run.acting_for_principal_id` (both checks must pass; who that is per run type: [05](05-state-machines.md) Run, Acting-for principal); reads further limited to sources compilable for `run.audience_room_id` (INV-05) | Run non-terminal and `token_revoked_at IS NULL` (INV-30) |
 | Personal access token | `kp_` | `personal_access_token.agent_principal_id` (`external_agent`) | `acts_for_principal_id`, i.e. the person (DN-5); writes are labelled "<agent> for <person>" | `revoked_at IS NULL`, `expires_at > now()`, person `active` |
 
 A missing, unknown, revoked or expired bearer → HTTP `401` before any JSON-RPC handling (INV-01, INV-30). The token is hashed with SHA-256 and looked up on every request; `personal_access_token.last_used_at` is updated at most once a minute. `tools/list` returns, for a run token, the intersection of the tool table below with the run's tool grant; for a PAT, the tools marked PAT. A call to a tool not in that list → `forbidden` (the model cannot widen a grant, INV-07).
 
-**Tool grant of a run** (computed at compile time by `core/tools`, stored in `run.tool_grant`): `agent_definition.tool_grant` ∩ by trigger: read-only run (INV-10) → `{get, reply}`; Home run (INV-06) → `{get, reply, save_draft, propose_decision}` writing only to the Home; chat reply run → no `checkpoint`, `report`, `request_input`; attempt run of a delegated child → ⊆ the parent run's grant (INV-07).
+**Tool grant of a run** (computed at compile time by `core/tools`, stored in `run.tool_grant`): `agent_definition.tool_grant` ∩ by trigger: read-only run (INV-10) → `{get, reply}`; Home run (INV-06) → `{get, reply, save_draft, propose_decision}` writing only to the Home; chat reply run → no `checkpoint`, `report`, `request_input`; `direct_task` only for a run of the room's master agent; attempt run of a delegated child → ⊆ the parent run's grant (INV-07).
 
 ## Calls, idempotency and errors
 
@@ -19,7 +19,7 @@ A missing, unknown, revoked or expired bearer → HTTP `401` before any JSON-RPC
 - **Idempotency (INV-24).** Run token: `command_key = run:<run_id>:<tool_call_seq>`, where `tool_call_seq` is the JSON-RPC `id` of the `tools/call` request (a transport retry reuses it). PAT: every mutating tool requires input `command_key` (string 8–100, a fresh uuid per intended effect); the receipt key is `(agent principal, command_key)`. Same key and fingerprint → stored result; other fingerprint → `idempotency_mismatch`.
 - **Control generation (INV-22).** For a non-read-only run, the compiler stores the controller's generation in `run.control_generation` (the room's for a reply run, the task's for an attempt run); every mutating call is checked against the current value in the same statement → `stale_generation` (e.g. the lease that triggered the run expired mid-run). PAT calls are checked like the person's own HTTP command: the person must be the controller; mutating PAT tools take `control_generation`.
 - **Attempt fencing (INV-18).** Attempt-bound tools (`checkpoint`, `report`, `request_input`, and `delegate`/`ask` from an attempt) take the attempt from the run row (run token) or from inputs `task_id`, `attempt_no` (PAT). The write is guarded in the same statement by `attempt_no = task.current_attempt_no AND attempt.state = 'running'`. A failing guard returns `fenced`, writes one `attempt.late_result` event in the task's room with the rejected input (truncated to 16 KB) and changes nothing else.
-- **Errors.** Tool failures return a result with `isError: true` and `structuredContent: { error: { code, message } }`, codes from [06](06-http-api.md) (`not_found`, `forbidden`, `conflict`, `stale_generation`, `head_moved`, `limit_exceeded`, `fenced`, `validation_failed`, `idempotency_mismatch`, `rate_limited`). `message` never reveals an inaccessible resource (INV-04).
+- **Errors.** Tool failures return a result with `isError: true` and `structuredContent: { error: { code, message } }`, codes from [06](06-http-api.md) (`not_found`, `forbidden`, `conflict`, `stale_generation`, `head_moved`, `limit_exceeded`, `fenced`, `validation_failed`, `idempotency_mismatch`, `rate_limited`, `connector_unavailable`). `message` never reveals an inaccessible resource (INV-04).
 - **Limits.** 60 calls/min per run token, 120/min per PAT; inputs ≤ 64 KB; `body` fields ≤ 20 000 chars. Every call is logged with tool, principal, run, latency and outcome, never inputs or outputs (V1-53).
 - **Readiness.** The first authenticated request of a run token (`initialize` or `tools/list`) transitions the run `starting → running` and its attempt `starting → running` (05) in one transaction.
 
@@ -42,8 +42,9 @@ Bearer: **R** run token, **P** PAT. Side effects always include the `event` row(
 ### `save_draft` — R, P
 - In: `{ artifact_id?: uuid, title?: string (new artifact), base_rev_no: int (0 for new), body, based_on_decision_revision_ids: uuid[], cites_publication_ids: uuid[] }` + P `{ command_key, room_id, control_generation }`.
 - Out: `{ artifact_id, rev_no, stale: boolean }`.
-- Checks: not read-only (INV-10); artifact in the audience room (R) or a room the person controls (P); controller generation; `base_rev_no = head_rev_no` → else `head_moved`; cited publications must be readable in the room. `stale = true` if any `based_on` revision is not the approved head at commit (read under `FOR SHARE`, [08](08-runtime.md) §7).
-- Side effects: `artifact_revision` (`run_id` for R), `artifact.head_rev_no`; every `proposed` action on the artifact moves to the new revision, active approvals → `retired(revision_changed)` (INV-12), stale holds no longer applicable → `cleared(revision_updated)`; `judgment.evaluate` job (conflict warning) if the room has `judgments_enabled`.
+- Checks: not read-only (INV-10); artifact in the audience room (R) or a room the person controls (P); controller generation; `base_rev_no = head_rev_no` → else `head_moved`; cited publications must be readable in the room.
+- **Effective sources.** The model's lists are hints, not the record. The stored `based_on_decision_revision_ids` = declared ∪ the run manifest's `decision_revision_ids` (R) ∪ the previous head's, minus a carried revision whose decision has a newer revision in the set; `cites_publication_ids` = declared ∪ the manifest's `publication_ids` (R) ∪ the previous head's, minus one superseded by a publication in the set. PAT and HTTP saves have no manifest: declared ∪ carried. `stale = true` if any effective `based_on` revision is not the approved head at commit (read under `FOR SHARE`, [08](08-runtime.md) §7).
+- Side effects: `artifact_revision` (`run_id` for R, effective sets), `artifact.head_rev_no`; every `proposed` action on the artifact moves to the new revision, active approvals → `retired(revision_changed)` (INV-12), stale holds no longer applicable → `cleared(revision_updated)`, and on every save, for each such action, a clearance hold per effective cited publication with `allow_external = false` and a stale hold per effective `based_on` revision that is not the head, unless one is already active ([05](05-state-machines.md) Hold); `judgment.evaluate` job (conflict warning) if the room has `judgments_enabled`.
 
 ### `propose_decision` — R, P
 - In: `{ key, value, rationale, release_scope?: 'room'|'house', source_message_ids: uuid[], expected_head_rev_no: int }` + P `{ command_key, room_id }`.
@@ -61,7 +62,7 @@ Bearer: **R** run token, **P** PAT. Side effects always include the `event` row(
 - In: `{ room_id: uuid, question: string, agent_id?: uuid (default: room master) }` + P `{ command_key, task_id, attempt_no }`.
 - Out: `{ task_id, status }` (asynchronous; the answer arrives later as a release).
 - Checks: not read-only; not a Home run (INV-06); caller has `direct` or `ask_only` access to `room_id` (INV-04); per-task (`task.ask_count`) or per-reply-request (`reply_request.ask_count`) count < 3, and no open ask from this agent to the target (`task_one_open_ask_per_pair_uq`) → else `limit_exceeded` + P1 escalation (INV-08).
-- Side effects: `task` kind `ask` (`room_id` = target room, `requested_in_room_id` = `output_room_id` = caller's audience room, `assignee` = target agent), counter incremented, attempt 1 + `run.start` for the target. The target's `report` creates the publication ([05](05-state-machines.md) Task `report`); when it is `released`, router R4 wakes the asker: an asking task in `waiting`/`dependency` → `active` with a new run on its current attempt, or a new reply request on the original message carrying the same `ask_count` ([08](08-runtime.md) §1). The publication is compiled into that run (§2 of 08).
+- Side effects: `task` kind `ask` (`room_id` = `output_room_id` = target room, `requested_in_room_id` = caller's audience room, `assignee` = target agent), counter incremented, attempt 1 + `run.start` for the target (acting for the target room's controller, [05](05-state-machines.md) Run). The target's `report` creates a `pending` publication and keeps the result in the target room ([05](05-state-machines.md) Task `report`); nothing reaches the caller's room before the disclosure owner releases it. When it is `released` (or `rejected`), router R4 wakes the asker: an asking task in `waiting`/`dependency` → `active` with a new run on its current attempt, or a new reply request on the original message carrying the same `ask_count` ([08](08-runtime.md) §1). The publication is compiled into that run (§2 of 08).
 
 ### `request_input` — R (attempt runs), P
 - In: `{ person_id: uuid, question: string }` + P `{ command_key, task_id, attempt_no }`.
@@ -79,13 +80,19 @@ Bearer: **R** run token, **P** PAT. Side effects always include the `event` row(
 - In: `{ summary: string, outcome?: 'pass'|'fail'|'none', details?: string, answer?: string (kind ask), evidence_refs: string[], cited_decision_revision_ids: uuid[] }` + P `{ command_key, task_id, attempt_no }`.
 - Out: `{ task_status, publication_id? }`.
 - Checks: fenced (INV-18); result passes the schema; `answer` required for `ask` tasks.
-- Side effects ([05](05-state-machines.md) Task `report`): attempt `ended(completed)`, `task.result`/`outcome`, task → `review` or `done`; result event in `requested_in_room_id`; kind `ask` → `publication` (`pending`, or `released`/`auto` when every cited source is a house-scope approved head) + P1 to the disclosure owner when pending; parent waiting on it wakes when `done`. External attempt: `attempt.lease_expiry` job becomes a no-op.
+- Side effects ([05](05-state-machines.md) Task `report`): attempt `ended(completed)`, `task.result`/`outcome`, task → `review` or `done`; result event in `output_room_id`; kind `ask` → `publication` `pending` to `requested_in_room_id` + P1 to the disclosure owner, nothing written to the asking room; a `work`/`verify` parent waiting on it wakes when `done`, an asker only on release or rejection. External attempt: `attempt.lease_expiry` job becomes a no-op.
 
 ### `propose_send` — R, P
 - In: `{ artifact_id: uuid, issue_key: string, audience?: object (default {"issue": true}) }` + P `{ command_key, control_generation }`.
 - Out: `{ action_id, state: 'proposed', holds: {kind, reason}[] }`.
-- Checks: not read-only; artifact in the audience room (R) or a room the person controls (P); a Jira installation exists for the workspace. Agents never approve or confirm; only a real `publisher` person does over HTTP (INV-12, INV-13).
-- Side effects: `action` (`proposed`, head revision), clearance holds for cited publications with `allow_external = false` (P1 to disclosure owners), P1 to the room's publishers.
+- Checks: not read-only; artifact in the audience room (R) or a room the person controls (P); a live Jira installation exists for the workspace (else `connector_unavailable`, 09 C-4). Agents never approve or confirm; only a real `publisher` person does over HTTP (INV-12, INV-13).
+- Side effects: `action` (`proposed`, head revision), clearance holds for the head revision's effective cited publications with `allow_external = false` (P1 to disclosure owners) and stale holds for its non-head effective `based_on` revisions, P1 to the room's publishers.
+
+### `direct_task` — R (room master runs)
+- In: `{ task_id: uuid, action: 'stop'|'restart', attempt_no?: int (stop), direction?: string (restart, ≤ 2 000 chars) }`.
+- Out: `{ task_status, attempt_no, attempt_state }`.
+- Checks: not read-only, not a Home run; the run's agent is `room.master_agent_id` of the task's room (D18) and the acting-for person may read that room; the run is not an attempt run of this task. `stop`: same guard as [05](05-state-machines.md) Attempt `stop` (master), `attempt_no` = current else `fenced`. `restart`: same guard as 05 Task `restart` by master (no live or `unresolved` attempt, INV-19) → else `conflict`.
+- Side effects: exactly those of `POST /tasks/:id/stop` or `POST /tasks/:id/restart` ([06](06-http-api.md)), with the master as actor; `direction` is stored on the new attempt's checkpoint `notes`. Nothing else: it cannot cancel, fail, reassign or approve.
 
 ### `claim_task` — P
 - In: `{ command_key, task_id }`.
@@ -109,6 +116,7 @@ Bearer: **R** run token, **P** PAT. Side effects always include the `event` row(
 | `save_draft`, `propose_decision` | ✓ | ✓ | — | ✓ (Home only) | ✓ |
 | `delegate`, `ask`, `propose_send` | ✓ | ✓ | — | — | ✓ |
 | `checkpoint`, `report`, `request_input` | — | ✓ | — | — | ✓ |
+| `direct_task` | ✓ (room master) | ✓ (room master) | — | — | — |
 | `claim_task`, `renew_lease`, `release_task` | — | — | — | — | ✓ |
 
 Each run's list is further intersected with `agent_definition.tool_grant`. No other tool exists; adding one is a spec change.

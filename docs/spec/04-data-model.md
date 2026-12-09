@@ -102,9 +102,9 @@ CREATE TABLE reply_request (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id u
 CREATE UNIQUE INDEX reply_request_running_uq ON reply_request (room_id, agent_principal_id) WHERE state = 'running';
 -- Durable notification (N11): references a subject, never carries its content; authorized on open. P0 never expires.
 CREATE TABLE notification (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NULL, principal_id uuid NOT NULL,
-  priority smallint NOT NULL CHECK (priority BETWEEN 0 AND 3), kind text NOT NULL, room_id uuid, subject_kind text NOT NULL, subject_id uuid NOT NULL, dedupe_key text NOT NULL UNIQUE,
+  priority smallint NOT NULL CHECK (priority BETWEEN 0 AND 3), kind text NOT NULL, room_id uuid, subject_kind text NOT NULL, subject_id uuid NOT NULL, dedupe_key text NOT NULL,
   state text NOT NULL DEFAULT 'created' CHECK (state IN ('created','seen','resolved','expired')),
-  created_at timestamptz NOT NULL DEFAULT now(), seen_at timestamptz, resolved_at timestamptz, CHECK (NOT (priority = 0 AND state = 'expired')));
+  created_at timestamptz NOT NULL DEFAULT now(), seen_at timestamptz, resolved_at timestamptz, CHECK (NOT (priority = 0 AND state = 'expired')), UNIQUE (principal_id, dedupe_key));
 ```
 
 ## Tasks, attempts and runs
@@ -139,9 +139,10 @@ CREATE TABLE attempt (task_id uuid NOT NULL REFERENCES task, attempt_no int NOT 
 CREATE UNIQUE INDEX attempt_one_live_uq ON attempt (task_id) WHERE state <> 'ended';
 -- One disposable harness execution: a chat reply (reply_request) or work on an attempt. Output audience fixed at creation (I-1). token_hash is minted at
 -- claim (NULL while queued). control_generation: the room's (reply runs) or task's (attempt runs) value at compile, NULL for read-only runs. tool_grant: computed at compile (07).
+-- acting_for_principal_id: the person whose authority bounds the run (05 Run): reply requester, task owner, or the answering room's controller for an ask.
 CREATE TABLE run (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NULL, room_id uuid NOT NULL,
   agent_principal_id uuid NOT NULL, agent_definition_id uuid NOT NULL REFERENCES agent_definition,
-  reply_request_id uuid REFERENCES reply_request, task_id uuid, attempt_no int, acting_for_principal_id uuid,
+  reply_request_id uuid REFERENCES reply_request, task_id uuid, attempt_no int, acting_for_principal_id uuid NOT NULL,
   audience_room_id uuid NOT NULL, read_only boolean NOT NULL DEFAULT false, control_generation int, tool_grant text[] NOT NULL DEFAULT '{}',
   state text NOT NULL DEFAULT 'queued'
     CHECK (state IN ('queued','starting','running','paused_provider','completed','failed','stopped')),
@@ -164,6 +165,7 @@ CREATE INDEX manifest_decisions_gin ON manifest USING gin (decision_revision_ids
 CREATE TABLE artifact (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NULL, room_id uuid NOT NULL,
   task_id uuid REFERENCES task, title text NOT NULL, head_rev_no int NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now(), FOREIGN KEY (workspace_id, room_id) REFERENCES room (workspace_id, id));
+-- based_on/cites hold the effective sets (07 save_draft): declared ∪ the saving run's manifest IDs ∪ carried from the previous head.
 CREATE TABLE artifact_revision (id uuid PRIMARY KEY DEFAULT uuidv7(), artifact_id uuid NOT NULL REFERENCES artifact,
   rev_no int NOT NULL, body text NOT NULL, author_principal_id uuid NOT NULL, run_id uuid REFERENCES run,
   based_on_decision_revision_ids uuid[] NOT NULL DEFAULT '{}', cites_publication_ids uuid[] NOT NULL DEFAULT '{}',
@@ -179,14 +181,14 @@ CREATE TABLE decision_revision (id uuid PRIMARY KEY DEFAULT uuidv7(), decision_i
   supersedes_revision_id uuid REFERENCES decision_revision, proposed_by uuid NOT NULL, proposed_in_run_id uuid REFERENCES run,
   decided_by uuid, decided_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (decision_id, rev_no), CHECK (status IN ('proposed','withdrawn') OR decided_by IS NOT NULL));
 CREATE UNIQUE INDEX decision_one_head_uq ON decision_revision (decision_id) WHERE status = 'approved';
--- Release: exact text crossing from a source room to an audience room (owner release R1, or auto when all cited sources are house-scope).
+-- Release: exact text crossing from a source room to an audience room. Only the source room's disclosure owner releases it (R1); nothing is automatic.
 CREATE TABLE publication (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NULL, source_room_id uuid NOT NULL,
   audience_room_id uuid NOT NULL, task_id uuid REFERENCES task, body text NOT NULL,
-  cited_decision_revision_ids uuid[] NOT NULL DEFAULT '{}', mode text NOT NULL CHECK (mode IN ('owner','auto')), allow_external boolean NOT NULL DEFAULT false,
+  cited_decision_revision_ids uuid[] NOT NULL DEFAULT '{}', allow_external boolean NOT NULL DEFAULT false,
   state text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','released','source_updated','superseded','rejected','withdrawn')),
   released_by uuid, released_at timestamptz, superseded_by uuid REFERENCES publication, created_at timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (workspace_id, source_room_id) REFERENCES room (workspace_id, id), FOREIGN KEY (workspace_id, audience_room_id) REFERENCES room (workspace_id, id),
-  CHECK (state IN ('pending','rejected') OR mode = 'auto' OR released_by IS NOT NULL));
+  CHECK (state IN ('pending','rejected') OR released_by IS NOT NULL));
 CREATE INDEX publication_decisions_gin ON publication USING gin (cited_decision_revision_ids);
 ```
 
@@ -248,4 +250,4 @@ CREATE TABLE job (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid, lane 
 CREATE INDEX job_due_idx ON job (lane, run_at) WHERE state = 'queued';
 ```
 
-Job kinds: `run.start`, `run.watchdog`, `attempt.lease_expiry`, `handoff.expiry`, `judgment.evaluate`, `notification.expire` (lane `worker`); `action.reconcile` (lane `web`). A claimed job whose `locked_until` passed returns to `queued`.
+Job kinds: `run.start`, `run.watchdog`, `attempt.lease_expiry`, `handoff.expiry`, `judgment.evaluate`, `notification.expire` (lane `worker`); `action.reconcile`, `action.dispatch_timeout` (lane `web`). A claimed job whose `locked_until` passed returns to `queued`.

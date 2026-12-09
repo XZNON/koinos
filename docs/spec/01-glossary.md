@@ -56,7 +56,7 @@ Use these names verbatim in code, schemas, UI copy keys and tests. `code` is the
 | Decision | `decision` | A keyed, scoped, versioned statement; its approved revision is the head; approved by role `decision_authority`. |
 | Watcher | `core/watcher` | Deterministic rule run inside decision approval: marks dependents stale, places stale holds, flags releases. |
 | Stale | `stale` | Based on a decision revision that has been superseded. |
-| Publication (release) | `publication` | Exact text released from a source room to an audience room, by its disclosure owner or automatically for house-scope decisions. |
+| Publication (release) | `publication` | Exact text released from a source room to an audience room, only by its disclosure owner (R1); never automatic. |
 | Disclosure owner | role `disclosure_owner` | Who may release a room's content to another audience, including external targets. |
 | Artifact | `artifact` | A Markdown draft with guarded revisions (`artifact_revision`). |
 | Action | `action` | One pending external send of an artifact revision to a connector target. |

@@ -126,6 +126,7 @@ Tokens travel only in bodies, never in paths or query strings (log hygiene, V1-5
 | POST | /tasks/:id/stop | either | `{commandKey, attemptNo}` | 202 `AttemptDto` → `stopping` | `forbidden` (controller or master), `fenced` | 20, 29 |
 | POST | /tasks/:id/restart **G** | either | `{commandKey, controlGeneration, direction?}` | `TaskDto` → `active`, new attempt from checkpoint | `conflict` (live or `unresolved` attempt, INV-19) | 29 |
 | POST | /tasks/:id/cancel, /fail | either | `{commandKey}` | `TaskDto` | `forbidden` (owner) | 21 |
+| POST | /tasks/:id/report | either | `ReportBody {commandKey, summary, outcome?, details?, evidenceRefs[], citedDecisionRevisionIds[]}` | `TaskDto` → `review` or `done` (05 Task, person `report`) | `forbidden` (person assignee), `conflict` (not `active`, live attempt, kind `ask`) | 21, 28 |
 | POST | /tasks/:id/accept-result, /request-revision | either | `{commandKey, note?}` | `TaskDto` | `forbidden` (reviewer), `conflict` | 28 |
 | POST | /tasks/:id/jira-link **G** | either | `{commandKey, controlGeneration, issueKey}` | `TaskDto`; DELETE `/tasks/:id/jira-link` unlinks | `validation_failed` (key format) | 30 |
 | GET | /jira/issues/:key | either | — | `JiraIssueDto {key, summary, status, statusCategory, url, readAt}` read synchronously under the viewer's own Forge user token, never stored ([09](09-integrations.md) §3.1); without one `{key, url, available: false}` | `not_found`, `connector_unavailable` | 30, 50 |
@@ -150,8 +151,8 @@ Tokens travel only in bodies, never in paths or query strings (log hygiene, V1-5
 | POST | /decision-revisions/:id/approve | either | `{commandKey, expectedHeadRevNo}` | `DecisionRevisionDto` → `approved`; watcher ran ([08](08-runtime.md) §7) | `forbidden` (`decision_authority`), `head_moved` | 33, 34 |
 | POST | /decision-revisions/:id/reject, /withdraw | either | `{commandKey}` | `DecisionRevisionDto` | `forbidden` (authority / proposer) | 33 |
 | POST | /judgments/:id/dismiss | either | `{commandKey}` | 204; `judgment.dismissed` event (UI hides the chip or warning; no state effect, INV-11) | `not_found` | 36, 37 |
-| GET | /rooms/:id/publications | either | `?direction=incoming\|outgoing` | `PublicationDto[]`; outgoing visible to the source room's `direct` members | `not_found` | 38, 39 |
-| POST | /rooms/:id/publications | either | `RequestReleaseBody {commandKey, audienceRoomId, body, taskId?, citedDecisionRevisionIds[]}` | 201 `PublicationDto` (`pending` or `released` auto) | `forbidden` | 38 |
+| GET | /rooms/:id/publications | either | `?direction=incoming\|outgoing` | `PublicationDto[]`. `incoming` (audience room) lists only `released` and `source_updated` rows; `outgoing` (all states) is visible to the source room's `direct` members | `not_found` | 38, 39 |
+| POST | /rooms/:id/publications | either | `RequestReleaseBody {commandKey, audienceRoomId, body, taskId?, citedDecisionRevisionIds[]}` | 201 `PublicationDto` (`pending`; never released automatically) | `forbidden` | 38 |
 | POST | /publications/:id/release | either | `{commandKey, body}` (must equal the pending body exactly) | `PublicationDto` → `released`; message in the audience room | `forbidden` (`disclosure_owner`), `conflict` | 38 |
 | POST | /publications/:id/reject, /withdraw | either | `{commandKey}` | `PublicationDto` | `forbidden` | 38 |
 
@@ -162,8 +163,8 @@ Tokens travel only in bodies, never in paths or query strings (log hygiene, V1-5
 | GET | /rooms/:id/artifacts | either | — | `ArtifactSummaryDto[]` | `not_found` | 42 |
 | GET | /artifacts/:id | either | `?rev` | `ArtifactDto {head, revision{revNo, body, stale, basedOn[], cites[]}, actions[]}` | `not_found` | 42 |
 | POST | /rooms/:id/artifacts **G** | either | `CreateArtifactBody {commandKey, controlGeneration, title, body, taskId?, basedOnDecisionRevisionIds[], citesPublicationIds[]}` | 201 `ArtifactDto` (rev 1) | `forbidden` | 42 |
-| POST | /artifacts/:id/revisions **G** | either | `SaveDraftBody {commandKey, controlGeneration, baseRevNo, body, basedOnDecisionRevisionIds[], citesPublicationIds[]}` | 201 `ArtifactDto`; proposed actions follow the head, approvals retired, stale holds auto-clear (05) | `head_moved`, `stale_generation` | 42, 34 |
-| POST | /artifacts/:id/actions **G** | either | `ProposeSendBody {commandKey, controlGeneration, connector: jira, operation: comment.create, target{issueKey}, audience}` | 201 `ActionDto` (`proposed`, clearance holds created); `cloudId` from the workspace's installation | `validation_failed` (no Jira installation) | 43, 41 |
+| POST | /artifacts/:id/revisions **G** | either | `SaveDraftBody {commandKey, controlGeneration, baseRevNo, body, basedOnDecisionRevisionIds[], citesPublicationIds[]}` | 201 `ArtifactDto`; stored sources = declared ∪ the previous head's ([07](07-mcp-tools.md) `save_draft`); proposed actions follow the head, approvals retired, stale holds auto-clear, missing clearance and stale holds placed (05 Hold) | `head_moved`, `stale_generation` | 42, 34 |
+| POST | /artifacts/:id/actions **G** | either | `ProposeSendBody {commandKey, controlGeneration, connector: jira, operation: comment.create, target{issueKey}, audience}` | 201 `ActionDto` (`proposed`, clearance holds created); `cloudId` from the workspace's installation | `connector_unavailable` (no live Jira installation, 09 C-4) | 43, 41 |
 | GET | /actions/:id | either | — | `ActionDto {state, revision, target, audience, holds[], approval?, receipt?, discrepancy?, retryOf?}` | `not_found` | 43, 44 |
 | POST | /actions/:id/approve | either | `ApproveBody {commandKey, artifactRevisionId, target, audience}` (all must equal the action's current values) | 201 `ApprovalDto` | `forbidden` (`publisher`, real principal, INV-29), `conflict` (hold, mismatch) | 40 |
 | POST | /actions/:id/confirm | either (`jira`: Forge user token required) | `{commandKey, approvalId}` | `ActionDto` with the final state of this request: `posted`, `failed`, `unknown`, or `proposed` after a pre-send failure. Claim commits first (INV-13), connector call after, bounded by 09's timeout | `forge_invocation_required`, `forbidden`, `conflict` | 43, 44 |
@@ -191,7 +192,7 @@ Outside `/api/v1`, FIT-authenticated, no `commandKey` (idempotent by `installati
 | Method | Path | Body | Response |
 | --- | --- | --- | --- |
 | POST | /forge/v1/lifecycle/installed | Forge lifecycle event | 204; creates `workspace` and `forge_installation` if absent (also done lazily by the first FIT request) |
-| POST | /forge/v1/lifecycle/uninstalled | Forge lifecycle event | 204; `forge_installation.revoked_at` set; later FITs for it → 401 |
+| POST | /forge/v1/lifecycle/uninstalled | Forge lifecycle event | 204; `forge_installation.revoked_at` set; later FITs for it → 403 `installation_revoked` |
 | POST | /forge/v1/tick | Forge scheduled trigger (hourly) | 204; refreshes the installation's system token ([09](09-integrations.md) §2.4) |
 
 The SPA (`@fastify/static`) serves `/` and every non-API path. `/gateway/*` is not routed by Caddy ([08](08-runtime.md) §4); `/mcp` is ([07](07-mcp-tools.md)).

@@ -31,7 +31,7 @@ V1 is a functional product: the whole MVP tier plus the Should items, no cut lin
 - **V1-20** Stop an agent: stop recorded first, abort plus token revocation is the confirmed stop. (Q-03, D18)
 
 ### Tasks, delegation and recovery
-- **V1-21** Native tasks with accountable owner, assignee, expected result, completion criteria, dependencies and status on a room task board. (D06, D16)
+- **V1-21** Native tasks with accountable owner, assignee, expected result, completion criteria, dependencies and status on a room task board; a person assignee reports the result directly. (D06, D16)
 - **V1-22** Assignment with deterministic suitability; an unsuitable assignment is queued for the owner or lead. (D05, D16)
 - **V1-23** Delegation human → team agent and agent → agent through `delegate`; depth ≤ 2; child authority ⊆ parent. (D05, D12, Q-06)
 - **V1-24** QA delegation: the room master delegates a `verify` task to a QA agent and receives its finding in the requesting room. (Should, Q-01, D16)
@@ -54,7 +54,7 @@ V1 is a functional product: the whole MVP tier plus the Should items, no cut lin
 - **V1-37** Decision chip "Record?" on messages that look like decisions, advisory. (Should, Q-11, N10)
 
 ### Release and approvals
-- **V1-38** Release R1: the disclosure owner approves the exact answer text for an audience room; automatic only when every cited source is a house-scope decision. (D02, N6, D17)
+- **V1-38** Release R1: the disclosure owner approves the exact answer text for an audience room; nothing is released automatically, and the asking room sees nothing of the answer until it is released. (D02, N6, D17)
 - **V1-39** "Source updated · re-release pending" for releases whose source decision was superseded. (Q-02)
 - **V1-40** Publisher approval of the exact revision, target and audience; any change retires it. (D14, P09)
 - **V1-41** External clearance: content citing a release needs its disclosure owner's clearance before an external send. (D14)

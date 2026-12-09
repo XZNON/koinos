@@ -6,7 +6,7 @@ How V1 is built: one walking skeleton (Phase 2), then vertical slices on frozen 
 
 - **Schema.** S0 applies the whole of [04](04-data-model.md) as `packages/db/migrations/0001_schema.sql`. Later slices do not edit it. A spec change that needs SQL adds one migration per slice, numbered at merge time (`max + 1`, rebase renumbers), additive only, with 04 updated in the same PR.
 - **Contracts.** S0 writes every enum of 04/05 (states, roles, kinds), the full `ErrorCode` list of 06 and the event-kind type. Each slice owns `packages/contracts/src/<area>.ts`. `index.ts` and `errors.ts` are append-only.
-- **Registries** (append-only lines; on a rebase conflict keep both): `apps/web/src/routes/index.ts`, `apps/ui/src/routes.tsx`, `packages/mcp/src/tools/index.ts`, `core/compiler/sections/index.ts`, `core/authz/ops/index.ts`, `config/agents/*.yaml`, `config/demo/*.yaml`, `packages/testkit/src/fixtures/index.ts`.
+- **Registries** (append-only lines; on a rebase conflict keep both): `apps/web/src/routes/index.ts`, `apps/ui/src/routes.tsx`, `packages/mcp/src/tools/index.ts`, `core/compiler/sections/index.ts`, `core/authz/ops/index.ts`, `config/agents/*.yaml`, `config/demo/*.yaml`, `packages/testkit/src/fixtures/index.ts`, `core/tasks/attempt-end-hooks.ts`, `core/sends/dispatch-end-hooks.ts`.
 - **Owned paths** below are exclusive while a slice is open. Touching another open slice's path needs the orchestrator's go-ahead. Parallel slices never share an owned path.
 
 ## Phase 2 · Walking skeleton
@@ -22,7 +22,8 @@ Each block: capabilities · INV first · owns · depends on · frozen by · acce
 
 **S1 · Agent turn end to end (risk: OpenCode, egress).** V1-10, V1-11, V1-13, V1-15, V1-16, V1-17 (sections 1–3, 7), V1-19 (pass-through only), V1-52; router R1 and R2, Home personal agent (V1-05 agent side). INV first: INV-05, INV-06, INV-09, INV-27, INV-28 (no provider names outside the gateway), INV-30.
 - Owns: `core/chat` (router, reply requests), `core/compiler`, `core/runs`, `core/tools`, `packages/mcp` (`get`, `reply`, bearer = run token), `packages/gateway` (route resolution, run-token auth, streaming pass-through), `apps/worker` supervisor, `ops/worker.Dockerfile`, `smoke:egress`, `config/models.yaml`, `config/agents/`, provenance endpoint, reply chips and "Why?" in the room UI.
-- Depends on S0. Frozen by 07 §Bearers–§`reply`; 08 §1–§4, §5 endpoints; 03 INV-27.
+- Depends on S0 only: tests and local runs use the testkit fixture `roomWithMaster` (workspace, House, room, member, room-master agent definition and principal inserted by SQL, owned by S1 in `packages/testkit/src/fixtures/`); S2's routes are not needed.
+- Frozen by 07 §Bearers–§`reply`; 08 §1–§4, §5 endpoints; 03 INV-27.
 - Accept: in compose, @mention the room master → `Queued` → `Answering…` → answer attached to the question, with fake provider and with SubQ Savant; `pnpm smoke:egress` passes (example.com unreachable from worker, web reachable); the G7 checks re-run against OpenCode 2.0.23 inside the locked container; an unaddressed message activates nobody; "Why?" lists manifest sources.
 
 **S2 · Places and people.** V1-02 (all kinds), V1-05 (Home screen), V1-06, V1-07, V1-08, V1-09 (presence), V1-12, V1-14. INV first: INV-03, INV-02 (all place routes), INV-26.
@@ -43,32 +44,32 @@ Each block: capabilities · INV first · owns · depends on · frozen by · acce
 **S5 · Tasks and delegation.** V1-21, V1-22, V1-23, V1-24, V1-27 (dependency), V1-28, V1-30 (task link). INV first: INV-07.
 - Owns: `core/tasks` (task rules, `controlGeneration` guard on task G routes), `/rooms/:id/tasks`, `/tasks/*` except stop/restart, `delegate` tool, router R4 (offer, dependency done, revision), QA agent definition, UI board and Task page (without attempts).
 - Depends on S1, S2. Frozen by 05 Task; 06 §Tasks; 07 `delegate`.
-- Accept: an unsuitable assignment shows "Queued for <lead>"; the room master delegates `verify` to the QA agent and the finding shows in the requesting room; depth 3 → `limit_exceeded` with escalation; a dependency `done` wakes the waiting task.
+- Accept: an unsuitable assignment shows "Queued for <lead>"; the room master delegates `verify` to the QA agent and the finding shows in the requesting room; depth 3 → `limit_exceeded` with escalation; a dependency `done` wakes the waiting task; a person assignee accepts, reports over `POST /tasks/:id/report`, and the reviewer's accept makes the task `done`.
 
 **S6 · Drafts and Jira send (risk: comment as the user).** V1-40, V1-42, V1-43, V1-44, V1-45 (send, reconcile). INV first: INV-12, INV-13, INV-16, INV-17.
-- Owns: `core/sends` (actions, approvals; holds table writes come in S9), `/rooms/:id/artifacts`, `/artifacts/*`, `/actions/*` (approve, confirm, cancel, check-again, send-again), `save_draft` (including its `stale` flag and `FOR SHARE` read, 08 §7) and `propose_send` tools, the `controlGeneration` guard on its G routes, Jira connector send and reconcile, `action.reconcile` job (lane web), web job loop, P0 bar, Draft screen and Send card (approval rows).
+- Owns: `core/sends` (actions, approvals; holds table writes come in S9), `/rooms/:id/artifacts`, `/artifacts/*`, `/actions/*` (approve, confirm, cancel, check-again, send-again), `save_draft` (including effective sources, its `stale` flag and `FOR SHARE` read, 08 §7; S9 and S10 add hold placement on save) and `propose_send` tools, the `controlGeneration` guard on its G routes, Jira connector send and reconcile, `action.reconcile` and `action.dispatch_timeout` jobs (lane web), the `web` boot sweep, web job loop, P0 bar, Draft screen and Send card (approval rows).
 - Depends on S3, S2. Frozen by 05 Approval, Action; 06 §Artifacts; 09 §1, §3.2–§3.5.
-- Accept: on a developer site the comment appears with the publisher as author and the `koinos.action` property; 20 concurrent confirms → 1 POST; a fake Jira that drops the reply → `unknown`, P0, reconcile finds the marker → `Posted`; standalone confirm → `forge_invocation_required` before any claim.
+- Accept: on a developer site the comment appears with the publisher as author and the `koinos.action` property; 20 concurrent confirms → 1 POST; a fake Jira that drops the reply → `unknown`, P0, reconcile finds the marker → `Posted`; standalone confirm → `forge_invocation_required` before any claim; `web` killed mid-confirm → after restart the action is `unknown` with a P0.
 
 **S7 · Attempts and recovery.** V1-20, V1-27 (input), V1-29. INV first: INV-18, INV-19, INV-20.
-- Owns: `core/tasks` recovery and attempt rules, attempt runs in the supervisor, `checkpoint`, `report`, `request_input` tools, router R3, compiler section 4, `/tasks/:id/stop|restart`, `/runs/:id/stop`, `run.watchdog`, late results, Task page attempts panel.
+- Owns: `core/tasks` recovery and attempt rules, attempt runs in the supervisor, `checkpoint`, `report`, `request_input`, `direct_task` tools, router R3, compiler section 4, `/tasks/:id/stop|restart`, `/runs/:id/stop`, `run.watchdog`, late results, Task page attempts panel.
 - Depends on S5. Frozen by 05 Attempt, Run; 08 §3 stop path and recovery; 07 attempt tools.
-- Accept: killing the OpenCode process → confirmed stop with evidence → one automatic restart from the checkpoint; a second failure escalates; a person's Stop waits for Restart; the old attempt's output appears as "Late result · evidence only"; worker restart leaves no run `running`.
+- Accept: killing the OpenCode process → confirmed stop with evidence → one automatic restart from the checkpoint; a second failure escalates; a person's Stop waits for Restart; the room master's `direct_task` restart after escalation starts a new attempt; the old attempt's output appears as "Late result · evidence only"; worker restart leaves no run `running`.
 
 **S8 · Handoffs and control.** V1-18, V1-31, V1-32. INV first: INV-10, INV-15, INV-22.
 - Owns: `core/handoffs`, `/handoffs*`, `handoff.expiry` job, read-only run grants, UI control bar, Handoff offer screen, transfer banners. The `controlGeneration` guard of each G route and MCP write is built by the slice that owns that route (S1, S5, S6); S8 adds the cross-lease tests.
-- Depends on S5, S6. Frozen by 05 Handoff tables; 06 §Handoffs, §Conventions G; 07 control generation.
+- Depends on S5, S6, S7. **Dec 14 overlap with S7:** S7 owns the attempt-end transaction (`core/tasks/attempt-end.ts`) and exposes an append-only `attemptEndHooks` registry; S8 settles `pending_checkpoint` by registering a hook there (and in S6's action-leaves-`dispatching` hook list) and merges after S7, rebasing on it. Frozen by 05 Handoff tables; 06 §Handoffs, §Conventions G; 07 control generation.
 - Accept: lease → recipient steers, lease expiry mid-run → the next draft save gets `stale_generation`; a non-controller's mention gets a `Read-only` answer; transfer during a live attempt → `pending_checkpoint` → `accepted` after it ends, approvals retired even with an identical draft.
 
 **S9 · Decisions, watcher and holds.** V1-33, V1-34, V1-35. INV first: INV-14, INV-25.
 - Owns: `core/decisions`, `core/watcher`, hold rules in `core/sends/holds`, `propose_decision` tool, `/rooms/:id/decisions`, `/decisions/*`, `/decision-revisions/*`, `/actions/:id/holds`, `/holds/*` (mark-ready, backup-clear, override-stale), "Record decision", decisions panel, hold rows on the Send card, `Stale` badges.
 - Depends on S6, S1. Frozen by 05 Hold, Decision revision; 08 §7; 06 §Decisions.
-- Accept: approving v2 marks the v1-based draft stale and holds the send; saving a revision on v2 clears it; a backup clear needs a reason and never sends; the next run's manifest cites v2 only.
+- Accept: approving v2 marks the v1-based draft stale and holds the send, also when the run declared no `based_on` (manifest union); saving a revision on v2 clears it; a backup clear needs a reason and never sends; the next run's manifest cites v2 only.
 
 **S10 · Releases and asks.** V1-25, V1-26, V1-38, V1-39, V1-41. INV first: INV-04, INV-05 (release path), INV-08.
-- Owns: `core/releases`, `ask` tool, `report` for `ask` tasks, `/rooms/:id/publications`, `/publications/*`, `/holds/:id/grant-clearance`, clearance holds on `propose_send`, compiler section 5, releases panel, release attribution in chat.
+- Owns: `core/releases`, `ask` tool, `report` for `ask` tasks, `/rooms/:id/publications`, `/publications/*`, `/holds/:id/grant-clearance`, clearance holds on `propose_send` and on every draft save (effective cites, 07), compiler section 5, releases panel, release attribution in chat.
 - Depends on S7, S9. Frozen by 05 Publication; 07 `ask`, `get`; 06 §Decisions (publications).
-- Accept: Frontend agent asks Backend → pending release → disclosure owner releases → answer in Frontend attributed "Released from Backend"; its direct `get` of a Backend message → `not_found`; a house-scope decision answer auto-releases; superseding the cited decision shows "Source updated · re-release pending"; a fourth ask escalates.
+- Accept: Frontend agent asks Backend → pending release → disclosure owner releases → answer in Frontend attributed "Released from Backend"; its direct `get` of a Backend message → `not_found`; an answer citing only house-scope decisions still waits as `pending`; before release the Frontend feed and incoming list show nothing of the answer; a draft whose run omitted `cites` still gets the clearance hold; superseding the cited decision shows "Source updated · re-release pending"; a fourth ask escalates.
 
 **S11 · Bring-your-own agents.** V1-46, V1-47. INV first: INV-21, INV-01 (PAT).
 - Owns: `/tokens*`, PAT bearer in `packages/mcp`, `claim_task`, `renew_lease`, `release_task`, PAT inputs of existing tools, `attempt.lease_expiry` job, Settings PAT screen with MCP config.

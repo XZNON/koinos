@@ -52,7 +52,7 @@ Rules:
 - C-1 A connector method never throws for provider behaviour; it returns an outcome. A thrown error during `send` is mapped by `core/sends` to `unknown('server_error')` unless the connector had not yet opened the request, which it signals by returning `not_sent('connect_failed')`.
 - C-2 `send` makes at most one provider write per call and never retries internally (INV-16, INV-17). `reconcile` and `read` make only GET requests.
 - C-3 Mapping to [05 Action](05-state-machines.md#action-external-send): `confirmed` → `posted`; `rejected` → `failed`; `not_sent` → back to `proposed`, approval `retired(presend_failure)`; `unknown` → `unknown` with P0 and an `action.reconcile` job. `ReconcileOutcome` → `found`: `posted` and P0 resolved; `mismatch` / `not_found`: stays `unknown`, `discrepancy` = the outcome; `read_failed`: no change, job rescheduled.
-- C-4 No registered connector for `action.connector`, or a workspace without a live `forge_installation`: `propose_send` and `GET /api/v1/jira/issues/:key` return `422 connector_unavailable`. Nothing else consults the registry. Test `C-4 core works without connectors`: the integration suite runs every non-Jira test with an empty registry.
+- C-4 No registered connector for `action.connector`, or a workspace without a live `forge_installation`: `propose_send` (MCP and `POST /api/v1/artifacts/:id/actions`) and `GET /api/v1/jira/issues/:key` return `422 connector_unavailable`. Nothing else consults the registry. Test `C-4 core works without connectors`: the integration suite runs every non-Jira test with an empty registry.
 - C-5 Connectors log provider status, latency and action ID; never bodies, tokens or issue content (V1-53).
 
 ## 2. Forge entry (V1-03, V1-04)
@@ -154,6 +154,6 @@ Not in V1 (00 Not in V1). No scope, connector or UI is built for it.
 - [ ] Only `remotes: koinos-web` is declared; the Custom UI makes no `fetch` (all calls through `invokeRemote`), so no `permissions.external` entries exist.
 - [ ] `operations: [compute, storage]`, `inScopeEUD: true` declared; the app listing states data is stored on the Koinos VM.
 - [ ] UI invocations finish in < 25 s: `confirm` budget = claim (< 1 s) + Jira POST (10 s) + property read (5 s); lifecycle and tick handlers return within 5 s and enqueue the rest.
-- [ ] FIT tests: expired, wrong `aud`, wrong `iss`, unknown `kid` → 401; two installations on two sites never see each other's data (INV-02).
+- [ ] FIT tests: expired, wrong `aud`, wrong `iss`, unknown `kid` → 401; FIT of an uninstalled installation → 403 `installation_revoked`; two installations on two sites never see each other's data (INV-02).
 - [ ] Comment created through the user token shows the publisher as author in Jira; the `koinos.action` property round-trips; a dropped response reconciles to one comment (03 §5 gates).
 - [ ] App installs from the distribution link on a fresh site with no manual steps besides consent.

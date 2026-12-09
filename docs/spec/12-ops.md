@@ -30,6 +30,9 @@ services:
     env_file: ./env/worker.env
     networks: [internal]             # INV-27: no other network
     tmpfs: ["/var/lib/koinos/runs:size=2g"]                     # disposable OpenCode data directories
+    cap_drop: [ALL]                  # supervisor runs as root only to spawn each OpenCode run as uid 20000+slot (08 §3)
+    cap_add: [SETUID, SETGID, KILL, CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
     depends_on: { web: { condition: service_healthy }, postgres: { condition: service_healthy } }
     healthcheck: { test: ["CMD", "node", "dist/healthcheck.js", "--heartbeat", "/tmp/koinos-worker.hb", "60"], interval: 20s, timeout: 5s, retries: 3 }
     restart: unless-stopped
@@ -134,7 +137,7 @@ As [02 §Local development](02-stack.md#local-development), with one change: For
 4. `docker compose -f ops/compose.yaml build`.
 5. `docker compose -f ops/compose.yaml run --rm web koinos migrate`.
 6. `docker compose -f ops/compose.yaml up -d postgres web`, then the egress check of §1 with the new `worker` image; on failure stop here (the old worker keeps running).
-7. `docker compose -f ops/compose.yaml up -d`.
+7. `docker compose -f ops/compose.yaml up -d`. A confirm cut off by the `web` restart is moved to `unknown` with a P0 by the boot sweep ([08](08-runtime.md) §8); check the inbox for P0s after a deploy.
 8. Check `https://<domain>/readyz`, sign in standalone, open the Jira global page.
 9. The Forge Custom UI is hosted by Atlassian: if `apps/ui` or `apps/forge` changed, `KOINOS_PUBLIC_URL=https://<domain> pnpm forge:manifest && forge deploy -e production`.
 10. Rollback: check out the previous tag, steps 4 and 7 (schema is additive, §3). Restore a dump only for data loss.
