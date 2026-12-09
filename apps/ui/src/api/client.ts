@@ -1,0 +1,126 @@
+import {
+  AcceptInvitationBody,
+  type ErrorCode,
+  ErrorEnvelope,
+  EventPageDto,
+  InvitationPreviewDto,
+  MessageListDto,
+  PostMessageBody,
+  PostMessageResponse,
+  RoomDto,
+  SessionDto,
+  SignInBody,
+} from '@koinos/contracts';
+
+/** The zod schemas of the contracts all satisfy this. */
+interface Parser<T> {
+  parse(data: unknown): T;
+}
+
+/** A failed API call, with the typed code of the error envelope (06 §Conventions). */
+export class ApiError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+    readonly status: number,
+    readonly details?: Record<string, unknown>,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'not_found';
+}
+
+export type PostMessageInput = Omit<PostMessageBody, 'addressedIds'> & { addressedIds?: string[] };
+
+/** The one API surface the screens use. Forge swaps in an `invokeRemote` implementation (02). */
+export interface ApiClient {
+  session(): Promise<SessionDto>;
+  signIn(body: SignInBody): Promise<SessionDto>;
+  signOut(): Promise<void>;
+  previewInvitation(token: string): Promise<InvitationPreviewDto>;
+  acceptInvitation(body: AcceptInvitationBody): Promise<SessionDto>;
+  getRoom(roomId: string): Promise<RoomDto>;
+  events(roomId: string, after: number, limit?: number): Promise<EventPageDto>;
+  messages(roomId: string, options?: { before?: number; limit?: number }): Promise<MessageListDto>;
+  postMessage(roomId: string, body: PostMessageInput): Promise<PostMessageResponse>;
+}
+
+export interface FetchClientOptions {
+  baseUrl?: string;
+  fetch?: typeof fetch;
+}
+
+export function createFetchClient(options: FetchClientOptions = {}): ApiClient {
+  const baseUrl = options.baseUrl ?? '/api/v1';
+  const doFetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
+
+  async function request<T>(
+    method: 'GET' | 'POST',
+    path: string,
+    schema: Parser<T> | null,
+    body?: unknown,
+  ): Promise<T> {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (method !== 'GET') headers['X-Koinos-Csrf'] = '1';
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const response = await doFetch(`${baseUrl}${path}`, {
+      method,
+      credentials: 'include',
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (!response.ok) throw await toApiError(response);
+    if (schema === null) return undefined as T;
+    return schema.parse(await response.json());
+  }
+
+  const get = <T>(path: string, schema: Parser<T>) => request('GET', path, schema);
+  const post = <T>(path: string, schema: Parser<T> | null, body?: unknown) =>
+    request('POST', path, schema, body);
+
+  return {
+    session: () => get('/auth/session', SessionDto),
+    signIn: (body) => post('/auth/sign-in', SessionDto, SignInBody.parse(body)),
+    signOut: () => post('/auth/sign-out', null),
+    previewInvitation: (token) => post('/invitations/preview', InvitationPreviewDto, { token }),
+    acceptInvitation: (body) =>
+      post('/invitations/accept', SessionDto, AcceptInvitationBody.parse(body)),
+    getRoom: (roomId) => get(`/rooms/${encodeURIComponent(roomId)}`, RoomDto),
+    events: (roomId, after, limit) => {
+      const query = new URLSearchParams({ after: String(after) });
+      if (limit !== undefined) query.set('limit', String(limit));
+      return get(`/rooms/${encodeURIComponent(roomId)}/events?${query.toString()}`, EventPageDto);
+    },
+    messages: (roomId, opts = {}) => {
+      const query = new URLSearchParams();
+      if (opts.before !== undefined) query.set('before', String(opts.before));
+      if (opts.limit !== undefined) query.set('limit', String(opts.limit));
+      const qs = query.size > 0 ? `?${query.toString()}` : '';
+      return get(`/rooms/${encodeURIComponent(roomId)}/messages${qs}`, MessageListDto);
+    },
+    postMessage: (roomId, body) =>
+      post(
+        `/rooms/${encodeURIComponent(roomId)}/messages`,
+        PostMessageResponse,
+        PostMessageBody.parse(body),
+      ),
+  };
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  let parsed: ReturnType<typeof ErrorEnvelope.safeParse> | null = null;
+  try {
+    parsed = ErrorEnvelope.safeParse(await response.json());
+  } catch {
+    // not JSON
+  }
+  if (parsed?.success) {
+    const { code, message, details } = parsed.data.error;
+    return new ApiError(code, message, response.status, details);
+  }
+  return new ApiError('internal', 'Something went wrong. Try again.', response.status);
+}
