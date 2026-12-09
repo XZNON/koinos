@@ -59,6 +59,10 @@ The second-pass decisions in [07 §9](architecture/07-REVIEW-ADRS-AND-DECISIONS.
 | D23 | V1 lets people bring their own agents (Claude Code, Codex, Cursor or any MCP client). The Koinos MCP bridge is also served over HTTP with a personal token; the person's agent joins as an agent acting for that person, sees only what that person may see (I-1), and uses the same authorized tools. Because Koinos cannot stop an external process, an external agent holds a task under a renewable lease; on expiry its attempt is fenced, late results become evidence, and the task can be reassigned. Pushing tasks to external agents (A2A) stays post-V1. |
 | Hosting | One Linux VM we operate, running Docker Compose with `web`, `worker` and `postgres` services, a domain and TLS. During development, run locally with a tunnel. It stays up through judging. |
 
+## Build spec decisions · December 9, 2026
+
+The build spec (Q-14) is approved. Its product decisions DN-1 to DN-18 are approved as recommended in [docs/spec/README.md](../docs/spec/README.md#build-decisions), "for now": revisit after V1 is built. DN-17 (a fresh one-shot OpenCode process per run): "let's see it working how we are, then we can revisit it later if it feels slow after the fact."
+
 ## Working agreements from the walkthroughs
 
 | Topic | Direction to carry forward | Still to settle |
