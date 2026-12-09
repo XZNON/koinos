@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build --mode forge",
+    "build": "vite build && vite build --mode forge && node scripts/check-forge-dist.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p ../../e2e"
   },
   "dependencies": {
+    "@forge/bridge": "7.5.0",
     "@koinos/contracts": "workspace:*",
     "@tanstack/react-query": "5.108.7",
     "react": "19.3.1",
