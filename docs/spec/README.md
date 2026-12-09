@@ -28,9 +28,9 @@ Use the names in [01 glossary](01-glossary.md) verbatim. MUST marks rules whose 
 | [11-slices.md](11-slices.md) | Walking skeleton, slices with owners and dependencies, parallel lanes, dated schedule, Phase 4 |
 | [12-ops.md](12-ops.md) | Compose, environment, migrations, operator CLI, backup and restore, logs, deploy, judging checklist |
 
-## Decisions needed
+## Build decisions
 
-New product decisions the spec had to make. Each line is the recommendation, which is also the default the spec currently assumes. Approve or change each before the slice that depends on it ([11](11-slices.md)).
+Product decisions the spec had to make beyond [DECISIONS.md](../../research/DECISIONS.md). All approved by the user on December 9, 2026, as written; revisit after V1 is built (DN-17: measure chat latency first).
 
 1. **DN-1** Sign-in: email and password; no email service, so invitation and reset links are shown once to the admin who passes them on.
 2. **DN-2** Workspaces: no open sign-up; the operator CLI creates standalone workspaces; each Forge installation gets its own workspace and cannot be bound to an existing standalone one in V1.
