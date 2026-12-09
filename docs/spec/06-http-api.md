@@ -50,7 +50,7 @@ Every endpoint the V1 UI and the Forge entry call. One Fastify server (`apps/web
 | POST | /auth/sign-out | cookie | — | 204; `auth_session` deleted, cookie cleared | — | 01 |
 | GET | /auth/session | either | — | `SessionDto {actor, realPrincipal, workspace{id,name,origin,demoMode}, isAdmin, homeRoomId, workspaces[], personaSwitchAvailable}` | — | 01, 03 |
 | POST | /auth/workspace | cookie | `SwitchWorkspaceBody {workspaceId}` | `SessionDto`; same session row re-pointed | `not_found` | 01 |
-| POST | /invitations | either | `CreateInvitationBody {commandKey, kind: member\|password_reset, email?, houseId?, houseLevel?, roomIds[], targetPrincipalId?}` | 201 `{invitation: InvitationDto, link}`; `link` returned once only | `forbidden` (member: workspace or House admin; reset: workspace admin) | 02 |
+| POST | /invitations | either | `CreateInvitationBody {commandKey, kind: member\|password_reset, email?, houseId?, houseLevel?, roomIds[], targetPrincipalId?}` | 201 `{invitation: InvitationDto, link}`; `link` returned once only | `forbidden` (member: workspace or House admin; reset: workspace admin, and only when the target account has no active principal in another workspace, ruling 19; the operator CLI `reset-link` is exempt). A replay returns the metadata without `link` | 02 |
 | GET | /invitations | either | — | Pending invitations the actor created or administers | `forbidden` | 02 |
 | DELETE | /invitations/:id | either | `{commandKey}` | 204 → `revoked` | `conflict` | 02 |
 | POST | /invitations/preview | public | `PreviewInvitationBody {token}` | `{kind, workspaceName, houseName?, email?, expiresAt}` | `not_found` (bad, used, expired) | 02 |

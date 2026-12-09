@@ -146,6 +146,22 @@ async function authorizeCreate(db: Db, actor: Actor, body: CreateInvitationBody)
       throw new KoinosError('validation_failed', 'A reset names its target principal only');
     }
     await resetTarget(db, actor.workspaceId, body.targetPrincipalId);
+    // Ruling 19: a reset changes the account's password everywhere, so a workspace admin may not
+    // reset an account that is active in another workspace. The operator CLI may.
+    const elsewhere = await db
+      .selectFrom('principal as t')
+      .innerJoin('principal as o', 'o.user_account_id', 't.user_account_id')
+      .select('o.id')
+      .where('t.id', '=', body.targetPrincipalId)
+      .where('o.workspace_id', '<>', actor.workspaceId)
+      .where('o.status', '=', 'active')
+      .executeTakeFirst();
+    if (elsewhere) {
+      throw new KoinosError(
+        'forbidden',
+        'This account belongs to other workspaces too; ask the operator to reset it',
+      );
+    }
     return;
   }
   if (body.targetPrincipalId) {
