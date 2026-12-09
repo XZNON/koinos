@@ -88,7 +88,7 @@ V1 is a functional product: the whole MVP tier plus the Should items, no cut lin
 Seeded House "Checkout" with Frontend, Backend (private) and QA rooms; Asha, Ben, Casey. Judges run it with one account in demo mode, where the judge's real account is Asha and Ben and Casey are personas; the video runs it with three real accounts.
 
 1. Asha opens Koinos from Jira (V1-03) or the standalone app (V1-01) and lands in her Home (V1-05); demo mode labels the persona switcher (V1-49).
-2. In the Frontend room Asha creates a task from Jira issue CHK-12 (V1-21, V1-30) and assigns it; an unsuitable agent assignment is queued for the lead (V1-22).
+2. In the Frontend room Asha creates a task from Jira issue CKO-1 (V1-21, V1-30) and assigns it; an unsuitable agent assignment is queued for the lead (V1-22).
 3. Asha and Ben both address the room master; both questions show status and attached answers (V1-10, V1-11).
 4. The Frontend agent asks the Backend agent for the retry rule (V1-25); the answer arrives as a release with provenance (V1-38, V1-13); its direct read of Backend content is denied (V1-26).
 5. The room master delegates "verify on build 42" to the QA agent and gets a finding back (V1-23, V1-24); the task waits once for the build (V1-27).
