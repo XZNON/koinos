@@ -1,0 +1,35 @@
+import { createDb } from '@koinos/db';
+import { parseEnv } from './env.js';
+import { buildServer } from './server.js';
+import { staticDirIfBuilt } from './static.js';
+
+async function main(): Promise<void> {
+  const env = parseEnv(process.env);
+  const handle = createDb(env.databaseUrl);
+  const app = await buildServer({
+    handle,
+    publicOrigin: env.publicOrigin,
+    cookieSecure: env.cookieSecure,
+    logLevel: env.logLevel,
+    staticDir: staticDirIfBuilt(),
+  });
+
+  let stopping = false;
+  const stop = async (): Promise<void> => {
+    if (stopping) return;
+    stopping = true;
+    await app.close();
+    await handle.destroy();
+    process.exit(0);
+  };
+  process.on('SIGINT', () => void stop());
+  process.on('SIGTERM', () => void stop());
+
+  await app.listen({ host: '0.0.0.0', port: env.port });
+}
+
+main().catch((err: unknown) => {
+  // Only the message: it names missing variables, never their values.
+  process.stderr.write(`${err instanceof Error ? err.message : 'web failed to start'}\n`);
+  process.exit(1);
+});

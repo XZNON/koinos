@@ -1,0 +1,43 @@
+import { z } from 'zod';
+
+const Boolish = z.enum(['true', 'false']).transform((v) => v === 'true');
+
+const EnvSchema = z.object({
+  DATABASE_URL: z.string().min(1),
+  KOINOS_PUBLIC_URL: z.string().url(),
+  KOINOS_SERVICE_TOKEN: z.string().min(1),
+  KOINOS_COOKIE_SECURE: Boolish.default('true'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+});
+
+export interface WebEnv {
+  databaseUrl: string;
+  /** The origin the browser uses; the CSRF `Origin` check compares against it (06 pipeline step 2). */
+  publicOrigin: string;
+  serviceToken: string;
+  cookieSecure: boolean;
+  logLevel: string;
+  port: number;
+}
+
+/**
+ * Parses the process environment at boot (12 §2). A missing or malformed variable fails with its
+ * name only; values are never printed.
+ */
+export function parseEnv(source: Record<string, string | undefined>): WebEnv {
+  const result = EnvSchema.safeParse(source);
+  if (!result.success) {
+    const names = [...new Set(result.error.issues.map((i) => String(i.path[0])))];
+    throw new Error(`Invalid environment: ${names.join(', ')}`);
+  }
+  const e = result.data;
+  return {
+    databaseUrl: e.DATABASE_URL,
+    publicOrigin: new URL(e.KOINOS_PUBLIC_URL).origin,
+    serviceToken: e.KOINOS_SERVICE_TOKEN,
+    cookieSecure: e.KOINOS_COOKIE_SECURE,
+    logLevel: e.LOG_LEVEL,
+    port: e.PORT,
+  };
+}

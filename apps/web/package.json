@@ -9,12 +9,17 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
+    "dev": "tsx --conditions=source --env-file-if-exists=../../.env watch src/main.ts",
+    "start": "node dist/main.js",
     "koinos": "tsx --conditions=source --env-file-if-exists=../../.env src/cli/main.ts"
   },
   "dependencies": {
+    "@fastify/cookie": "11.1.5",
+    "@fastify/static": "11.0.0",
     "@koinos/contracts": "workspace:*",
     "@koinos/core": "workspace:*",
     "@koinos/db": "workspace:*",
+    "fastify": "5.12.8",
     "zod": "3.25.76"
   },
   "devDependencies": {
