@@ -43,6 +43,8 @@ export default defineConfig(
     files: ['apps/ui/**/*.{ts,tsx}'],
     extends: [js.configs.recommended],
     languageOptions: { globals: { ...globals.browser, ...globals.es2021 } },
+    // The TypeScript version of this rule (recommendedTypeChecked) handles type-only signatures.
+    rules: { 'no-unused-vars': 'off' },
   },
   {
     files: ['**/*.{js,mjs,ts,tsx}'],
