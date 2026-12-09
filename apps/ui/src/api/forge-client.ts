@@ -1,4 +1,4 @@
-import { type ApiClient, type Transport, createClient } from './client.js';
+import { ApiError, type ApiClient, type Transport, createClient } from './client.js';
 
 /** The part of `@forge/bridge` `invokeRemote` that the client uses. */
 export type InvokeRemote = (input: {
@@ -19,6 +19,10 @@ export function createForgeClient(invoke: InvokeRemote): ApiClient {
       method,
       ...(body === undefined ? {} : { body }),
     });
+    // invokeRemote can resolve with an error object instead of throwing; no status means failure.
+    if (typeof response.status !== 'number') {
+      throw new ApiError('internal', 'Something went wrong. Try again.', 0);
+    }
     return { status: response.status, json: () => Promise.resolve(response.body) };
   };
   return createClient(transport);

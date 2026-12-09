@@ -84,6 +84,21 @@ describe('ApiClient (Forge invokeRemote)', () => {
     expect((error as ApiError).code).toBe('internal');
   });
 
+  it('fails closed when invokeRemote returns an error object without a status', async () => {
+    const invoke = (() => Promise.resolve({ code: 'FORGE_ERR', message: 'boom' })) as never;
+    const client = createForgeClient(invoke);
+    const error: unknown = await client.session().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).code).toBe('internal');
+  });
+
+  it('a failed response on a route without a response schema is an ApiError', async () => {
+    const { client } = setup(500, { error: { code: 'internal', message: 'x' } });
+    await expect(client.signOut()).rejects.toBeInstanceOf(ApiError);
+    const missing = createForgeClient((() => Promise.resolve({})) as never);
+    await expect(missing.signOut()).rejects.toBeInstanceOf(ApiError);
+  });
+
   it('never calls fetch (09 §5: no fetch in Custom UI)', async () => {
     const fetchSpy = vi.fn(() => {
       throw new Error('fetch must not be called');

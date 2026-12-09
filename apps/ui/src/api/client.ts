@@ -92,7 +92,7 @@ export function createClient(transport: Transport): ApiClient {
     body?: unknown,
   ): Promise<T> {
     const response = await transport(method, path, body);
-    if (response.status < 200 || response.status >= 300) throw await toApiError(response);
+    if (!(response.status >= 200 && response.status < 300)) throw await toApiError(response);
     if (schema === null) return undefined as T;
     return schema.parse(await response.json());
   }
