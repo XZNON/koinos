@@ -1,5 +1,5 @@
 import { ErrorEnvelope } from '@koinos/contracts';
-import { memberWithHome } from '@koinos/testkit';
+import { roomWithMaster } from '@koinos/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   api,
@@ -17,9 +17,9 @@ let session: string;
 
 beforeAll(async () => {
   s = await startApp();
-  const me = await memberWithHome(s.t.db);
-  room = me.homeRoomId;
-  session = await sessionFor(s.t, me);
+  const fixture = await roomWithMaster(s.t.db);
+  room = fixture.roomId;
+  session = await sessionFor(s.t, fixture.person);
 });
 afterAll(async () => {
   await s.close();

@@ -1,0 +1,60 @@
+import { estimateTokens } from './budget.js';
+import { passesI1 } from './i1.js';
+import { renderSection, sha256 } from './render.js';
+import { SECTIONS } from './sections/index.js';
+import type { CompileResult, CompileSnapshot, Item, ManifestSource, Section } from './types.js';
+
+/**
+ * Context compilation (08 §2): a pure function of a snapshot. Sources the whole audience may not read
+ * are dropped (I-1) before anything is rendered or listed in the manifest. Pinned sections are never
+ * truncated: if they exceed the budget the result is `context_overflow`. Unpinned sections drop their
+ * oldest items first.
+ */
+export function compile(
+  snapshot: CompileSnapshot,
+  sections: readonly Section[] = SECTIONS,
+): CompileResult {
+  const parts: { section: Section; items: Item[] }[] = [];
+  let used = 0;
+  // Pinned sections first for the budget, then the rest in order.
+  const built = sections.map((section) => ({
+    section,
+    items: section
+      .build(snapshot)
+      .filter((i) => !i.src || passesI1(snapshot.audiencePrincipalIds, i)),
+  }));
+  for (const b of built) {
+    if (b.section.pinned) used += estimateTokens(renderSection(b.section.title, b.items));
+  }
+  if (used > snapshot.tokenBudget) return { ok: false, error: 'context_overflow' };
+  for (const b of built) {
+    if (b.section.pinned) {
+      parts.push(b);
+      continue;
+    }
+    // Keep the newest items that fit; the rest of the budget is shared in section order.
+    const kept: Item[] = [];
+    for (const item of [...b.items].reverse()) {
+      const cost = estimateTokens(renderSection(b.section.title, [item]));
+      if (used + cost > snapshot.tokenBudget) break;
+      used += cost;
+      kept.unshift(item);
+    }
+    parts.push({ section: b.section, items: kept });
+  }
+  const context = parts
+    .filter((p) => p.items.length > 0)
+    .map((p) => renderSection(p.section.title, p.items))
+    .join('\n');
+  const sources: ManifestSource[] = parts.flatMap((p) =>
+    p.items.flatMap((i) => (i.src ? [{ ...i.src, reason: p.section.name }] : [])),
+  );
+  return {
+    ok: true,
+    context,
+    digest: sha256(context),
+    sources,
+    decisionRevisionIds: sources.filter((s) => s.kind === 'decision_revision').map((s) => s.id),
+    tokenBudget: snapshot.tokenBudget,
+  };
+}

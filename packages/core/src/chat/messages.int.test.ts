@@ -50,14 +50,15 @@ describe('postMessage', () => {
   it('message.seq equals its message.created event seq, and the author is the actor', async () => {
     const out = await postMessageCommand(t.db, a.actor, a.homeRoomId, body('hello'));
     expect(out.status).toBe(201);
-    expect(out.body.replyRequests).toEqual([]);
+    // A Home message queues one reply request for the personal agent (R1).
+    expect(out.body.replyRequests).toHaveLength(1);
     const message = out.body.message;
     expect(message.author.id).toBe(a.principalId);
     const page = await readEvents(t.db, { workspaceId: a.workspaceId, roomId: a.homeRoomId });
     const ev = page.items.find((e) => e.subjectId === message.id);
     expect(ev?.kind).toBe('message.created');
     expect(ev?.seq).toBe(message.seq);
-    expect(page.lastSeq).toBe(message.seq);
+    expect(page.lastSeq).toBe(message.seq + 1);
   });
 
   it('a replay with the same commandKey returns the same message and writes nothing new', async () => {

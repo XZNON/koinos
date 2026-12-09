@@ -2,6 +2,8 @@ import {
   MAX_ADDRESSED_AGENTS,
   MESSAGES_DEFAULT_LIMIT,
   MESSAGES_MAX_LIMIT,
+  PrincipalKind,
+  RoomKind,
   type MessageDto,
   type MessagesQuery,
   type PostMessageBody,
@@ -13,6 +15,9 @@ import type { Actor } from '../authz/actor.js';
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
+import { createReplyRequests } from './reply-requests.js';
+import { ensurePersonalAgent } from './personal-agent.js';
+import { route, type Activation } from './router.js';
 import { principalRefs } from '../places/principals.js';
 import { authorizeRoom } from '../places/rooms.js';
 
@@ -42,6 +47,7 @@ async function toDtos(
       body: r.body,
       addressedIds: r.addressed_ids,
       runId: r.run_id,
+      aboutRoomId: r.about_room_id,
       publicationId: r.publication_id,
       createdAt: r.created_at.toISOString(),
     };
@@ -70,6 +76,11 @@ export async function postMessage(
   body: PostMessageBody,
 ): Promise<PostMessageResponse> {
   await authorizeRoom(tx, actor, roomId, 'room.post');
+  const room = await tx
+    .selectFrom('room')
+    .selectAll()
+    .where('id', '=', roomId)
+    .executeTakeFirstOrThrow();
   const addressedIds = body.addressedIds ?? [];
   if (addressedIds.length > MAX_ADDRESSED_AGENTS) {
     throw new KoinosError(
@@ -78,19 +89,33 @@ export async function postMessage(
     );
   }
   if (addressedIds.length > 0) {
+    // Every named ID must be an agent of this room (member or master), whichever rule decides.
     const agents = await tx
-      .selectFrom('room_member as m')
-      .innerJoin('principal as p', (j) =>
-        j.onRef('p.id', '=', 'm.principal_id').onRef('p.workspace_id', '=', 'm.workspace_id'),
-      )
+      .selectFrom('principal as p')
       .select('p.id')
-      .where('m.room_id', '=', roomId)
+      .where('p.workspace_id', '=', actor.workspaceId)
       .where('p.kind', 'in', ['agent', 'external_agent'])
       .where('p.id', 'in', addressedIds)
+      .where((eb) =>
+        eb.or([
+          eb('p.id', '=', room.master_agent_id ?? crypto.randomUUID()),
+          eb.exists(
+            eb
+              .selectFrom('room_member as m')
+              .select('m.principal_id')
+              .whereRef('m.principal_id', '=', 'p.id')
+              .where('m.room_id', '=', roomId),
+          ),
+        ]),
+      )
       .execute();
     if (agents.length !== new Set(addressedIds).size) {
       throw new KoinosError('validation_failed', 'Addressed agents must be members of this room');
     }
+  }
+  if (body.aboutRoomId) {
+    // INV-06: the author must be able to read the room a Home message is about.
+    await authorizeRoom(tx, actor, body.aboutRoomId, 'room.read');
   }
   if (body.replyToId) await requireMessageInRoom(tx, roomId, body.replyToId);
   if (body.threadRootId) await requireMessageInRoom(tx, roomId, body.threadRootId);
@@ -119,13 +144,29 @@ export async function postMessage(
       reply_to_id: body.replyToId ?? null,
       body: body.body,
       addressed_ids: addressedIds,
+      about_room_id: room.kind === 'home' ? (body.aboutRoomId ?? null) : null,
     })
     .returningAll()
     .executeTakeFirstOrThrow();
   const [message] = await toDtos(tx, actor.workspaceId, [row]);
   if (!message) throw new KoinosError('internal', 'Message was not stored');
-  // The router (S1) creates reply requests here, in the same transaction.
-  return { message, replyRequests: [] };
+  const activations = await routeMessage(tx, actor, room, message);
+  const activated = activations.map((a) => a.agentId);
+  if (activated.join() !== addressedIds.join()) {
+    // `addressed_ids` holds the agents the router activated (08 §1).
+    await tx
+      .updateTable('message')
+      .set({ addressed_ids: activated })
+      .where('id', '=', messageId)
+      .execute();
+    message.addressedIds = activated;
+  }
+  const replyRequests = await createReplyRequests(tx, actor, {
+    roomId,
+    messageId,
+    activations,
+  });
+  return { message, replyRequests };
 }
 
 /** `POST /rooms/:id/messages` as an idempotent command (INV-24): replays return the stored 201. */
@@ -169,4 +210,58 @@ export async function listMessages(
   }
   const rows = await q.orderBy('seq', 'desc').limit(limit).execute();
   return toDtos(db, actor.workspaceId, rows.reverse());
+}
+
+/** Loads the room snapshot the pure router needs and runs it (R1, R2). */
+async function routeMessage(
+  tx: Tx,
+  actor: Actor,
+  room: Selectable<DB['room']>,
+  message: MessageDto,
+): Promise<Activation[]> {
+  const members = await tx
+    .selectFrom('room_member as m')
+    .innerJoin('principal as p', (j) =>
+      j.onRef('p.id', '=', 'm.principal_id').onRef('p.workspace_id', '=', 'm.workspace_id'),
+    )
+    .select(['p.id', 'p.kind'])
+    .where('m.room_id', '=', room.id)
+    .execute();
+  let replyToAuthor: { id: string; kind: PrincipalKind } | null = null;
+  if (message.replyToId) {
+    const parent = await tx
+      .selectFrom('message as m')
+      .innerJoin('principal as p', 'p.id', 'm.author_principal_id')
+      .select(['p.id', 'p.kind'])
+      .where('m.id', '=', message.replyToId)
+      .executeTakeFirst();
+    if (parent) replyToAuthor = { id: parent.id, kind: PrincipalKind.parse(parent.kind) };
+  }
+  const isHomeOwner = room.kind === 'home' && room.owner_principal_id === actor.principalId;
+  const personalAgentId =
+    isHomeOwner && room.owner_principal_id
+      ? await ensurePersonalAgent(tx, {
+          workspaceId: actor.workspaceId,
+          ownerPrincipalId: room.owner_principal_id,
+          homeRoomId: room.id,
+        })
+      : null;
+  return route(
+    {
+      authorId: actor.principalId,
+      authorKind: actor.kind,
+      addressedIds: message.addressedIds,
+      replyToAuthor,
+      threadRootId: message.threadRootId,
+    },
+    {
+      kind: RoomKind.parse(room.kind),
+      ownerId: room.owner_principal_id,
+      masterAgentId: room.master_agent_id,
+      controllerId: room.controller_principal_id,
+      members: members.map((m) => ({ principalId: m.id, kind: PrincipalKind.parse(m.kind) })),
+      personalAgentId,
+    },
+    [],
+  );
 }

@@ -1,4 +1,6 @@
 import { createTestDb, type TestDb } from '@koinos/db/testing';
+import { roomWithMaster } from '@koinos/testkit';
+import { postMessageCommand } from '../chat/messages.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isKoinosError } from '../errors.js';
 import {
@@ -165,5 +167,59 @@ describe('lifecycle', () => {
         new Date(t0.getTime() + REINSTALL_WINDOW_MS + 1000),
       ),
     ).rejects.toSatisfy((e) => isKoinosError(e, 'installation_revoked'));
+  });
+
+  describe('revokeInstallation and queued runs', () => {
+    it('uninstall fails the workspace’s queued runs and requests, once, and leaves other workspaces alone', async () => {
+      const inst = await resolveInstallation(t.db, claims('runs'));
+      const mine = await roomWithMaster(t.db, { workspaceId: inst.workspaceId });
+      const other = await roomWithMaster(t.db);
+      const mention = async (f: typeof mine) =>
+        (
+          await postMessageCommand(t.db, f.person.actor, f.roomId, {
+            commandKey: `01900000-0000-7000-8000-${crypto.randomUUID().slice(-12)}`,
+            body: 'hello',
+            addressedIds: [f.masterAgentId],
+          })
+        ).body.replyRequests[0]?.id ?? '';
+      const rr = await mention(mine);
+      const otherRr = await mention(other);
+
+      expect(await revokeInstallation(t.db, 'runs')).toBe(true);
+      const run = await t.db
+        .selectFrom('run')
+        .selectAll()
+        .where('reply_request_id', '=', rr)
+        .executeTakeFirstOrThrow();
+      expect(run).toMatchObject({ state: 'failed', error: 'installation_revoked' });
+      expect(run.token_revoked_at).not.toBeNull();
+      const req = await t.db
+        .selectFrom('reply_request')
+        .select('state')
+        .where('id', '=', rr)
+        .executeTakeFirstOrThrow();
+      expect(req.state).toBe('failed');
+      const kinds = await t.db
+        .selectFrom('event')
+        .select('kind')
+        .where('subject_id', 'in', [run.id, rr])
+        .execute();
+      expect(kinds.map((k) => k.kind)).toEqual(
+        expect.arrayContaining(['run.failed', 'reply_request.failed']),
+      );
+      const events = async () =>
+        (await t.db.selectFrom('event').select('id').where('room_id', '=', mine.roomId).execute())
+          .length;
+      const before = await events();
+      expect(await revokeInstallation(t.db, 'runs')).toBe(false);
+      expect(await events()).toBe(before);
+
+      const untouched = await t.db
+        .selectFrom('run')
+        .select('state')
+        .where('reply_request_id', '=', otherRr)
+        .executeTakeFirstOrThrow();
+      expect(untouched.state).toBe('queued');
+    });
   });
 });
