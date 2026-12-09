@@ -3,7 +3,7 @@ import { ApiError, type ApiClient, type Transport, createClient } from './client
 /** The part of `@forge/bridge` `invokeRemote` that the client uses. */
 export type InvokeRemote = (input: {
   path: string;
-  method: 'GET' | 'POST';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
 }) => Promise<{ status: number; body?: unknown }>;
 

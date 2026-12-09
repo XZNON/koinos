@@ -47,6 +47,18 @@ export interface ApiClient {
   events(roomId: string, after: number, limit?: number): Promise<EventPageDto>;
   messages(roomId: string, options?: { before?: number; limit?: number }): Promise<MessageListDto>;
   postMessage(roomId: string, body: PostMessageInput): Promise<PostMessageResponse>;
+  /** Any other route: one typed call with the same error handling (S2c screens use it). */
+  call<T>(call: ApiCall<T>): Promise<T>;
+}
+
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+/** A request and the schema of its response; `schema: null` for an empty (204) response. */
+export interface ApiCall<T> {
+  method: HttpMethod;
+  path: string;
+  schema: { parse(data: unknown): T } | null;
+  body?: unknown;
 }
 
 /** What a transport hands back: enough to tell success from the error envelope. */
@@ -57,7 +69,7 @@ export interface TransportResponse {
 
 /** Carries one request. `fetch` and Forge `invokeRemote` each provide one (02). */
 export type Transport = (
-  method: 'GET' | 'POST',
+  method: HttpMethod,
   path: string,
   body?: unknown,
 ) => Promise<TransportResponse>;
@@ -86,7 +98,7 @@ export function createFetchClient(options: FetchClientOptions = {}): ApiClient {
 /** The route table over any transport; paths are relative to `/api/v1` (06). */
 export function createClient(transport: Transport): ApiClient {
   async function request<T>(
-    method: 'GET' | 'POST',
+    method: HttpMethod,
     path: string,
     schema: Parser<T> | null,
     body?: unknown,
@@ -102,6 +114,7 @@ export function createClient(transport: Transport): ApiClient {
     request('POST', path, schema, body);
 
   return {
+    call: (c) => request(c.method, c.path, c.schema, c.body),
     session: () => get('/auth/session', SessionDto),
     signIn: (body) => post('/auth/sign-in', SessionDto, SignInBody.parse(body)),
     signOut: () => post('/auth/sign-out', null),

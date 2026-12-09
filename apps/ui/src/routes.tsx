@@ -1,9 +1,13 @@
 import { Navigate, type RouteObject } from 'react-router';
 import { Shell } from './shell/Shell.js';
+import { Admin } from './screens/Admin.js';
 import { Home } from './screens/Home.js';
+import { House } from './screens/House.js';
+import { Inbox } from './screens/Inbox.js';
 import { Invite } from './screens/Invite.js';
 import { Login } from './screens/Login.js';
 import { NotFound } from './screens/NotFound.js';
+import { ResetPassword } from './screens/ResetPassword.js';
 import { Room } from './screens/Room.js';
 
 /** A top-level route; `standaloneOnly` routes are left out of the Forge table (10 §6). */
@@ -13,12 +17,16 @@ export type AppRoute = RouteObject & { standaloneOnly?: boolean };
 export const routeTable: AppRoute[] = [
   { path: '/login', element: <Login />, standaloneOnly: true },
   { path: '/invite', element: <Invite />, standaloneOnly: true },
+  { path: '/reset', element: <ResetPassword />, standaloneOnly: true },
   {
     element: <Shell />,
     children: [
       { path: '/', element: <Navigate to="/home" replace /> },
       { path: '/home', element: <Home /> },
       { path: '/rooms/:roomId', element: <Room /> },
+      { path: '/inbox', element: <Inbox /> },
+      { path: '/houses/:houseId', element: <House /> },
+      { path: '/admin', element: <Admin /> },
       { path: '*', element: <NotFound /> },
     ],
   },
