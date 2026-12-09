@@ -23,44 +23,31 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
-          POSTGRES_USER: koinos
+          POSTGRES_USER: postgres
           POSTGRES_PASSWORD: koinos
-          POSTGRES_DB: koinos_test
+          POSTGRES_DB: postgres
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U koinos"
+          --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgres://koinos:koinos@localhost:5432/koinos_test
+      TEST_DATABASE_URL: postgres://postgres:koinos@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
-      - name: Detect package.json
-        id: pkg
-        run: |
-          if [ -f package.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.pkg.outputs.present == 'true'
-        uses: pnpm/action-setup@v4
-      - if: steps.pkg.outputs.present == 'true'
-        uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-      - if: steps.pkg.outputs.present == 'true'
-        run: pnpm install --frozen-lockfile
-      - if: steps.pkg.outputs.present == 'true'
-        run: pnpm run --if-present format:check
-      - if: steps.pkg.outputs.present == 'true'
-        run: pnpm run --if-present lint
-      - if: steps.pkg.outputs.present == 'true'
-        run: pnpm run --if-present typecheck
-      - if: steps.pkg.outputs.present == 'true'
-        run: pnpm run --if-present test:unit
-      - if: steps.pkg.outputs.present == 'true'
-        run: pnpm run --if-present test:integration
-      - if: steps.pkg.outputs.present == 'true'
-        run: pnpm run --if-present build
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test:unit
+      - run: pnpm test:integration
+      - run: pnpm build

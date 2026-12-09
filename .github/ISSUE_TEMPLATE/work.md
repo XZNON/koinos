@@ -1,8 +1,8 @@
 ---
 name: Work item
 about: One vertical slice of work for an agent
-title: ""
-labels: ""
+title: ''
+labels: ''
 ---
 
 ## Outcome

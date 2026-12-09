@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { ESLint } from 'eslint';
+import { ESLint, type Linter } from 'eslint';
 import { importX } from 'eslint-plugin-import-x';
 import tseslint from 'typescript-eslint';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -39,7 +39,7 @@ beforeAll(() => {
         plugins: { 'import-x': importX },
         settings: resolverSettings(),
       },
-      ...boundaryConfigs(root),
+      ...(boundaryConfigs(root) as unknown as Linter.Config[]),
     ],
   });
 });

@@ -1,0 +1,64 @@
+# Production skeleton (12 §1). Env files live only on the VM; they are optional here so
+# `docker compose -f ops/compose.yaml config` validates (KOINOS_DOMAIN must be set).
+# S14 adds the *.env.example files and pins image digests.
+name: koinos
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: '5' }
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports: ['80:80', '443:443']
+    environment: { KOINOS_DOMAIN: '${KOINOS_DOMAIN:?}' }
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy_data:/data, caddy_config:/config]
+    networks: [edge]
+    depends_on: { web: { condition: service_healthy } }
+    restart: unless-stopped
+    logging: *logging
+  web:
+    build: { context: .., dockerfile: ops/web.Dockerfile }
+    env_file: [{ path: ./env/web.env, required: false }]
+    networks: [edge, internal]
+    depends_on: { postgres: { condition: service_healthy } }
+    healthcheck:
+      test: ['CMD', 'node', 'dist/healthcheck.js', '/readyz']
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+    restart: unless-stopped
+    logging: *logging
+  worker:
+    build: { context: .., dockerfile: ops/worker.Dockerfile }
+    env_file: [{ path: ./env/worker.env, required: false }]
+    networks: [internal] # INV-27: no other network
+    tmpfs: ['/var/lib/koinos/runs:size=2g']
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, KILL, CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ['no-new-privileges:true']
+    depends_on:
+      web: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'node', 'dist/healthcheck.js', '--heartbeat', '/tmp/koinos-worker.hb', '60']
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    logging: *logging
+  postgres:
+    image: postgres:18-alpine
+    env_file: [{ path: ./env/postgres.env, required: false }]
+    volumes: [pg_data:/var/lib/postgresql]
+    networks: [internal]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d $${POSTGRES_DB}']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+    logging: *logging
+networks:
+  edge: {}
+  internal: { internal: true }
+volumes: { pg_data: {}, caddy_data: {}, caddy_config: {} }

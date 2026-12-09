@@ -1,0 +1,5 @@
+{$KOINOS_DOMAIN} {
+	@gw path /gateway/*
+	respond @gw 404
+	reverse_proxy web:3000
+}

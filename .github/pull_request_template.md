@@ -11,7 +11,6 @@ Closes #N
 
 Label each item: unit · real Postgres · browser · real provider · source inspection. Link the CI run.
 
-- [ ] 
+- [ ]
 
 ## Not proved / remaining
-

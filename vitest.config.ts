@@ -15,7 +15,6 @@ export default defineConfig({
   test: {
     projects: [
       {
-        extends: false,
         resolve,
         test: {
           name: 'unit',
@@ -24,7 +23,6 @@ export default defineConfig({
         },
       },
       {
-        extends: false,
         resolve,
         test: {
           name: 'integration',

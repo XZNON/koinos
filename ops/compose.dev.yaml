@@ -11,12 +11,12 @@ services:
       POSTGRES_PASSWORD: ${KOINOS_DEV_PG_PASSWORD:-koinos}
       POSTGRES_DB: koinos
     ports:
-      - "127.0.0.1:${KOINOS_DEV_PG_PORT:-5432}:5432"
+      - '127.0.0.1:${KOINOS_DEV_PG_PORT:-5432}:5432'
     # The PostgreSQL 18 image keeps PGDATA under /var/lib/postgresql (12 §1).
     volumes:
       - pg_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d koinos"]
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d koinos']
       interval: 5s
       timeout: 5s
       retries: 10
