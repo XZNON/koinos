@@ -5,7 +5,8 @@ import { acceptAccountLink } from '../../forge/account-links.js';
 import { normalizeAccountLinkCode } from '../../forge/crockford.js';
 import { linkAttempts } from '../../forge/link-attempts.js';
 import { hashLinkToken } from '../link-tokens.js';
-import { acceptMemberInvitation, type AcceptedInvitation } from '../invitations.js';
+import { acceptMemberInvitation, expireIfDue, type AcceptedInvitation } from '../invitations.js';
+import { acceptPasswordReset } from './password-reset.js';
 
 export type AcceptHandler = (db: Db, body: AcceptInvitationBody) => Promise<AcceptedInvitation>;
 
@@ -15,6 +16,7 @@ export type AcceptHandler = (db: Db, body: AcceptInvitationBody) => Promise<Acce
  */
 export const INVITATION_KINDS: Partial<Record<InvitationKind, AcceptHandler>> = {
   member: acceptMemberInvitation,
+  password_reset: acceptPasswordReset,
   account_link: acceptAccountLink,
 };
 
@@ -37,6 +39,7 @@ export async function acceptInvitation(
       retryAfterSeconds: linkAttempts.retryAfterSeconds(body.email),
     });
   }
+  await expireIfDue(db, hashLinkToken(body.token));
   const inv = await db
     .selectFrom('invitation')
     .select(['kind', 'state', 'expires_at'])

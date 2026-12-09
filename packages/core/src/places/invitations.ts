@@ -7,6 +7,7 @@ import { withTx, type Db } from '@koinos/db';
 import { hashPassword, verifyPassword } from '../auth/password.js';
 import type { Actor } from '../authz/actor.js';
 import { KoinosError } from '../errors.js';
+import { appendEvent } from '../feed/append.js';
 import { createHome } from './homes.js';
 import { canonicalToken } from './invitation-kinds/index.js';
 import { hashLinkToken, newLinkToken } from './link-tokens.js';
@@ -77,8 +78,23 @@ export async function createMemberInvitation(
   return { id: row.id, token, expiresAt };
 }
 
+/**
+ * Flips a pending invitation past `expires_at` to `expired` (ruling 16: lazily when touched, no
+ * job). Runs outside the caller's failing transaction so the flip persists.
+ */
+export async function expireIfDue(db: Db, tokenHash: Buffer): Promise<void> {
+  await db
+    .updateTable('invitation')
+    .set({ state: 'expired' })
+    .where('token_hash', '=', tokenHash)
+    .where('state', '=', 'pending')
+    .where('expires_at', '<=', new Date())
+    .execute();
+}
+
 /** `not_found` for an unknown, used, revoked or expired token (06). */
 export async function previewInvitation(db: Db, token: string): Promise<InvitationPreviewDto> {
+  await expireIfDue(db, hashLinkToken(canonicalToken(token)));
   const row = await db
     .selectFrom('invitation as i')
     .innerJoin('workspace as w', 'w.id', 'i.workspace_id')
@@ -219,6 +235,17 @@ export async function acceptMemberInvitation(
           })
           .onConflict((oc) => oc.columns(['room_id', 'principal_id']).doNothing())
           .execute();
+        // The new row is a membership change like any other (INV-23).
+        await appendEvent(tx, {
+          workspaceId: inv.workspace_id,
+          roomId,
+          kind: 'room_member.set',
+          subjectKind: 'room_member',
+          subjectId: principal.id,
+          actorPrincipalId: inv.created_by,
+          realPrincipalId: inv.created_by,
+          payload: { principalId: principal.id, access: 'direct', roles: [] },
+        });
       }
 
       await tx

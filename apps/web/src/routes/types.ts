@@ -10,7 +10,7 @@ export interface RouteDeps {
   cookieSecure: boolean;
   /** In-memory presence of this process (06); a fresh server starts empty. */
   presence: PresenceStore;
-  /** `KOINOS_PUBLIC_URL`: the origin of standalone links such as `/link#<code>`. */
+  /** KOINOS_PUBLIC_URL, the base of one-time links shown to admins (DN-1). */
   publicOrigin: string;
   /** Registered connectors; empty is valid (C-4). */
   connectors: ConnectorRegistry;
