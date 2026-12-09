@@ -145,6 +145,7 @@ export function useHouse(id: string) {
   return useQuery({
     queryKey: houseKey(id),
     queryFn: () => api.house(id),
+    enabled: id !== '',
     retry: false,
     refetchInterval: PLACES_POLL_MS,
   });

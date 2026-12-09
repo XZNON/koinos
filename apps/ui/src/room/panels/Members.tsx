@@ -2,8 +2,8 @@ import type { RoomAccess, RoomRole } from '@koinos/contracts';
 import { useState } from 'react';
 import { isNotFound } from '../../api/client.js';
 import {
+  useHouse,
   useHouses,
-  usePrincipals,
   useRemoveMember,
   useRoomDetail,
   useSetMember,
@@ -26,7 +26,7 @@ export function Members({ roomId }: { roomId: string }) {
   const session = useSession();
   const room = useRoomDetail(roomId);
   const houses = useHouses();
-  const people = usePrincipals();
+  const house = useHouse(room.data?.houseId ?? '');
   const setMember = useSetMember(roomId);
   const remove = useRemoveMember(roomId);
   const [adding, setAdding] = useState('');
@@ -40,7 +40,11 @@ export function Members({ roomId }: { roomId: string }) {
     isHouseAdmin: Boolean(myHouse?.myGrant?.isAdmin),
   });
   const present = new Set(view.rows.map((r) => r.principalId));
-  const candidates = people.data?.filter((p) => !present.has(p.id)) ?? [];
+  // Only holders of a House grant, and the House's agents, can join a room (ruling 5).
+  const candidates = [
+    ...(house.data?.grants.map((g) => g.principal) ?? []),
+    ...(house.data?.agents ?? []),
+  ].filter((p) => !present.has(p.id));
   const error = setMember.error ?? remove.error;
 
   return (
