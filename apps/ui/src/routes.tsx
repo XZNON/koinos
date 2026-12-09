@@ -1,4 +1,4 @@
-import { Navigate, createBrowserRouter } from 'react-router';
+import { Navigate, type RouteObject } from 'react-router';
 import { Shell } from './shell/Shell.js';
 import { Home } from './screens/Home.js';
 import { Invite } from './screens/Invite.js';
@@ -6,10 +6,13 @@ import { Login } from './screens/Login.js';
 import { NotFound } from './screens/NotFound.js';
 import { Room } from './screens/Room.js';
 
+/** A top-level route; `standaloneOnly` routes are left out of the Forge table (10 §6). */
+export type AppRoute = RouteObject & { standaloneOnly?: boolean };
+
 // Append-only registry: each slice adds its screens here (11, shared-file rules).
-export const router = createBrowserRouter([
-  { path: '/login', element: <Login /> },
-  { path: '/invite', element: <Invite /> },
+export const routeTable: AppRoute[] = [
+  { path: '/login', element: <Login />, standaloneOnly: true },
+  { path: '/invite', element: <Invite />, standaloneOnly: true },
   {
     element: <Shell />,
     children: [
@@ -19,4 +22,11 @@ export const router = createBrowserRouter([
       { path: '*', element: <NotFound /> },
     ],
   },
-]);
+];
+
+/** The routes for one build: Forge has no login, invite, reset or link screens. */
+export function appRoutes(target: 'standalone' | 'forge'): RouteObject[] {
+  return routeTable
+    .filter((route) => target === 'standalone' || !route.standaloneOnly)
+    .map(({ standaloneOnly: _standaloneOnly, ...route }) => route);
+}
