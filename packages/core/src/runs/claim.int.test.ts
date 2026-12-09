@@ -290,4 +290,55 @@ describe('claimRun', () => {
       }),
     ).rejects.toMatchObject({ code: 'not_found' });
   });
+
+  it('INV-05 a room-scope and a house-scope decision in one room: each is compiled only if its own predicate admits the whole audience', async () => {
+    const f = await roomWithMaster(t.db);
+    const insert = async (decisionKey: string, scope: 'room' | 'house', value: string) => {
+      const d = await t.db
+        .insertInto('decision')
+        .values({
+          workspace_id: f.workspaceId,
+          room_id: f.roomId,
+          key: decisionKey,
+          release_scope: scope,
+          head_rev_no: 1,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await t.db
+        .insertInto('decision_revision')
+        .values({
+          decision_id: d.id,
+          rev_no: 1,
+          value,
+          status: 'approved',
+          proposed_by: f.person.principalId,
+          decided_by: f.person.principalId,
+        })
+        .execute();
+    };
+    await insert('room-key', 'room', 'ROOM-VALUE');
+    await insert('house-key', 'house', 'HOUSE-VALUE');
+    // The master is in the audience (it is the run's agent) but is no member of the room; it holds a
+    // House grant. The house-scope decision admits it through the grant; the room-scope one must not.
+    await t.db
+      .deleteFrom('room_member')
+      .where('principal_id', '=', f.masterAgentId)
+      .where('room_id', '=', f.roomId)
+      .execute();
+    await t.db
+      .insertInto('house_grant')
+      .values({
+        workspace_id: f.workspaceId,
+        house_id: f.houseId,
+        principal_id: f.masterAgentId,
+        level: 'full',
+      })
+      .execute();
+    const { runId } = await mention(f);
+    const claimed = await claimRun(t.db, runId);
+    if (claimed.status !== 'claimed') throw new Error(claimed.status);
+    expect(claimed.context).toContain('HOUSE-VALUE');
+    expect(claimed.context).not.toContain('ROOM-VALUE');
+  });
 });

@@ -133,7 +133,7 @@ export async function loadSnapshot(
   const holders = room.house_id ? await houseGrantHolders(tx, room.house_id) : new Set<string>();
   const decisionReaders = new Map(
     heads.map((h) => [
-      h.room_id,
+      h.id,
       h.release_scope === 'house'
         ? new Set([...(roomRead.get(h.room_id) ?? []), ...holders])
         : (roomRead.get(h.room_id) ?? new Set<string>()),
@@ -148,7 +148,7 @@ export async function loadSnapshot(
       value: h.value,
       rationale: h.rationale,
       // Real readers (I-1): a house-scope decision is readable by its room's readers and House grant holders.
-      readers: decisionReaders.get(h.room_id) ?? new Set<string>(),
+      readers: decisionReaders.get(h.id) ?? new Set<string>(),
     }));
 
   const isMaster = room.master_agent_id === run.agent_principal_id;
