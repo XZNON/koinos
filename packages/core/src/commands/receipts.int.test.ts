@@ -23,6 +23,7 @@ const base = (
   principalId: m.principalId,
   commandKey,
   routeId: 'POST /x',
+  authorize: () => Promise.resolve(),
   body: { ...body, commandKey },
 });
 

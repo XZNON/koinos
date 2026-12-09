@@ -14,6 +14,11 @@ export interface CommandInput<T> {
   principalId: string;
   commandKey: string;
   routeId: string;
+  /**
+   * Authorization, run before the receipt lookup (06 pipeline: check, then receipt). A replay by an
+   * actor who lost access fails here, and a non-member never learns of a receipt.
+   */
+  authorize: (db: Db) => Promise<void>;
   params?: Record<string, unknown>;
   /** The request body; `commandKey` is excluded from the fingerprint. */
   body?: Record<string, unknown>;
@@ -41,6 +46,7 @@ export async function runCommand<T>(
   input: CommandInput<T>,
   run: (tx: Tx) => Promise<CommandResult<T>>,
 ): Promise<CommandOutcome<T>> {
+  await input.authorize(db);
   const print = fingerprint({
     routeId: input.routeId,
     ...(input.params ? { params: input.params } : {}),

@@ -104,3 +104,33 @@ describe('postMessage', () => {
     expect(await codeOf(listMessages(t.db, a.actor, b.homeRoomId))).toBe('not_found');
   });
 });
+
+describe('postMessageCommand authorization order (06 pipeline: check before receipt)', () => {
+  it('a replay after the member row is deleted → not_found', async () => {
+    const m = await memberWithHome(t.db);
+    const b1 = body('before removal');
+    await postMessageCommand(t.db, m.actor, m.homeRoomId, b1);
+    await t.db.deleteFrom('room_member').where('room_id', '=', m.homeRoomId).execute();
+    expect(await codeOf(postMessageCommand(t.db, m.actor, m.homeRoomId, b1))).toBe('not_found');
+  });
+
+  it('a non-member reusing a key with another body gets not_found, not idempotency_mismatch', async () => {
+    const m = await memberWithHome(t.db);
+    const outsider = await memberWithHome(t.db, { workspaceId: m.workspaceId });
+    const key = crypto.randomUUID();
+    await t.db
+      .insertInto('command_receipt')
+      .values({
+        principal_id: outsider.principalId,
+        command_key: key,
+        fingerprint: Buffer.alloc(32),
+        result: JSON.stringify({ status: 201, body: {} }),
+      })
+      .execute();
+    const attempt = postMessageCommand(t.db, outsider.actor, m.homeRoomId, {
+      ...body('x'),
+      commandKey: key,
+    });
+    expect(await codeOf(attempt)).toBe('not_found');
+  });
+});

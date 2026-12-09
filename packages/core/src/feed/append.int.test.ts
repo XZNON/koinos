@@ -72,7 +72,12 @@ describe('appendEvent', () => {
     await expect(
       runCommand(
         t.db,
-        { principalId: m.principalId, commandKey: crypto.randomUUID(), routeId: 'test' },
+        {
+          principalId: m.principalId,
+          commandKey: crypto.randomUUID(),
+          routeId: 'test',
+          authorize: () => Promise.resolve(),
+        },
         async (tx) => {
           const e = await appendEvent(tx, { ...input(0), subjectId: messageId });
           await tx

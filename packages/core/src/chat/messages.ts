@@ -141,6 +141,9 @@ export function postMessageCommand(
       principalId: actor.principalId,
       commandKey: body.commandKey,
       routeId: POST_MESSAGE_ROUTE_ID,
+      authorize: async (d) => {
+        await authorizeRoom(d, actor, roomId, 'room.post');
+      },
       params: { id: roomId },
       body,
     },
