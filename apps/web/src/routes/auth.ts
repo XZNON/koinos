@@ -74,8 +74,8 @@ export const authRoutes: RouteRegistrar = (zodApp, deps) => {
 
   app.get('/auth/session', { config: { auth: 'either' } }, async (req) => {
     const auth = requireAuth(req);
-    if (!auth.session) throw new KoinosError('unauthenticated', 'Sign in to continue');
-    return buildSessionDto(db, auth.session.userAccountId, auth.actor);
+    // Under FIT there is no standalone account: the session lists this installation's workspace only.
+    return buildSessionDto(db, auth.session?.userAccountId ?? null, auth.actor);
   });
 
   app.post(

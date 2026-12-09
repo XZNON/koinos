@@ -7,16 +7,24 @@ import { ERROR_HTTP_STATUS, type ErrorCode } from '@koinos/contracts';
 export class KoinosError extends Error {
   readonly code: ErrorCode;
   readonly details: Record<string, unknown> | undefined;
+  private readonly statusOverride: number | undefined;
 
-  constructor(code: ErrorCode, message: string, details?: Record<string, unknown>) {
+  /** `status` overrides the code's usual HTTP status (06: `connector_unavailable` is 503 when Jira failed). */
+  constructor(
+    code: ErrorCode,
+    message: string,
+    details?: Record<string, unknown>,
+    status?: number,
+  ) {
     super(message);
     this.name = 'KoinosError';
     this.code = code;
     this.details = details;
+    this.statusOverride = status;
   }
 
   get httpStatus(): number {
-    return ERROR_HTTP_STATUS[this.code];
+    return this.statusOverride ?? ERROR_HTTP_STATUS[this.code];
   }
 }
 

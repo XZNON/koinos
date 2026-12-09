@@ -1,4 +1,5 @@
 import { createDb } from '@koinos/db';
+import { remoteKeyResolver } from './auth/fit.js';
 import { parseEnv } from './env.js';
 import { buildServer } from './server.js';
 import { staticDirIfBuilt } from './static.js';
@@ -12,6 +13,9 @@ async function main(): Promise<void> {
     cookieSecure: env.cookieSecure,
     logLevel: env.logLevel,
     staticDir: staticDirIfBuilt(),
+    ...(env.forgeAppId
+      ? { forge: { appId: env.forgeAppId, keys: remoteKeyResolver(env.forgeJwksUrl) } }
+      : {}),
   });
 
   let stopping = false;
