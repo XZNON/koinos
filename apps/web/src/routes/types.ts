@@ -8,6 +8,8 @@ export interface RouteDeps {
   cookieSecure: boolean;
   /** In-memory presence of this process (06); a fresh server starts empty. */
   presence: PresenceStore;
+  /** KOINOS_PUBLIC_URL, the base of one-time links shown to admins (DN-1). */
+  publicOrigin: string;
 }
 
 export type RouteRegistrar = (app: FastifyInstance, deps: RouteDeps) => void;

@@ -1,0 +1,34 @@
+import type { Db } from '@koinos/db';
+import { KoinosError } from '../../errors.js';
+import type { Actor } from '../actor.js';
+import { authorizeRoom } from '../load.js';
+
+/** `notification.open` re-checks the subject when a notification is opened (INV-26). */
+export const NOTIFICATION_OPS = ['notification.open'] as const;
+
+export interface NotificationSubject {
+  subjectKind: string;
+  subjectId: string;
+  roomId: string | null;
+}
+
+/** Throws `not_found` unless the actor may still open the subject. */
+export type SubjectCheck = (db: Db, actor: Actor, subject: NotificationSubject) => Promise<void>;
+
+/**
+ * Append-only registry (11, shared-file rules): subject kind to its check. S5, S6, S9 and S10
+ * append their kinds. A kind without an entry falls back to `room.read` on the notification's room.
+ */
+export const SUBJECT_CHECKS: Record<string, SubjectCheck> = {};
+
+/** Denies by default: no registered check and no room is `not_found` (INV-26). */
+export async function checkNotificationOpen(
+  db: Db,
+  actor: Actor,
+  subject: NotificationSubject,
+): Promise<void> {
+  const registered = SUBJECT_CHECKS[subject.subjectKind];
+  if (registered) return registered(db, actor, subject);
+  if (!subject.roomId) throw new KoinosError('not_found', 'Not found');
+  await authorizeRoom(db, actor, subject.roomId, 'room.read');
+}

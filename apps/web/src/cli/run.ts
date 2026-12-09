@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util';
 import { createWorkspaceCommand } from './create-workspace.js';
 import { inviteAdminCommand } from './invite-admin.js';
+import { resetLinkCommand } from './reset-link.js';
 import { migrateCommand } from './migrate.js';
 import type { CliCommand, CliIo } from './util.js';
 
@@ -10,12 +11,14 @@ const USAGE = `Usage: koinos <command>
 
   migrate
   create-workspace --name <name>
-  invite-admin --workspace <id> --email <email>`;
+  invite-admin --workspace <id> --email <email>
+  reset-link --workspace <id> --email <email>`;
 
 const COMMANDS: Record<string, CliCommand> = {
   migrate: migrateCommand,
   'create-workspace': createWorkspaceCommand,
   'invite-admin': inviteAdminCommand,
+  'reset-link': resetLinkCommand,
 };
 
 /** Runs one command and returns the process exit code. */
