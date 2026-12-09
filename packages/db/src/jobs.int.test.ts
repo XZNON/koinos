@@ -1,6 +1,6 @@
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { claim, complete, enqueue, fail } from './jobs.js';
+import { claim, complete, enqueue, fail, type JobRow } from './jobs.js';
 import { createTestDb, type TestDb } from './testing/index.js';
 
 let t: TestDb;
@@ -94,7 +94,7 @@ describe('complete and fail', () => {
   it('complete marks a claimed job done and clears the lock', async () => {
     const { id } = await enqueue(t.db, { lane: 'worker', kind: 'noop' });
     await claim(t.db, 'worker', 1);
-    await complete(t.db, id);
+    await complete(t.db, { id, attempts: 1 });
     expect(await jobRow(id)).toMatchObject({ state: 'done', locked_until: null });
   });
 
@@ -103,7 +103,7 @@ describe('complete and fail', () => {
     for (let attempt = 1; attempt <= 3; attempt++) {
       const [job] = await claim(t.db, 'worker', 1);
       expect(job).toMatchObject({ id, attempts: attempt });
-      await fail(t.db, id, `boom ${attempt}`);
+      await fail(t.db, job as JobRow, `boom ${attempt}`);
       const row = await jobRow(id);
       expect(row.attempts).toBe(attempt);
       expect(row.last_error).toBe(`boom ${attempt}`);
@@ -115,15 +115,15 @@ describe('complete and fail', () => {
   it('fail can delay the retry', async () => {
     const { id } = await enqueue(t.db, { lane: 'worker', kind: 'noop' });
     await claim(t.db, 'worker', 1);
-    await fail(t.db, id, 'later', { retryDelaySeconds: 3600 });
+    await fail(t.db, { id, attempts: 1 }, 'later', { retryDelaySeconds: 3600 });
     expect(await claim(t.db, 'worker', 1)).toHaveLength(0);
     expect((await jobRow(id)).state).toBe('queued');
   });
 
   it('complete and fail ignore a job that is not claimed', async () => {
     const { id } = await enqueue(t.db, { lane: 'worker', kind: 'noop' });
-    await complete(t.db, id);
-    await fail(t.db, id, 'x');
+    await complete(t.db, { id, attempts: 1 });
+    await fail(t.db, { id, attempts: 1 }, 'x');
     expect(await jobRow(id)).toMatchObject({ state: 'queued', attempts: 0 });
   });
 });

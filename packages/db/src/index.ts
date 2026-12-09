@@ -7,6 +7,7 @@ export {
   enqueue,
   fail,
   type EnqueueInput,
+  type JobClaim,
   type JobRow,
 } from './jobs.js';
 export { MIGRATIONS_DIR, appliedCount, bundledCount, migrateUp } from './migrate.js';

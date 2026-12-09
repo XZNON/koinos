@@ -103,28 +103,36 @@ export async function claim(
   });
 }
 
-/** Marks a claimed job done. A job that is not claimed is left alone. */
-export async function complete(db: Db, id: string): Promise<void> {
-  await db
+/** Identifies one claim of a job: a re-claim increments `attempts`, so a stale holder no longer matches. */
+export type JobClaim = Pick<JobRow, 'id' | 'attempts'>;
+
+/**
+ * Marks a job done, only if `claim` is still the current claim (state `claimed` and the same
+ * `attempts`). Returns false, changing nothing, for a stale claimer.
+ */
+export async function complete(db: Db, claim: JobClaim): Promise<boolean> {
+  const res = await db
     .updateTable('job')
     .set({ state: 'done', locked_until: null })
-    .where('id', '=', id)
+    .where('id', '=', claim.id)
     .where('state', '=', 'claimed')
-    .execute();
+    .where('attempts', '=', claim.attempts)
+    .executeTakeFirst();
+  return Number(res.numUpdatedRows) > 0;
 }
 
 /**
- * Records a failure of a claimed job: back to `queued` (after `retryDelaySeconds`), or `dead`
- * when `attempts` reached `max_attempts`. A job that is not claimed is left alone.
+ * Records a failure of the current claim: back to `queued` (after `retryDelaySeconds`), or `dead`
+ * when `attempts` reached `max_attempts`. Returns false, changing nothing, for a stale claimer.
  */
 export async function fail(
   db: Db,
-  id: string,
+  claim: JobClaim,
   error: string,
   options: { retryDelaySeconds?: number } = {},
-): Promise<void> {
+): Promise<boolean> {
   const delay = options.retryDelaySeconds ?? 0;
-  await db
+  const res = await db
     .updateTable('job')
     .set({
       state: sql<string>`CASE WHEN attempts >= max_attempts THEN 'dead' ELSE 'queued' END`,
@@ -132,7 +140,9 @@ export async function fail(
       locked_until: null,
       run_at: sql<Date>`now() + make_interval(secs => ${delay})`,
     })
-    .where('id', '=', id)
+    .where('id', '=', claim.id)
     .where('state', '=', 'claimed')
-    .execute();
+    .where('attempts', '=', claim.attempts)
+    .executeTakeFirst();
+  return Number(res.numUpdatedRows) > 0;
 }
