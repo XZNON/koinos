@@ -117,6 +117,28 @@ describe('auth routes', () => {
     await limited.close();
   });
 
+  it('a request that slides expiry re-sends the cookie with a fresh 30-day Max-Age; one that does not sends none', async () => {
+    const me = await memberWithHome(s.t.db);
+    const session = await sessionFor(s.t, me);
+    const fresh = await api(s.app, 'GET', '/auth/session', { session });
+    expect(fresh.cookies.find((c) => c.name === 'koinos_session')).toBeUndefined();
+
+    await s.t.db
+      .updateTable('auth_session')
+      .set({ expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000) })
+      .where('user_account_id', '=', me.userAccountId)
+      .execute();
+    const slid = await api(s.app, 'GET', '/auth/session', { session });
+    const cookie = slid.cookies.find((c) => c.name === 'koinos_session');
+    expect(cookie).toMatchObject({
+      value: session,
+      httpOnly: true,
+      sameSite: 'Lax',
+      path: '/',
+      maxAge: 30 * 24 * 60 * 60,
+    });
+  });
+
   it('sliding expiry moves expires_at forward', async () => {
     const me = await memberWithHome(s.t.db);
     const session = await sessionFor(s.t, me);

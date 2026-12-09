@@ -1,7 +1,7 @@
 import type { Actor } from '@koinos/core';
 import type { Db } from '@koinos/db';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { SESSION_COOKIE, resolveSession } from '../auth/sessions.js';
+import { SESSION_COOKIE, SESSION_TTL_MS, cookieOptions, resolveSession } from '../auth/sessions.js';
 import { HttpError } from '../errors.js';
 import type { RateLimiter } from './rate-limit.js';
 
@@ -12,7 +12,7 @@ export interface AuthResult {
   actor: Actor;
   via: 'cookie' | 'fit';
   /** Set for cookie sessions. */
-  session?: { tokenHash: Buffer; userAccountId: string };
+  session?: { tokenHash: Buffer; userAccountId: string; slid: boolean };
 }
 
 /** Returns the verified identity of a request, or null when it carries none of this kind. */
@@ -52,7 +52,11 @@ export function cookieAuthenticator(db: Db): Authenticator {
     return {
       actor: session.actor,
       via: 'cookie',
-      session: { tokenHash: session.tokenHash, userAccountId: session.userAccountId },
+      session: {
+        tokenHash: session.tokenHash,
+        userAccountId: session.userAccountId,
+        slid: session.slid,
+      },
     };
   };
 }
@@ -60,6 +64,7 @@ export function cookieAuthenticator(db: Db): Authenticator {
 export interface AuthPluginOptions {
   authenticators: Authenticators;
   publicOrigin: string;
+  cookieSecure: boolean;
   limiter: RateLimiter;
 }
 
@@ -76,7 +81,7 @@ export function registerAuth(app: FastifyInstance, opts: AuthPluginOptions): voi
   app.decorateRequest('auth', null);
 
   // Steps 1 and 2 run before the body is read.
-  app.addHook('onRequest', async (req) => {
+  app.addHook('onRequest', async (req, reply) => {
     const mode = req.routeOptions.config.auth;
     if (!mode) return; // unknown routes fall to the not-found handler
     let result: AuthResult | null = null;
@@ -88,6 +93,14 @@ export function registerAuth(app: FastifyInstance, opts: AuthPluginOptions): voi
       if (!result) throw new HttpError('unauthenticated', 'Sign in to continue');
     }
     req.auth = result;
+    // The server-side expiry slid, so slide the browser's copy too (DN-7); same flags as sign-in.
+    const token = req.cookies[SESSION_COOKIE];
+    if (result?.session?.slid && token) {
+      void reply.setCookie(SESSION_COOKIE, token, {
+        ...cookieOptions(opts.cookieSecure),
+        maxAge: Math.floor(SESSION_TTL_MS / 1000),
+      });
+    }
     if (MUTATING.has(req.method) && result?.via !== 'fit') {
       const origin = req.headers.origin;
       if (req.headers['x-koinos-csrf'] !== '1' || origin !== opts.publicOrigin) {

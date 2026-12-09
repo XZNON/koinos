@@ -42,6 +42,8 @@ export async function createSession(db: Db, input: NewSession): Promise<string> 
 export interface ResolvedSession {
   tokenHash: Buffer;
   userAccountId: string;
+  /** True when this request moved `expires_at`; the cookie's Max-Age must then be refreshed too. */
+  slid: boolean;
   actor: Actor;
 }
 
@@ -78,7 +80,8 @@ export async function resolveSession(
     .executeTakeFirst();
   if (!row) return null;
   const newExpiry = new Date(now.getTime() + SESSION_TTL_MS);
-  if (newExpiry.getTime() - row.expires_at.getTime() > SLIDE_THRESHOLD_MS) {
+  const slid = newExpiry.getTime() - row.expires_at.getTime() > SLIDE_THRESHOLD_MS;
+  if (slid) {
     await db
       .updateTable('auth_session')
       .set({ last_seen_at: now, expires_at: newExpiry })
@@ -88,6 +91,7 @@ export async function resolveSession(
   return {
     tokenHash,
     userAccountId: row.user_account_id,
+    slid,
     actor: {
       principalId: row.acting_principal_id,
       realPrincipalId: row.principal_id,

@@ -60,6 +60,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   registerAuth(app, {
     authenticators: { cookie: cookieAuthenticator(db), fit: opts.fit },
     publicOrigin: opts.publicOrigin,
+    cookieSecure: opts.cookieSecure,
     limiter: new RateLimiter(opts.rateLimits ?? DEFAULT_RATE_LIMITS),
   });
 
