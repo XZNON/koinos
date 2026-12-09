@@ -3,7 +3,12 @@ import type { DbHandle } from '@koinos/db';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { envelope, registerErrorHandling } from './errors.js';
-import { cookieAuthenticator, registerAuth, type Authenticators } from './plugins/auth.js';
+import { fetchMyself } from '@koinos/connectors';
+import { createFitVerifier, type FitKeyResolver } from './auth/fit.js';
+import { forgeAuthenticators, type MyselfFetcher } from './forge/authenticators.js';
+import { createTokenCache, type TokenCache } from './forge/token-cache.js';
+import { cookieAuthenticator, registerAuth } from './plugins/auth.js';
+import { forgeRoutes } from './routes/forge.js';
 import { DEFAULT_RATE_LIMITS, createLimiters, type RateLimits } from './plugins/rate-limit.js';
 import { registerHealth } from './routes/health.js';
 import { API_ROUTES } from './routes/index.js';
@@ -15,9 +20,16 @@ export interface ServerOptions {
   publicOrigin: string;
   cookieSecure: boolean;
   logLevel?: string;
+  /** Where log lines go; tests capture them. Defaults to stdout. */
+  logStream?: NodeJS.WritableStream;
   rateLimits?: RateLimits;
-  /** Extra authenticators; `cookie` is built in. FIT plugs in here from S3a. */
-  fit?: Authenticators['fit'];
+  /** Forge entry (09 §2.2); undefined turns it off: Bearer requests and /forge/* answer 404. */
+  forge?: {
+    appId: string;
+    keys: FitKeyResolver;
+    fetchMyself?: MyselfFetcher;
+    cache?: TokenCache;
+  };
   /** Migrations bundled in the image; injectable for tests. */
   bundledMigrations?: () => number;
   /** Directory of the built SPA; undefined serves none. */
@@ -36,7 +48,10 @@ const REDACT = [
 export async function buildServer(opts: ServerOptions): Promise<FastifyInstance> {
   const level = opts.logLevel ?? 'info';
   const app = Fastify({
-    logger: level === 'silent' ? false : { level, redact: REDACT },
+    logger:
+      level === 'silent'
+        ? false
+        : { level, redact: REDACT, ...(opts.logStream ? { stream: opts.logStream } : {}) },
     // Requests are logged by the onResponse hook below: route pattern, never the raw URL.
     disableRequestLogging: true,
     genReqId: () => crypto.randomUUID(),
@@ -62,8 +77,22 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
 
   const { db } = opts.handle;
   const limiters = await createLimiters(app, opts.rateLimits ?? DEFAULT_RATE_LIMITS);
+  const cache = opts.forge?.cache ?? createTokenCache();
+  const forge = opts.forge
+    ? forgeAuthenticators({
+        db,
+        cache,
+        verify: createFitVerifier({ appId: opts.forge.appId, keys: opts.forge.keys }),
+        fetchMyself:
+          opts.forge.fetchMyself ??
+          (async (apiBaseUrl, token) => {
+            const r = await fetchMyself(apiBaseUrl, token);
+            return r.ok ? r.displayName : null;
+          }),
+      })
+    : undefined;
   registerAuth(app, {
-    authenticators: { cookie: cookieAuthenticator(db), fit: opts.fit },
+    authenticators: { cookie: cookieAuthenticator(db), ...forge },
     publicOrigin: opts.publicOrigin,
     cookieSecure: opts.cookieSecure,
     limiters,
@@ -85,6 +114,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     done();
   });
 
+  if (forge) forgeRoutes(app, { db, cache });
   registerHealth(app, { pool: opts.handle.pool, bundled: opts.bundledMigrations });
   await app.register(
     (api, _opts, done) => {

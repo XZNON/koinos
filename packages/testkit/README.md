@@ -7,3 +7,8 @@ Fixtures and fakes for tests. Production code must not import it (lint-enforced,
 
 Database lifecycle lives in `@koinos/db/testing` (`createTestDb()`); fixtures take its `db`.
 Fixtures write rows directly, so they do not exercise the use cases they set up for.
+
+- `src/forge/fit.ts`: a test RSA key pair, `createFitSigner().sign({...})` and a JWKS `node:http` server with rotation. Never real Forge credentials.
+- `src/fakes/jira.ts`: `startFakeJira()`, a `node:http` Jira stand-in (`/myself`).
+- `src/fixtures/forge-installation-pair.ts`: two installations with identical people and Homes.
+- `src/db/assert-no-row-contains.ts`: `assertNoRowContains(db, secret)` scans every table.

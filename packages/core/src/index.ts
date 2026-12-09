@@ -73,3 +73,13 @@ export type {
   SupervisorExit,
   SupervisorStartInput,
 } from './runs/ports.js';
+export {
+  REINSTALL_WINDOW_MS,
+  getInstallation,
+  installInstallation,
+  resolveInstallation,
+  revokeInstallation,
+  type Installation,
+  type InstallationClaims,
+} from './forge/installations.js';
+export { resolveForgePrincipal, type FetchDisplayName } from './forge/principals.js';

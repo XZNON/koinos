@@ -10,3 +10,5 @@ export * from './rooms.js';
 export * from './chat.js';
 export * from './runs.js';
 export * from './agents.js';
+export * from './connector.js';
+export * from './forge.js';

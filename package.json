@@ -17,7 +17,8 @@
     "dev": "pnpm -r --parallel --if-present dev",
     "db:migrate": "tsx --conditions=source --env-file-if-exists=.env packages/db/src/bin/migrate.ts",
     "db:codegen": "node --env-file-if-exists=.env scripts/db-codegen.mjs",
-    "test:e2e": "playwright test -c e2e"
+    "test:e2e": "playwright test -c e2e",
+    "forge:manifest": "node apps/forge/scripts/render-manifest.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

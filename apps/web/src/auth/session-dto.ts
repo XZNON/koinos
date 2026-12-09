@@ -5,14 +5,18 @@ import type { Db } from '@koinos/db';
 /** Builds `SessionDto` for the signed-in account and the actor of its session. */
 export async function buildSessionDto(
   db: Db,
-  userAccountId: string,
+  userAccountId: string | null,
   actor: Actor,
 ): Promise<SessionDto> {
   const memberships = await db
     .selectFrom('principal as p')
     .innerJoin('workspace as w', 'w.id', 'p.workspace_id')
     .select(['w.id', 'w.name', 'w.origin', 'w.demo_mode'])
-    .where('p.user_account_id', '=', userAccountId)
+    // No account (a Forge person): the installation's own workspace only.
+    .$if(userAccountId !== null, (q) => q.where('p.user_account_id', '=', userAccountId))
+    .$if(userAccountId === null, (q) =>
+      q.where('p.id', '=', actor.realPrincipalId).where('p.workspace_id', '=', actor.workspaceId),
+    )
     .where('p.status', '=', 'active')
     .orderBy('w.created_at')
     .execute();
