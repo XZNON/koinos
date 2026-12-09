@@ -1,26 +1,33 @@
-import {
-  TEST_APP_ID,
-  createFitSigner,
-  startFakeJira,
-  type FakeJira,
-  type FitOptions,
-  type FitSigner,
-} from '@koinos/testkit';
 import type { TestDb } from '@koinos/db/testing';
+import type { FitKeyResolver } from '../src/auth/fit.js';
 import { createTokenCache, type TokenCache } from '../src/forge/token-cache.js';
 import { startApp, type ApiResponse, type TestApp } from './helpers.js';
 import type { ServerOptions } from '../src/server.js';
 
+// Structural stand-ins for the testkit's signer and fake Jira: apps/web production code may not import
+// testkit, and neither may this helper, so the test files pass the testkit objects in.
+export type FitOpts = Record<string, string | number | null | undefined>;
+export interface Signer {
+  sign(o?: FitOpts): Promise<string>;
+  resolver(): FitKeyResolver;
+}
+export interface Jira {
+  url: string;
+  setMyself(token: string, name: string): void;
+  failMyself(status: number | null): void;
+  close(): Promise<void>;
+}
+
 export interface ForgeTestApp extends TestApp {
-  signer: FitSigner;
-  jira: FakeJira;
+  signer: Signer;
+  jira: Jira;
   cache: TokenCache;
   /** Calls with a fresh FIT. `path` is the full path, `/api/v1/...` or `/forge/v1/...`. */
   fit(
     method: 'GET' | 'POST',
     path: string,
     o?: {
-      fit?: FitOptions;
+      fit?: FitOpts;
       /** The raw Bearer token, instead of a signed one. */
       token?: string;
       userToken?: string | null;
@@ -36,14 +43,14 @@ export interface ForgeTestApp extends TestApp {
 export const userTokenFor = (accountId: string): string => `user-token-${accountId}`;
 
 export async function startForgeApp(
+  kit: { signer: Signer; jira: Jira; appId: string },
   options: Partial<Omit<ServerOptions, 'handle'>> = {},
   t?: TestDb,
 ): Promise<ForgeTestApp> {
-  const signer = await createFitSigner();
-  const jira = await startFakeJira();
+  const { signer, jira } = kit;
   const cache = createTokenCache();
   const base = await startApp(
-    { forge: { appId: TEST_APP_ID, keys: signer.resolver(), cache }, ...options },
+    { forge: { appId: kit.appId, keys: signer.resolver(), cache }, ...options },
     t,
   );
   const fit: ForgeTestApp['fit'] = async (method, path, o = {}) => {

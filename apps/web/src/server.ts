@@ -20,6 +20,8 @@ export interface ServerOptions {
   publicOrigin: string;
   cookieSecure: boolean;
   logLevel?: string;
+  /** Where log lines go; tests capture them. Defaults to stdout. */
+  logStream?: NodeJS.WritableStream;
   rateLimits?: RateLimits;
   /** Forge entry (09 §2.2); undefined turns it off: Bearer requests and /forge/* answer 404. */
   forge?: {
@@ -46,7 +48,10 @@ const REDACT = [
 export async function buildServer(opts: ServerOptions): Promise<FastifyInstance> {
   const level = opts.logLevel ?? 'info';
   const app = Fastify({
-    logger: level === 'silent' ? false : { level, redact: REDACT },
+    logger:
+      level === 'silent'
+        ? false
+        : { level, redact: REDACT, ...(opts.logStream ? { stream: opts.logStream } : {}) },
     // Requests are logged by the onResponse hook below: route pattern, never the raw URL.
     disableRequestLogging: true,
     genReqId: () => crypto.randomUUID(),
