@@ -38,13 +38,14 @@ describe('revoking a grant and leadership', () => {
     expect(del.status).toBe(204);
     const rooms = await s.t.db
       .selectFrom('room')
-      .select(['id', 'lead_principal_id', 'controller_principal_id'])
+      .select(['id', 'lead_principal_id', 'controller_principal_id', 'ownership_generation'])
       .where('id', 'in', [f.room.id, f.privateRoom.id])
       .execute();
     for (const r of rooms) {
       // Ruling 18: the shared room goes to its remaining direct user; the private room has none.
       expect(r.lead_principal_id).toBe(r.id === f.room.id ? f.houseAdmin.principalId : null);
       expect(r.controller_principal_id).toBeNull();
+      expect(r.ownership_generation).toBe(1);
     }
     const feed = events(await api(s.app, 'GET', `/rooms/${f.room.id}/events`, { session: admin }));
     expect(feed.items.some((e) => e.kind === 'room.updated')).toBe(true);
@@ -129,6 +130,12 @@ describe('revoking a grant and leadership', () => {
           .executeTakeFirstOrThrow()
       ).lead_principal_id;
     expect(await lead(empty)).toBeNull();
+    const gens = await s.t.db
+      .selectFrom('room')
+      .select('ownership_generation')
+      .where('id', 'in', [empty, priv])
+      .execute();
+    expect(gens.map((g) => g.ownership_generation)).toEqual([1, 1]);
     expect(await lead(priv)).toBe(f.full.principalId);
     const put = await api(s.app, 'PUT', `/rooms/${empty}/members/${f.explicit.principalId}`, {
       session: admin,

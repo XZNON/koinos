@@ -274,7 +274,12 @@ export function revokeGrantCommand(
         await tx
           .updateTable('room')
           .set({
-            ...(wasLead ? { lead_principal_id: successor?.principal_id ?? null } : {}),
+            ...(wasLead
+              ? {
+                  lead_principal_id: successor?.principal_id ?? null,
+                  ownership_generation: sql<number>`ownership_generation + 1`,
+                }
+              : {}),
             ...(wasController
               ? {
                   controller_principal_id: null,
