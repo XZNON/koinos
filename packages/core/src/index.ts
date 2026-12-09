@@ -48,6 +48,20 @@ export {
 } from './forge/installations.js';
 export { resolveForgePrincipal, type FetchDisplayName } from './forge/principals.js';
 export {
+  ACCOUNT_LINK_TTL_MS,
+  acceptAccountLink,
+  createAccountLink,
+  type CreateAccountLinkInput,
+} from './forge/account-links.js';
+export { normalizeAccountLinkCode } from './forge/crockford.js';
+export {
+  EMPTY_CONNECTOR_REGISTRY,
+  connectorRegistry,
+  type Connector,
+  type ConnectorId,
+  type ConnectorRegistry,
+} from './connectors/registry.js';
+export {
   decideOp,
   decideRoomAccess,
   type Facts,

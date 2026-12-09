@@ -1,6 +1,9 @@
 import type { AcceptInvitationBody, InvitationKind } from '@koinos/contracts';
 import type { Db } from '@koinos/db';
 import { KoinosError } from '../../errors.js';
+import { acceptAccountLink } from '../../forge/account-links.js';
+import { normalizeAccountLinkCode } from '../../forge/crockford.js';
+import { linkAttempts } from '../../forge/link-attempts.js';
 import { hashLinkToken } from '../link-tokens.js';
 import { acceptMemberInvitation, type AcceptedInvitation } from '../invitations.js';
 
@@ -12,19 +15,28 @@ export type AcceptHandler = (db: Db, body: AcceptInvitationBody) => Promise<Acce
  */
 export const INVITATION_KINDS: Partial<Record<InvitationKind, AcceptHandler>> = {
   member: acceptMemberInvitation,
+  account_link: acceptAccountLink,
 };
 
 /** Accepts the invitation behind `body.token` with the handler of its kind. */
 export async function acceptInvitation(
   db: Db,
-  body: AcceptInvitationBody,
+  raw: AcceptInvitationBody,
 ): Promise<AcceptedInvitation> {
+  // An account-link code is typed by a person: case and Crockford aliases are forgiven (S3c), and
+  // wrong codes are counted per account (5 per hour, 06).
+  const code = normalizeAccountLinkCode(raw.token);
+  const body = code ? { ...raw, token: code } : raw;
+  if (code && body.email && linkAttempts.exceeded(body.email)) {
+    throw new KoinosError('rate_limited', 'Too many wrong codes. Try again later.');
+  }
   const inv = await db
     .selectFrom('invitation')
     .select(['kind', 'state', 'expires_at'])
     .where('token_hash', '=', hashLinkToken(body.token))
     .executeTakeFirst();
   if (!inv || inv.state !== 'pending' || inv.expires_at.getTime() <= Date.now()) {
+    if (code && body.email) linkAttempts.recordWrong(body.email);
     throw new KoinosError('not_found', 'This invitation is not valid');
   }
   const handler = INVITATION_KINDS[inv.kind as InvitationKind];
