@@ -8,6 +8,8 @@ import { messageRoutes } from './messages.js';
 import { provenanceRoutes } from './provenance.js';
 import { replyRequestRoutes } from './reply-requests.js';
 import { presenceRoutes } from './presence.js';
+import { homeRoutes } from './home.js';
+import { notificationRoutes } from './notifications.js';
 import { principalRoutes } from './principals.js';
 import { roomRoutes } from './rooms.js';
 import type { RouteRegistrar } from './types.js';
@@ -24,6 +26,8 @@ export const API_ROUTES: readonly RouteRegistrar[] = [
   memberRoutes,
   principalRoutes,
   presenceRoutes,
+  notificationRoutes,
+  homeRoutes,
 ];
 
 export type { RouteDeps, RouteRegistrar } from './types.js';

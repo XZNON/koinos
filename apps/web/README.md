@@ -27,3 +27,5 @@ Links and IDs go to stdout only, never to a logger (12 §4). The link is shown o
 - Logs carry the route pattern, never the raw URL, and never bodies.
 
 Forge (S3a): `src/auth/fit.ts` verifies a Forge Invocation Token with `jose`; `src/forge/` holds the FIT authenticators and the in-memory token cache (09 §2.4); `src/routes/forge.ts` serves `/forge/v1/*`. Set `FORGE_APP_ID` to turn Forge on; unset, every Bearer request and `/forge/*` answer 404. In dev web must listen on 127.0.0.1 or 0.0.0.0 for the tunnel (it listens on 0.0.0.0).
+
+People (S2b): `POST|GET /invitations`, `DELETE /invitations/:id` (member and `password_reset`; `link` only in the 201), `GET /home`, `GET /notifications`, `POST /notifications/:id/open`. CLI `reset-link --workspace <id> --email <e>` prints `<KOINOS_PUBLIC_URL>/reset#<token>` (1 h) once.

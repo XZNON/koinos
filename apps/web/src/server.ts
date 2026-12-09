@@ -123,7 +123,12 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   await app.register(
     (api, _opts, done) => {
       for (const register of API_ROUTES) {
-        register(api, { db, cookieSecure: opts.cookieSecure, presence });
+        register(api, {
+          db,
+          cookieSecure: opts.cookieSecure,
+          presence,
+          publicOrigin: opts.publicOrigin,
+        });
       }
       // Unknown API paths are 404 envelopes, never the SPA.
       api.setNotFoundHandler((_req, reply) =>
