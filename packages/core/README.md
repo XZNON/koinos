@@ -13,3 +13,5 @@ Domain use cases. Imports only `contracts` and `db` (02). It does not know HTTP,
 Errors are `KoinosError` with a 06 error code. Tests: `*.test.ts` unit, `*.int.test.ts` real Postgres through `@koinos/testkit` and `@koinos/db/testing`.
 
 - `src/forge/`: `resolveInstallation`, `installInstallation`, `revokeInstallation` (09 §2.2 steps 2, lifecycle) and `resolveForgePrincipal` (step 3; the provider name lookup is injected and runs before the transaction).
+
+S2b: `places/invitation-admin.ts` (create, list, revoke; reset-link helper), `invitation-kinds/password-reset.ts` (registered; `account_link` stays S3c), `places/home.ts`, `notifications/read.ts` and `open.ts`, and `authz/ops/notifications.ts` (`notification.open`, append-only `SUBJECT_CHECKS`, deny by default).
