@@ -70,7 +70,7 @@ export interface ApiResponse {
 
 export async function api(
   app: FastifyInstance,
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   o: ApiOptions = {},
 ): Promise<ApiResponse> {

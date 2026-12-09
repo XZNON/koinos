@@ -7,7 +7,7 @@ zod 3 schemas shared by the server, the UI and MCP: state enums, error codes, jo
 - `src/jobs.ts`: `JobLane`, `JobKind` and the lane of each kind.
 - `src/events.ts`: `SubjectKind`, `EVENT_KINDS` (closed list), `EventDto`.
 - `src/common.ts`: `Uuid`, `CommandKey` (uuid v7), `PrincipalRef`, `listOf`.
-- `src/auth.ts`, `invitations.ts`, `rooms.ts`, `chat.ts`: S0 request and response schemas, named `<Name>Body` and `<Name>Dto` (06).
+- `src/auth.ts`, `invitations.ts`, `rooms.ts`, `chat.ts`, `houses.ts`, `principals.ts`, `notifications.ts`, `home.ts`: request and response schemas, named `<Name>Body` and `<Name>Dto` (06). The S2 DTOs are frozen in S2a.
 
 Append-only: `index.ts`, `errors.ts` and `EVENT_KINDS` only grow. A slice adds its own `src/<area>.ts` and one export line (11, shared-file rules).
 

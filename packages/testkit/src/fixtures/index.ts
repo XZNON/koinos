@@ -10,3 +10,4 @@ export {
   type RoomWithMasterOptions,
 } from './room-with-master.js';
 export { forgeInstallationPair, type ForgeInstallationFixture } from './forge-installation-pair.js';
+export { houseWith, twoWorkspaces, type HouseFixture, type TwoWorkspaces } from './places.js';

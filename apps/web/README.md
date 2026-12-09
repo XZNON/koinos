@@ -20,6 +20,7 @@ Links and IDs go to stdout only, never to a logger (12 §4). The link is shown o
 
 - Routes live in `src/routes/*.ts`, registered in `src/routes/index.ts` (append-only) under `/api/v1`; `/healthz` and `/readyz` sit outside it. Each route declares `config: { auth: 'cookie' | 'fit' | 'either' | 'public' }`.
 - `src/plugins/auth.ts` runs the 06 pipeline steps 1 to 4: authenticate (401), CSRF on mutating methods (`X-Koinos-Csrf: 1` and matching `Origin`), actor, rate limit. `cookie` is implemented; the `fit` authenticator slot is filled from S3a.
+- Places routes (`houses`, `rooms`, `members`, `principals`, `presence`) hide anything the actor cannot read behind the same `404`. Presence is an in-memory `PresenceStore` per server instance (30 s window), never persisted.
 - Rate limits use `@fastify/rate-limit` (in-memory store) from the auth plugin's `preValidation` hook (after auth and CSRF, before validation): 10 per minute per IP and per email on `/auth/sign-in` and `/invitations/*`, 300 per minute per principal elsewhere.
 - Sessions: 32 random bytes, only the SHA-256 stored, 30-day sliding expiry, cookie `koinos_session`.
 - The built SPA in `apps/ui/dist/standalone` is served with an `index.html` fallback when it exists.

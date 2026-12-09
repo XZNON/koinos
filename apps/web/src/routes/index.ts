@@ -2,9 +2,13 @@
 import { authRoutes } from './auth.js';
 import { eventRoutes } from './events.js';
 import { invitationRoutes } from './invitations.js';
+import { houseRoutes } from './houses.js';
+import { memberRoutes } from './members.js';
 import { messageRoutes } from './messages.js';
 import { provenanceRoutes } from './provenance.js';
 import { replyRequestRoutes } from './reply-requests.js';
+import { presenceRoutes } from './presence.js';
+import { principalRoutes } from './principals.js';
 import { roomRoutes } from './rooms.js';
 import type { RouteRegistrar } from './types.js';
 
@@ -16,6 +20,10 @@ export const API_ROUTES: readonly RouteRegistrar[] = [
   eventRoutes,
   replyRequestRoutes,
   provenanceRoutes,
+  houseRoutes,
+  memberRoutes,
+  principalRoutes,
+  presenceRoutes,
 ];
 
 export type { RouteDeps, RouteRegistrar } from './types.js';

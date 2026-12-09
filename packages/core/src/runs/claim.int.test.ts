@@ -332,7 +332,7 @@ describe('claimRun', () => {
         workspace_id: f.workspaceId,
         house_id: f.houseId,
         principal_id: f.masterAgentId,
-        level: 'full',
+        level: 'explicit',
       })
       .execute();
     const { runId } = await mention(f);

@@ -1,10 +1,7 @@
 import type { Db } from '@koinos/db';
+import { listRoomReaders } from './readers.js';
 
-/**
- * The I-1 predicate (03): who may read a room, and whether all of an audience may.
- * S0's rules: a `room_member` `direct` row, plus a Home's owner and the owner's agents.
- * S2 extends this file for full-grant House members.
- */
+/** The I-1 predicate (03): who may read a room, and whether all of an audience may. */
 
 /** Principals who can read `roomId` now, plus nobody else. Empty for an unknown room. */
 export async function roomReaders(
@@ -15,30 +12,14 @@ export async function roomReaders(
   if (roomIds.length === 0) return readers;
   const ids = [...new Set(roomIds)];
   for (const id of ids) readers.set(id, new Set());
-  const members = await db
-    .selectFrom('room_member')
-    .select(['room_id', 'principal_id'])
-    .where('room_id', 'in', ids)
-    .where('access', '=', 'direct')
-    .execute();
-  for (const m of members) readers.get(m.room_id)?.add(m.principal_id);
-  const homes = await db
+  const rooms = await db
     .selectFrom('room')
-    .select(['id', 'owner_principal_id'])
+    .select(['id', 'workspace_id'])
     .where('id', 'in', ids)
-    .where('kind', '=', 'home')
     .execute();
-  for (const h of homes) {
-    if (!h.owner_principal_id) continue;
-    const set = readers.get(h.id);
-    set?.add(h.owner_principal_id);
-    const agents = await db
-      .selectFrom('principal')
-      .select('id')
-      .where('acts_for_principal_id', '=', h.owner_principal_id)
-      .where('kind', '=', 'agent')
-      .execute();
-    for (const a of agents) set?.add(a.id);
+  // INV-03 rules live in S2a's `listRoomReaders` (members, full House grants, Home owner and agents).
+  for (const r of rooms) {
+    for (const p of await listRoomReaders(db, r.workspace_id, r.id)) readers.get(r.id)?.add(p);
   }
   return readers;
 }
