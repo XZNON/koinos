@@ -1,10 +1,13 @@
 import type { Db } from '@koinos/db';
+import type { PresenceStore } from '../presence/store.js';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { SESSION_COOKIE, SESSION_TTL_MS, cookieOptions } from '../auth/sessions.js';
 
 export interface RouteDeps {
   db: Db;
   cookieSecure: boolean;
+  /** In-memory presence of this process (06); a fresh server starts empty. */
+  presence: PresenceStore;
 }
 
 export type RouteRegistrar = (app: FastifyInstance, deps: RouteDeps) => void;

@@ -1,5 +1,5 @@
 import { AcceptInvitationBody, PreviewInvitationBody } from '@koinos/contracts';
-import { acceptMemberInvitation, previewInvitation } from '@koinos/core';
+import { acceptInvitation, previewInvitation } from '@koinos/core';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { buildSessionDto } from '../auth/session-dto.js';
 import { createSession } from '../auth/sessions.js';
@@ -20,7 +20,7 @@ export const invitationRoutes: RouteRegistrar = (zodApp, deps) => {
     '/invitations/accept',
     { config: { auth: 'public', limit: 'auth' }, schema: { body: AcceptInvitationBody } },
     async (req, reply) => {
-      const accepted = await acceptMemberInvitation(db, req.body);
+      const accepted = await acceptInvitation(db, req.body);
       const token = await createSession(db, {
         userAccountId: accepted.userAccountId,
         workspaceId: accepted.actor.workspaceId,

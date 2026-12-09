@@ -10,6 +10,7 @@ import { createTokenCache, type TokenCache } from './forge/token-cache.js';
 import { cookieAuthenticator, registerAuth } from './plugins/auth.js';
 import { forgeRoutes } from './routes/forge.js';
 import { DEFAULT_RATE_LIMITS, createLimiters, type RateLimits } from './plugins/rate-limit.js';
+import { PresenceStore } from './presence/store.js';
 import { registerHealth } from './routes/health.js';
 import { API_ROUTES } from './routes/index.js';
 import { registerStatic } from './static.js';
@@ -34,6 +35,8 @@ export interface ServerOptions {
   bundledMigrations?: () => number;
   /** Directory of the built SPA; undefined serves none. */
   staticDir?: string;
+  /** Presence store; a new one per server unless injected (tests inject a fake clock). */
+  presence?: PresenceStore;
 }
 
 // pino redacts these headers wherever a request is logged (12 §6).
@@ -76,6 +79,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   await app.register(cookie);
 
   const { db } = opts.handle;
+  const presence = opts.presence ?? new PresenceStore();
   const limiters = await createLimiters(app, opts.rateLimits ?? DEFAULT_RATE_LIMITS);
   const cache = opts.forge?.cache ?? createTokenCache();
   const forge = opts.forge
@@ -119,7 +123,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   await app.register(
     (api, _opts, done) => {
       for (const register of API_ROUTES) {
-        register(api, { db, cookieSecure: opts.cookieSecure });
+        register(api, { db, cookieSecure: opts.cookieSecure, presence });
       }
       // Unknown API paths are 404 envelopes, never the SPA.
       api.setNotFoundHandler((_req, reply) =>
