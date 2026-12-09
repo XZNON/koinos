@@ -28,6 +28,7 @@ describe('get', () => {
     });
     const secret = await postMessageCommand(t.db, backend.person.actor, backend.roomId, {
       commandKey: key(),
+      addressedIds: [],
       body: 'backend-only secret',
     });
     const run = await claimedRun(t.db, { fixture: checkout });
@@ -56,6 +57,7 @@ describe('get', () => {
     const owner = await memberWithHome(t.db);
     const out = await postMessageCommand(t.db, owner.actor, owner.homeRoomId, {
       commandKey: key(),
+      addressedIds: [],
       body: 'what should I do today?',
     });
     const request = out.body.replyRequests[0];
@@ -79,6 +81,7 @@ describe('get', () => {
     const b = await roomWithMaster(t.db);
     const foreign = await postMessageCommand(t.db, b.person.actor, b.roomId, {
       commandKey: key(),
+      addressedIds: [],
       body: 'workspace B',
     });
     const msg = await callTool(web.url, a.token, 'get', {

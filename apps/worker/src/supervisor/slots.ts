@@ -12,11 +12,13 @@ export interface Slot {
  */
 export class Slots {
   private readonly busy = new Set<number>();
+  private reserved = 0;
 
   constructor(readonly size: number) {}
 
   /** The lowest free slot, or null when every slot is in use. */
   acquire(): Slot | null {
+    if (this.reserved > 0) this.reserved--;
     for (let n = 0; n < this.size; n++) {
       if (!this.busy.has(n)) {
         this.busy.add(n);
@@ -30,7 +32,18 @@ export class Slots {
     this.busy.delete(slot.n);
   }
 
+  /** Holds a slot for a run that is being claimed; the next `acquire` consumes it. False when none is free. */
+  reserve(): boolean {
+    if (this.free <= 0) return false;
+    this.reserved++;
+    return true;
+  }
+
+  cancelReservation(): void {
+    if (this.reserved > 0) this.reserved--;
+  }
+
   get free(): number {
-    return this.size - this.busy.size;
+    return this.size - this.busy.size - this.reserved;
   }
 }

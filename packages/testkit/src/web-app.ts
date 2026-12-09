@@ -1,13 +1,13 @@
-import { claimRun, postMessageCommand } from '@koinos/core';
+import { claimRun, postMessageCommand } from '../../core/src/index.js';
 import type { Db, DbHandle } from '@koinos/db';
-import { loadModelsConfig, type ModelsConfig } from '@koinos/gateway';
+import { loadModelsConfig, type ModelsConfig } from '../../gateway/src/index.js';
 import { fileURLToPath } from 'node:url';
-import { buildServer } from '@koinos/web/server';
+import { buildServer } from '../../../apps/web/src/server.js';
 import type { AddressInfo } from 'node:net';
 import { roomWithMaster, type RoomWithMaster } from './fixtures/index.js';
 
-// Not part of the testkit build (the worker may not import web, and core depends on testkit):
-// import it as `@koinos/testkit/web-app`.
+// Not part of the testkit build. Imports the sources of core, gateway and web by relative path: a
+// declared dependency would make a cycle (core and web depend on testkit). Import it as `@koinos/testkit/web-app`.
 
 export interface WebApp {
   /** Origin of the listening server, e.g. `http://127.0.0.1:41234`. */

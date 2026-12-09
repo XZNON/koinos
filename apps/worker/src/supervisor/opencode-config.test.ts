@@ -72,6 +72,6 @@ describe('buildOpencodeConfig', () => {
     expect(Object.values(tools).every((v) => v === false)).toBe(true);
     const text = JSON.stringify(config);
     expect(text).not.toMatch(/kr_|Bearer [A-Za-z0-9]/);
-    expect(text.match(/\{env:[A-Z_]+\}/g)).toHaveLength(5);
+    expect(text.match(/\{env:[A-Z_]+\}/g)).toHaveLength(4);
   });
 });

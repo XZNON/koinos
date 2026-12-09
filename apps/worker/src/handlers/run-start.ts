@@ -42,7 +42,7 @@ export function runStartHandler(deps: RunStartDeps): JobHandler {
     const payload = job.payload as { runId?: string } | null;
     const runId = payload?.runId;
     if (!runId) throw new Error('run.start payload has no runId');
-    if (deps.slots.free <= 0) {
+    if (!deps.slots.reserve()) {
       await db
         .updateTable('job')
         .set({
@@ -56,13 +56,23 @@ export function runStartHandler(deps: RunStartDeps): JobHandler {
         .execute();
       return;
     }
-    const route = await deps.routeOf(db, runId);
-    const claimed = await claimRun(db, runId, {
-      wallClockSeconds: deps.wallClockSeconds,
-      job,
-      ...(deps.contextTokens(route) ? { tokenBudget: deps.contextTokens(route) } : {}),
-    });
-    if (claimed.status !== 'claimed') return;
+    let claimed: Awaited<ReturnType<typeof claimRun>>;
+    try {
+      const route = await deps.routeOf(db, runId);
+      const budget = deps.contextTokens(route);
+      claimed = await claimRun(db, runId, {
+        wallClockSeconds: deps.wallClockSeconds,
+        job,
+        ...(budget ? { tokenBudget: budget } : {}),
+      });
+    } catch (err) {
+      deps.slots.cancelReservation();
+      throw err;
+    }
+    if (claimed.status !== 'claimed') {
+      deps.slots.cancelReservation();
+      return;
+    }
     const trigger = await db
       .selectFrom('run as r')
       .innerJoin('reply_request as q', 'q.id', 'r.reply_request_id')
