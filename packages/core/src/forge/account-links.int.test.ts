@@ -16,7 +16,8 @@ afterAll(async () => {
 });
 
 const PASSWORD = 'correct-horse-battery';
-const key = (): string => `01900000-0000-7000-8000-${Math.random().toString(16).slice(2, 14).padEnd(12, '0')}`;
+const key = (): string =>
+  `01900000-0000-7000-8000-${Math.random().toString(16).slice(2, 14).padEnd(12, '0')}`;
 
 async function forgePerson(): Promise<{ actor: Actor; workspaceId: string; homeRoomId: string }> {
   const { a } = await forgeInstallationPair(t.db);
@@ -78,7 +79,7 @@ describe('createAccountLink', () => {
     const first = await createAccountLink(t.db, actor, input);
     const again = await createAccountLink(t.db, actor, input);
     expect(again.replayed).toBe(true);
-    expect(again.body).toEqual({ expiresAt: (first.body as { expiresAt: string }).expiresAt });
+    expect(again.body).toEqual({ expiresAt: first.body.expiresAt });
     const stored = await t.db
       .selectFrom('command_receipt')
       .select('result')

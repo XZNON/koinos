@@ -7,7 +7,15 @@ import {
 } from '@koinos/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startForgeApp, type ForgeTestApp } from './forge-helpers.js';
-import { PASSWORD, api, commandKey, errorCode, passwordHash, sessionFor, sessionOf } from './helpers.js';
+import {
+  PASSWORD,
+  api,
+  commandKey,
+  errorCode,
+  passwordHash,
+  sessionFor,
+  sessionOf,
+} from './helpers.js';
 
 let s: ForgeTestApp;
 
@@ -67,7 +75,7 @@ describe('POST /account-links', () => {
 
   it('a cookie request is 401 unauthenticated (FIT only)', async () => {
     const m = await memberWithHome(s.t.db);
-        const res = await api(s.app, 'POST', '/account-links', {
+    const res = await api(s.app, 'POST', '/account-links', {
       session: await sessionFor(s.t, m),
       body: { commandKey: commandKey() },
     });

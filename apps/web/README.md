@@ -27,3 +27,5 @@ Links and IDs go to stdout only, never to a logger (12 §4). The link is shown o
 - Logs carry the route pattern, never the raw URL, and never bodies.
 
 Forge (S3a): `src/auth/fit.ts` verifies a Forge Invocation Token with `jose`; `src/forge/` holds the FIT authenticators and the in-memory token cache (09 §2.4); `src/routes/forge.ts` serves `/forge/v1/*`. Set `FORGE_APP_ID` to turn Forge on; unset, every Bearer request and `/forge/*` answer 404. In dev web must listen on 127.0.0.1 or 0.0.0.0 for the tunnel (it listens on 0.0.0.0).
+
+S3c: `POST /account-links` (FIT only; a cookie is 401) and `GET /jira/issues/:key` (`either`: FIT reads under the viewer's user token, a cookie gets `available: false`; no connector or installation is 422, a Jira failure is 503, a hidden issue is 404). `buildServer({ connectors })` takes the registry built in `main.ts`; the default is empty (C-4). Account-link accept goes through `/invitations/accept` (kind dispatch in core).

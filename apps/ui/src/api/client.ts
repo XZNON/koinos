@@ -1,15 +1,19 @@
 import {
   AcceptInvitationBody,
+  AccountLinkDto,
+  AccountLinkReplayDto,
   type ErrorCode,
   ErrorEnvelope,
   EventPageDto,
   InvitationPreviewDto,
+  JiraIssueDto,
   MessageListDto,
   PostMessageBody,
   PostMessageResponse,
   RoomDto,
   SessionDto,
   SignInBody,
+  SwitchWorkspaceBody,
 } from '@koinos/contracts';
 
 /** The zod schemas of the contracts all satisfy this. */
@@ -43,6 +47,11 @@ export interface ApiClient {
   signOut(): Promise<void>;
   previewInvitation(token: string): Promise<InvitationPreviewDto>;
   acceptInvitation(body: AcceptInvitationBody): Promise<SessionDto>;
+  /** Switches the signed-in standalone session to another of its workspaces (06 `POST /auth/workspace`). */
+  switchWorkspace(workspaceId: string): Promise<SessionDto>;
+  /** Forge only: a one-time code for linking a standalone account (09 §2.3). */
+  createAccountLink(commandKey: string): Promise<AccountLinkDto | AccountLinkReplayDto>;
+  jiraIssue(key: string): Promise<JiraIssueDto>;
   getRoom(roomId: string): Promise<RoomDto>;
   events(roomId: string, after: number, limit?: number): Promise<EventPageDto>;
   messages(roomId: string, options?: { before?: number; limit?: number }): Promise<MessageListDto>;
@@ -108,6 +117,11 @@ export function createClient(transport: Transport): ApiClient {
     previewInvitation: (token) => post('/invitations/preview', InvitationPreviewDto, { token }),
     acceptInvitation: (body) =>
       post('/invitations/accept', SessionDto, AcceptInvitationBody.parse(body)),
+    switchWorkspace: (workspaceId) =>
+      post('/auth/workspace', SessionDto, SwitchWorkspaceBody.parse({ workspaceId })),
+    createAccountLink: (commandKey) =>
+      post('/account-links', AccountLinkDto.or(AccountLinkReplayDto), { commandKey }),
+    jiraIssue: (key) => get(`/jira/issues/${encodeURIComponent(key)}`, JiraIssueDto),
     getRoom: (roomId) => get(`/rooms/${encodeURIComponent(roomId)}`, RoomDto),
     events: (roomId, after, limit) => {
       const query = new URLSearchParams({ after: String(after) });

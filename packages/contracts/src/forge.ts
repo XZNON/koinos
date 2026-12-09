@@ -17,6 +17,20 @@ export type AccountLinkDto = z.infer<typeof AccountLinkDto>;
 export const AccountLinkReplayDto = z.object({ expiresAt: IsoTimestamp });
 export type AccountLinkReplayDto = z.infer<typeof AccountLinkReplayDto>;
 
+/** Crockford base32: digits and letters without I, L, O and U. */
+export const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const CODE_LENGTH = 8;
+
+/**
+ * The canonical form of what a person typed (ruling 13): upper case, spaces and hyphens dropped,
+ * O read as 0 and I and L as 1. Null when the result is not an 8-character code, so link tokens of
+ * other kinds pass through untouched. Shared by the server and the `/link` screen.
+ */
+export function normalizeAccountLinkCode(input: string): string | null {
+  const s = input.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  return s.length === CODE_LENGTH && [...s].every((c) => CROCKFORD.includes(c)) ? s : null;
+}
+
 /** A Jira issue key such as `CKO-1`. */
 export const JiraIssueKey = z.string().regex(/^[A-Z][A-Z0-9_]{1,49}-[1-9][0-9]{0,9}$/);
 
