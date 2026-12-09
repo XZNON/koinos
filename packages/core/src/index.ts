@@ -37,3 +37,39 @@ export {
   postMessage,
   postMessageCommand,
 } from './chat/messages.js';
+export { route, type Activation, type RouterMessage, type RouterRoom } from './chat/router.js';
+export {
+  cancelReplyRequestCommand,
+  replyRequestDtos,
+  retryReplyRequestCommand,
+} from './chat/reply-requests.js';
+export { ensurePersonalAgent } from './chat/personal-agent.js';
+export { audiencePrincipals, allMayRead, roomReaders } from './authz/audience.js';
+export { replyRunGrant, type GrantInput } from './tools/grant.js';
+export { compile } from './compiler/compile.js';
+export type { CompileResult, CompileSnapshot } from './compiler/types.js';
+export { DEFAULT_RUN_BUDGET_MICROUSD, startNextForPair } from './runs/create.js';
+export { authenticateRunToken, hashRunToken, mintRunToken, type RunAuth } from './runs/token.js';
+export {
+  claimRun,
+  DEFAULT_WALL_CLOCK_SECONDS,
+  type ClaimOptions,
+  type ClaimResult,
+} from './runs/claim.js';
+export { cancelQueuedRuns, endRun, endRunInTx, type EndRunInput } from './runs/end.js';
+export { markRunReady } from './runs/ready.js';
+export { getProvenance } from './runs/provenance.js';
+export {
+  createAgentFromTemplate,
+  loadAgentTemplates,
+  setAgentTemplates,
+  syncAgentDefinitions,
+  DEFAULT_AGENTS_DIR,
+} from './runs/definitions.js';
+export type {
+  ModelClient,
+  ModelRequest,
+  Supervisor,
+  SupervisorExit,
+  SupervisorStartInput,
+} from './runs/ports.js';

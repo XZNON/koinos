@@ -1,0 +1,215 @@
+import { ReplyRequestState, type ReplyRequestDto } from '@koinos/contracts';
+import type { Db, DB, Tx } from '@koinos/db';
+import type { Selectable } from 'kysely';
+import type { Actor } from '../authz/actor.js';
+import { runCommand, type CommandOutcome } from '../commands/receipts.js';
+import { KoinosError } from '../errors.js';
+import { appendEvent } from '../feed/append.js';
+import { principalRefs } from '../places/principals.js';
+import { authorizeRoom } from '../places/rooms.js';
+import { startNextForPair } from '../runs/create.js';
+import type { Activation } from './router.js';
+
+export type ReplyRequestRow = Selectable<DB['reply_request']>;
+
+export const CANCEL_ROUTE_ID = 'POST /reply-requests/:id/cancel';
+export const RETRY_ROUTE_ID = 'POST /reply-requests/:id/retry';
+
+export async function replyRequestDtos(
+  db: Db,
+  workspaceId: string,
+  rows: readonly ReplyRequestRow[],
+): Promise<ReplyRequestDto[]> {
+  const refs = await principalRefs(
+    db,
+    workspaceId,
+    rows.map((r) => r.agent_principal_id),
+  );
+  return rows.map((r) => {
+    const agent = refs.get(r.agent_principal_id);
+    if (!agent) throw new KoinosError('internal', 'Reply request agent is missing');
+    return {
+      id: r.id,
+      roomId: r.room_id,
+      messageId: r.message_id,
+      agent,
+      requestedBy: r.requested_by,
+      readOnly: r.read_only,
+      askCount: r.ask_count,
+      state: ReplyRequestState.parse(r.state),
+      createdAt: r.created_at.toISOString(),
+    };
+  });
+}
+
+/** Writes the `reply_request.<state>` feed event carrying the DTO (orchestrator ruling 10). */
+export async function emitReplyRequestEvent(
+  tx: Tx,
+  row: ReplyRequestRow,
+  actorPrincipalId: string,
+  realPrincipalId: string,
+): Promise<void> {
+  const [dto] = await replyRequestDtos(tx, row.workspace_id, [row]);
+  await appendEvent(tx, {
+    workspaceId: row.workspace_id,
+    roomId: row.room_id,
+    kind: `reply_request.${ReplyRequestState.parse(row.state)}`,
+    subjectKind: 'reply_request',
+    subjectId: row.id,
+    actorPrincipalId,
+    realPrincipalId,
+    payload: { replyRequest: dto },
+  });
+}
+
+/**
+ * Inserts one `queued` reply request per activation, writes its event, and starts the run for each
+ * pair that is idle (08 §1). Called by `postMessage` in the same transaction as the message.
+ */
+export async function createReplyRequests(
+  tx: Tx,
+  actor: Actor,
+  input: {
+    roomId: string;
+    messageId: string;
+    activations: readonly Activation[];
+    askCount?: number;
+  },
+): Promise<ReplyRequestDto[]> {
+  const created: ReplyRequestRow[] = [];
+  for (const a of input.activations) {
+    const row = await tx
+      .insertInto('reply_request')
+      .values({
+        workspace_id: actor.workspaceId,
+        room_id: input.roomId,
+        message_id: input.messageId,
+        agent_principal_id: a.agentId,
+        requested_by: actor.principalId,
+        read_only: a.readOnly,
+        ask_count: input.askCount ?? 0,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    created.push(row);
+    await emitReplyRequestEvent(tx, row, actor.principalId, actor.realPrincipalId);
+    await startNextForPair(tx, row.room_id, row.agent_principal_id);
+  }
+  return replyRequestDtos(tx, actor.workspaceId, created);
+}
+
+async function loadRequest(tx: Tx, actor: Actor, id: string): Promise<ReplyRequestRow> {
+  const row = await tx
+    .selectFrom('reply_request')
+    .selectAll()
+    .where('id', '=', id)
+    .where('workspace_id', '=', actor.workspaceId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!row) throw new KoinosError('not_found', 'Not found');
+  return row;
+}
+
+/** Cancels the requester's own `queued` request; its run, if it already has one, ends `superseded`. */
+export function cancelReplyRequestCommand(
+  db: Db,
+  actor: Actor,
+  id: string,
+  commandKey: string,
+): Promise<CommandOutcome<ReplyRequestDto>> {
+  return runCommand<ReplyRequestDto>(
+    db,
+    {
+      principalId: actor.principalId,
+      commandKey,
+      routeId: CANCEL_ROUTE_ID,
+      authorize: async (d) => {
+        const row = await d
+          .selectFrom('reply_request')
+          .select(['room_id'])
+          .where('id', '=', id)
+          .where('workspace_id', '=', actor.workspaceId)
+          .executeTakeFirst();
+        if (!row) throw new KoinosError('not_found', 'Not found');
+        await authorizeRoom(d, actor, row.room_id, 'room.read');
+      },
+      params: { id },
+    },
+    async (tx) => {
+      const row = await loadRequest(tx, actor, id);
+      if (row.requested_by !== actor.principalId) {
+        throw new KoinosError('forbidden', 'Only the requester can cancel this request');
+      }
+      if (row.state !== 'queued') {
+        throw new KoinosError('conflict', 'Only a queued request can be cancelled');
+      }
+      const cancelled = await tx
+        .updateTable('reply_request')
+        .set({ state: 'cancelled' })
+        .where('id', '=', id)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+      await tx
+        .updateTable('run')
+        .set({
+          state: 'failed',
+          error: 'superseded',
+          token_revoked_at: new Date(),
+          ended_at: new Date(),
+        })
+        .where('reply_request_id', '=', id)
+        .where('state', '=', 'queued')
+        .execute();
+      await emitReplyRequestEvent(tx, cancelled, actor.principalId, actor.realPrincipalId);
+      await startNextForPair(tx, row.room_id, row.agent_principal_id);
+      const [dto] = await replyRequestDtos(tx, actor.workspaceId, [cancelled]);
+      if (!dto) throw new KoinosError('internal', 'Reply request was not stored');
+      return { status: 200, body: dto };
+    },
+  );
+}
+
+/** Retries the requester's own `failed` request as a new request for the same message and agent. */
+export function retryReplyRequestCommand(
+  db: Db,
+  actor: Actor,
+  id: string,
+  commandKey: string,
+): Promise<CommandOutcome<ReplyRequestDto>> {
+  return runCommand<ReplyRequestDto>(
+    db,
+    {
+      principalId: actor.principalId,
+      commandKey,
+      routeId: RETRY_ROUTE_ID,
+      authorize: async (d) => {
+        const row = await d
+          .selectFrom('reply_request')
+          .select(['room_id'])
+          .where('id', '=', id)
+          .where('workspace_id', '=', actor.workspaceId)
+          .executeTakeFirst();
+        if (!row) throw new KoinosError('not_found', 'Not found');
+        await authorizeRoom(d, actor, row.room_id, 'room.post');
+      },
+      params: { id },
+    },
+    async (tx) => {
+      const row = await loadRequest(tx, actor, id);
+      if (row.requested_by !== actor.principalId) {
+        throw new KoinosError('forbidden', 'Only the requester can retry this request');
+      }
+      if (row.state !== 'failed') {
+        throw new KoinosError('conflict', 'Only a failed request can be retried');
+      }
+      const [dto] = await createReplyRequests(tx, actor, {
+        roomId: row.room_id,
+        messageId: row.message_id,
+        activations: [{ agentId: row.agent_principal_id, readOnly: row.read_only }],
+        askCount: row.ask_count,
+      });
+      if (!dto) throw new KoinosError('internal', 'Reply request was not stored');
+      return { status: 201, body: dto };
+    },
+  );
+}

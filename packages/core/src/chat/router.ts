@@ -1,0 +1,103 @@
+import { MAX_ADDRESSED_AGENTS, type PrincipalKind } from '@koinos/contracts';
+import { KoinosError } from '../errors.js';
+
+/** What the router may see of the posted message. */
+export interface RouterMessage {
+  authorId: string;
+  authorKind: PrincipalKind;
+  addressedIds: readonly string[];
+  /** The principal who wrote the message `replyToId` points at, when it points at one. */
+  replyToAuthor: { id: string; kind: PrincipalKind } | null;
+  threadRootId: string | null;
+}
+
+export interface RouterRoom {
+  kind: 'home' | 'room' | 'private' | 'workroom';
+  ownerId: string | null;
+  masterAgentId: string | null;
+  /** The room's current controller; null when none is set (the author is then read-only). */
+  controllerId: string | null;
+  members: readonly { principalId: string; kind: PrincipalKind }[];
+  /** The owner's personal agent (Home); resolved by the caller, null when the room is not a Home. */
+  personalAgentId: string | null;
+}
+
+/** A task that waits for a person's reply (R3). S7 fills this in. */
+export interface WaitingTask {
+  id: string;
+  waitingMessageId: string;
+  waitingOnPrincipalId: string;
+}
+
+export interface Activation {
+  agentId: string;
+  /** The author is not the room's current controller (INV-10). */
+  readOnly: boolean;
+}
+
+const AGENT_KINDS: readonly PrincipalKind[] = ['agent', 'external_agent'];
+
+/**
+ * Participation router (08 §1, INV-09). Pure: the same input gives the same output and nothing is
+ * read or written. R1 and R2 are implemented; R3 (a task waiting for input) and R4 (task lifecycle)
+ * arrive with S7 and S5 and activate nobody here. Anything else activates nobody (Q-05).
+ */
+export function route(
+  message: RouterMessage,
+  room: RouterRoom,
+  _waitingTasks: readonly WaitingTask[] = [],
+): Activation[] {
+  // An agent, external agent or system author never activates anyone (INV-08).
+  if (message.authorKind !== 'user') return [];
+  const readOnly = room.controllerId !== message.authorId && room.ownerId !== message.authorId;
+  const activate = (ids: readonly string[]): Activation[] =>
+    ids.map((agentId) => ({ agentId, readOnly }));
+
+  // R1: a Home, or a private room of exactly one person and one agent.
+  if (room.kind === 'home') {
+    if (room.ownerId === message.authorId && room.personalAgentId) {
+      return activate([room.personalAgentId]);
+    }
+    return [];
+  }
+  if (room.kind === 'private') {
+    const people = room.members.filter((m) => m.kind === 'user');
+    const agents = room.members.filter((m) => AGENT_KINDS.includes(m.kind));
+    const [person] = people;
+    const [agent] = agents;
+    if (
+      room.members.length === 2 &&
+      people.length === 1 &&
+      agents.length === 1 &&
+      person?.principalId === message.authorId &&
+      agent
+    ) {
+      return activate([agent.principalId]);
+    }
+  }
+
+  // R2: named agents, plus the author of a message this one replies to when that is an agent.
+  const named = [...message.addressedIds];
+  if (message.replyToAuthor && AGENT_KINDS.includes(message.replyToAuthor.kind)) {
+    named.push(message.replyToAuthor.id);
+  }
+  const ids = [...new Set(named)];
+  if (ids.length === 0) return [];
+  if (ids.length > MAX_ADDRESSED_AGENTS) {
+    throw new KoinosError(
+      'validation_failed',
+      `A message can address at most ${MAX_ADDRESSED_AGENTS} agents`,
+    );
+  }
+  const agentIds = new Set(
+    room.members.filter((m) => AGENT_KINDS.includes(m.kind)).map((m) => m.principalId),
+  );
+  if (room.masterAgentId) agentIds.add(room.masterAgentId);
+  if (!ids.every((id) => agentIds.has(id))) {
+    throw new KoinosError(
+      'validation_failed',
+      'Addressed agents must be members of this room or its master',
+    );
+  }
+  return activate(ids);
+}

@@ -78,7 +78,9 @@ describe('skeleton flow (S0 Definition of Done through the API)', () => {
 
     for (const session of [a, b]) {
       const feed = await api(s.app, 'GET', `/rooms/${room}/events`, { session });
-      expect(events(feed).items.map((e) => e.seq)).toEqual([1, 2]);
+      // Each Home message also queues a reply request for the personal agent (S1a): 1, 2 | 3, 4.
+      const created = events(feed).items.filter((e) => e.kind === 'message.created');
+      expect(created.map((e) => e.seq)).toEqual([1, 3]);
       const msgs = await api(s.app, 'GET', `/rooms/${room}/messages`, { session });
       expect(messages(msgs).items.map((m) => m.body)).toEqual(['from A', 'from B']);
     }

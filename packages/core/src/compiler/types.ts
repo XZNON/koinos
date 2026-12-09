@@ -1,0 +1,76 @@
+export type SourceKind = 'agent_definition' | 'message' | 'decision_revision';
+
+export interface SourceRef {
+  kind: SourceKind;
+  id: string;
+  revision: number;
+}
+
+/** Who may read a source, and whether it is a release record covering the audience (I-1). */
+export interface Readability {
+  /** Principals who may read the source now. */
+  readers: ReadonlySet<string>;
+  /** A release record (house-scope decision, released publication) that covers the audience room. */
+  releaseCoversAudience?: boolean;
+}
+
+export interface HistoryMessage extends Readability {
+  id: string;
+  authorName: string;
+  authorKind: 'user' | 'agent' | 'external_agent' | 'system';
+  body: string;
+}
+
+export interface DecisionHead extends Readability {
+  revisionId: string;
+  revNo: number;
+  key: string;
+  value: string;
+  rationale: string;
+}
+
+/** Everything the compiler reads, loaded by the caller; `compile` does no I/O. */
+export interface CompileSnapshot {
+  /** Every principal who can read the audience room, plus the run's agent and acting-for person. */
+  audiencePrincipalIds: readonly string[];
+  tokenBudget: number;
+  definition: { id: string; version: number; systemPrompt: string; direction: string };
+  actingFor: { id: string; displayName: string };
+  readOnly: boolean;
+  toolGrant: readonly string[];
+  /** The message that activated the run; its room is the audience room (or the Home). */
+  trigger: HistoryMessage;
+  decisions: readonly DecisionHead[];
+  /** Oldest first, trigger excluded. */
+  history: readonly HistoryMessage[];
+}
+
+/** One rendered piece of a section. A piece with a `src` is a manifest source and passes I-1. */
+export interface Item extends Partial<Readability> {
+  src?: SourceRef;
+  text: string;
+  untrusted?: boolean;
+}
+
+export interface Section {
+  name: string;
+  title: string;
+  /** Pinned sections are never truncated; overflow fails the run with `context_overflow`. */
+  pinned: boolean;
+  build(snapshot: CompileSnapshot): Item[];
+}
+
+export interface ManifestSource extends SourceRef {
+  reason: string;
+}
+
+export type CompileResult =
+  | {
+      ok: true;
+      context: string;
+      digest: Buffer;
+      sources: ManifestSource[];
+      decisionRevisionIds: string[];
+      tokenBudget: number;
+    }
+  | { ok: false; error: 'context_overflow' };

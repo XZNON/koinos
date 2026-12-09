@@ -1,3 +1,9 @@
+import {
+  loadAgentTemplates,
+  setAgentTemplates,
+  syncAgentDefinitions,
+  DEFAULT_AGENTS_DIR,
+} from '@koinos/core';
 import { createDb } from '@koinos/db';
 import { parseEnv } from './env.js';
 import { buildServer } from './server.js';
@@ -6,6 +12,10 @@ import { staticDirIfBuilt } from './static.js';
 async function main(): Promise<void> {
   const env = parseEnv(process.env);
   const handle = createDb(env.databaseUrl);
+  // Agent definitions come from config/agents/*.yaml; a changed file adds a version (V1-15).
+  const templates = loadAgentTemplates(DEFAULT_AGENTS_DIR);
+  setAgentTemplates(templates);
+  await syncAgentDefinitions(handle.db, templates);
   const app = await buildServer({
     handle,
     publicOrigin: env.publicOrigin,

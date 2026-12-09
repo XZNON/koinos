@@ -31,6 +31,17 @@ export type SubjectKind = z.infer<typeof SubjectKind>;
  */
 export const EVENT_KINDS = [
   'message.created',
+  'reply_request.queued',
+  'reply_request.running',
+  'reply_request.answered',
+  'reply_request.declined',
+  'reply_request.failed',
+  'reply_request.cancelled',
+  'run.starting',
+  'run.running',
+  'run.completed',
+  'run.failed',
+  'run.stopped',
   'task.status_changed',
   'attempt.late_result',
   'hold.cleared',

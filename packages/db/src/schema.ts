@@ -289,6 +289,7 @@ export interface Judgment {
 
 export interface Manifest {
   audience_principal_ids: string[];
+  context: Generated<string>;
   created_at: Generated<Timestamp>;
   decision_revision_ids: Generated<string[]>;
   digest: Buffer;
@@ -300,6 +301,7 @@ export interface Manifest {
 }
 
 export interface Message {
+  about_room_id: string | null;
   addressed_ids: Generated<string[]>;
   author_principal_id: string;
   body: string;

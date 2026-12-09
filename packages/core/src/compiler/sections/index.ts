@@ -1,0 +1,13 @@
+// Append-only registry (11, shared-file rules): each slice adds its section in 08 §2 order.
+import type { Section } from '../types.js';
+import { decisionsSection } from './decisions.js';
+import { directionSection } from './direction.js';
+import { frameSection } from './frame.js';
+import { historySection } from './history.js';
+
+export const SECTIONS: readonly Section[] = [
+  directionSection,
+  frameSection,
+  decisionsSection,
+  historySection,
+];

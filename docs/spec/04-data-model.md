@@ -95,7 +95,7 @@ CREATE TABLE event (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT 
 CREATE TABLE message (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NULL, room_id uuid NOT NULL, seq bigint NOT NULL,
   author_principal_id uuid NOT NULL, real_principal_id uuid NOT NULL, thread_root_id uuid REFERENCES message,
   reply_to_id uuid REFERENCES message, body text NOT NULL, addressed_ids uuid[] NOT NULL DEFAULT '{}',
-  run_id uuid, publication_id uuid, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (room_id, seq), FOREIGN KEY (workspace_id, room_id) REFERENCES room (workspace_id, id),
+  run_id uuid, publication_id uuid, about_room_id uuid, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (room_id, seq), FOREIGN KEY (workspace_id, room_id) REFERENCES room (workspace_id, id),
   FOREIGN KEY (workspace_id, author_principal_id) REFERENCES principal (workspace_id, id), CHECK (cardinality(addressed_ids) <= 3));
 -- Durable activation of one agent by one message. Processed in arrival order; one running per agent per room.
 CREATE TABLE reply_request (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NULL, room_id uuid NOT NULL,
@@ -158,7 +158,7 @@ CREATE TABLE run (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NU
 -- What was compiled into a run, and why; sources = [{kind, id, revision, reason}]. Doubles as the watcher's dependency index.
 CREATE TABLE manifest (run_id uuid PRIMARY KEY REFERENCES run, workspace_id uuid NOT NULL, audience_principal_ids uuid[] NOT NULL, sources jsonb NOT NULL,
   decision_revision_ids uuid[] NOT NULL DEFAULT '{}', publication_ids uuid[] NOT NULL DEFAULT '{}',
-  digest bytea NOT NULL, token_budget int NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+  digest bytea NOT NULL, context text NOT NULL, token_budget int NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX manifest_decisions_gin ON manifest USING gin (decision_revision_ids);
 ```
 

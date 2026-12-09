@@ -4,3 +4,8 @@ export {
   type MemberWithHome,
   type MemberWithHomeOptions,
 } from './member-with-home.js';
+export {
+  roomWithMaster,
+  type RoomWithMaster,
+  type RoomWithMasterOptions,
+} from './room-with-master.js';
