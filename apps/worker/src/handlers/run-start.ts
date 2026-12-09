@@ -1,0 +1,99 @@
+import { claimRun, endRun, type Supervisor, type SupervisorExit } from '@koinos/core';
+import type { RunError } from '@koinos/contracts';
+import type { Db } from '@koinos/db';
+import type { JobHandler } from './index.js';
+import type { Slots } from '../supervisor/slots.js';
+import { triggerPrompt } from '../supervisor/trigger-prompt.js';
+
+export interface RunStartDeps {
+  supervisor: Supervisor;
+  slots: Slots;
+  wallClockSeconds: number;
+  /** Compile budget of a model route (`context_tokens`); undefined uses the default. */
+  contextTokens: (route: string) => number | undefined;
+  /** Route of the run's agent definition. */
+  routeOf: (db: Db, runId: string) => Promise<string>;
+  log?: (line: string, fields: Record<string, unknown>) => void;
+  /** Runs supervised in the background; tests await these. */
+  inflight: Set<Promise<void>>;
+}
+
+/** How the supervisor's result ends the run (08 §3 step 6). */
+export function outcomeOf(exit: SupervisorExit): {
+  outcome: 'completed' | 'failed';
+  error?: RunError;
+} | null {
+  if (exit.reason === 'revoked') return null; // already ended by whoever revoked the token
+  if (exit.reason === 'start_timeout') return { outcome: 'failed', error: 'start_timeout' };
+  if (exit.reason === 'wall_clock') return { outcome: 'failed', error: 'wall_clock' };
+  if (exit.code === 0) return { outcome: 'completed' };
+  return { outcome: 'failed', error: 'nonzero_exit' };
+}
+
+/**
+ * `run.start`: claims the run (token, context, manifest), then hands it to the supervisor in the
+ * background and returns, so the loop keeps claiming and the watchdog can run. The job completes in
+ * the claim transaction. With no free slot the job goes back to the queue without using an attempt.
+ */
+export function runStartHandler(deps: RunStartDeps): JobHandler {
+  return async ({ db, job }) => {
+    const payload = job.payload as { runId?: string } | null;
+    const runId = payload?.runId;
+    if (!runId) throw new Error('run.start payload has no runId');
+    if (deps.slots.free <= 0) {
+      await db
+        .updateTable('job')
+        .set({
+          state: 'queued',
+          attempts: Math.max(0, job.attempts - 1),
+          locked_until: null,
+          run_at: new Date(Date.now() + 2_000),
+        })
+        .where('id', '=', job.id)
+        .where('state', '=', 'claimed')
+        .execute();
+      return;
+    }
+    const route = await deps.routeOf(db, runId);
+    const claimed = await claimRun(db, runId, {
+      wallClockSeconds: deps.wallClockSeconds,
+      job,
+      ...(deps.contextTokens(route) ? { tokenBudget: deps.contextTokens(route) } : {}),
+    });
+    if (claimed.status !== 'claimed') return;
+    const trigger = await db
+      .selectFrom('run as r')
+      .innerJoin('reply_request as q', 'q.id', 'r.reply_request_id')
+      .innerJoin('message as m', 'm.id', 'q.message_id')
+      .select('m.body')
+      .where('r.id', '=', runId)
+      .executeTakeFirst();
+    const task = (async () => {
+      try {
+        const exit = await deps.supervisor.run({
+          runId,
+          token: claimed.token,
+          context: claimed.context,
+          modelRoute: claimed.modelRoute,
+          triggerPrompt: triggerPrompt(trigger?.body ?? ''),
+        });
+        const ending = outcomeOf(exit);
+        if (ending) {
+          await endRun(db, {
+            runId,
+            outcome: ending.outcome,
+            ...(ending.error ? { error: ending.error } : {}),
+          });
+        }
+      } catch (err) {
+        deps.log?.('run supervision failed', {
+          runId,
+          error: err instanceof Error ? err.name : 'error',
+        });
+        await endRun(db, { runId, outcome: 'failed', error: 'nonzero_exit' });
+      }
+    })();
+    deps.inflight.add(task);
+    void task.finally(() => deps.inflight.delete(task));
+  };
+}

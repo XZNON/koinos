@@ -8,6 +8,9 @@
       "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./web-app": {
+      "source": "./src/web-app.ts"
     }
   },
   "scripts": {
@@ -16,7 +19,10 @@
   },
   "dependencies": {
     "@koinos/contracts": "workspace:*",
+    "@koinos/core": "workspace:*",
     "@koinos/db": "workspace:*",
+    "@koinos/gateway": "workspace:*",
+    "@koinos/web": "workspace:*",
     "jose": "6.3.1",
     "kysely": "0.29.9"
   }

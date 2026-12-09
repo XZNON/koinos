@@ -5,6 +5,7 @@ import {
   DEFAULT_AGENTS_DIR,
 } from '@koinos/core';
 import { createDb } from '@koinos/db';
+import { loadModelsConfig } from '@koinos/gateway';
 import { remoteKeyResolver } from './auth/fit.js';
 import { parseEnv } from './env.js';
 import { buildServer } from './server.js';
@@ -17,8 +18,11 @@ async function main(): Promise<void> {
   const templates = loadAgentTemplates(DEFAULT_AGENTS_DIR);
   setAgentTemplates(templates);
   await syncAgentDefinitions(handle.db, templates);
+  // Boot fails, naming the variable, when a configured route has no provider key.
+  const models = loadModelsConfig(env.modelsConfigPath);
   const app = await buildServer({
     handle,
+    models,
     publicOrigin: env.publicOrigin,
     cookieSecure: env.cookieSecure,
     logLevel: env.logLevel,
