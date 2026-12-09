@@ -50,7 +50,7 @@ Each transition is one database transaction that also writes its `event` row, no
 | Run outcome | Attempt | Next |
 | --- | --- | --- |
 | `completed` after `report` (attempt already `ended(completed)`), or after `request_input` / leaving an open `ask` or child (task `waiting`) | not ended by the run's outcome | per Task table |
-| `completed` without any of those (`no_result`); `failed` with `nonzero_exit`, `start_timeout`, `context_overflow`, `wall_clock`, `budget` (the run's own budget), `stream_error` (provider failed after streaming began), `worker_restart` | ends `failed` | Q-12 automatic restart once (INV-20) |
+| `failed` with `no_result` (exit 0 without any of those), `nonzero_exit`, `start_timeout`, `context_overflow`, `wall_clock`, `budget` (the run's own budget), `stream_error` (provider failed after streaming began), `worker_restart` | ends `failed` | Q-12 automatic restart once (INV-20) |
 | `stopped` (stop confirmed) | ends `stopped` | waits for explicit `restart` |
 | `failed` with `superseded` (claim guard failed: attempt no longer current, or reply request cancelled) | unchanged | nothing; the current attempt has its own run |
 | `failed` with `provider_unavailable` (pause outlasted `pause_max_seconds`) | unchanged, `restart_count` unchanged | new run on the same attempt at +60 s ([08](08-runtime.md) §3) |
