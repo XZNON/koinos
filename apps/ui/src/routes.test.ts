@@ -10,6 +10,7 @@ describe('route tables', () => {
     const forge = paths('forge');
     for (const path of STANDALONE_ONLY) expect(forge).not.toContain(path);
     expect(forge).toContain('/home');
+    expect(forge).toContain('/settings');
     expect(forge).toContain('/rooms/:roomId');
   });
 
@@ -17,6 +18,7 @@ describe('route tables', () => {
     const standalone = paths('standalone');
     expect(standalone).toContain('/login');
     expect(standalone).toContain('/invite');
+    expect(standalone).toContain('/link');
   });
 
   it('does not leak the flag into the router config', () => {

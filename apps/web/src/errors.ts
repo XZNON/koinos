@@ -36,6 +36,10 @@ export function registerErrorHandling(app: FastifyInstance): void {
         .send(envelope(err.code, err.message));
     }
     if (isKoinosError(err)) {
+      const wait = err.details?.retryAfterSeconds;
+      if (err.code === 'rate_limited' && typeof wait === 'number') {
+        void reply.header('Retry-After', String(wait));
+      }
       return reply.code(err.httpStatus).send(envelope(err.code, err.message, err.details));
     }
     if (err instanceof ZodError) {

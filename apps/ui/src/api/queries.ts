@@ -108,3 +108,18 @@ export function usePostMessage(roomId: string) {
     },
   });
 }
+
+/**
+ * One Jira issue read under the viewer's own authority (09 §3.1). The result is held in memory
+ * only for the current view and never persisted.
+ */
+export function useJiraIssue(key: string) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: ['jira-issue', key] as const,
+    queryFn: () => client.jiraIssue(key),
+    retry: false,
+    refetchOnWindowFocus: false,
+    gcTime: 0,
+  });
+}

@@ -1,4 +1,6 @@
+import { createJiraConnector } from '@koinos/connectors';
 import {
+  connectorRegistry,
   loadAgentTemplates,
   setAgentTemplates,
   syncAgentDefinitions,
@@ -23,6 +25,7 @@ async function main(): Promise<void> {
     cookieSecure: env.cookieSecure,
     logLevel: env.logLevel,
     staticDir: staticDirIfBuilt(),
+    connectors: connectorRegistry([createJiraConnector()]),
     ...(env.forgeAppId
       ? { forge: { appId: env.forgeAppId, keys: remoteKeyResolver(env.forgeJwksUrl) } }
       : {}),
