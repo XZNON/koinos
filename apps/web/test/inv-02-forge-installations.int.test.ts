@@ -1,3 +1,4 @@
+import { TEST_APP_ID, createFitSigner, startFakeJira } from '@koinos/testkit';
 import { forgeInstallationPair } from '@koinos/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startForgeApp, type ForgeTestApp } from './forge-helpers.js';
@@ -6,7 +7,11 @@ import { commandKey, sessionOf } from './helpers.js';
 let s: ForgeTestApp;
 
 beforeAll(async () => {
-  s = await startForgeApp();
+  s = await startForgeApp({
+    signer: await createFitSigner(),
+    jira: await startFakeJira(),
+    appId: TEST_APP_ID,
+  });
 });
 afterAll(async () => {
   await s.close();

@@ -1,3 +1,4 @@
+import { TEST_APP_ID, createFitSigner, startFakeJira } from '@koinos/testkit';
 import { assertNoRowContains, tablesContaining } from '@koinos/testkit';
 import { Writable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -9,15 +10,18 @@ const lines: string[] = [];
 
 beforeAll(async () => {
   // A real logger writing into memory, so redaction is exercised.
-  s = await startForgeApp({
-    logLevel: 'info',
-    logStream: new Writable({
-      write(chunk: Buffer, _enc, cb) {
-        lines.push(chunk.toString());
-        cb();
-      },
-    }),
-  });
+  s = await startForgeApp(
+    { signer: await createFitSigner(), jira: await startFakeJira(), appId: TEST_APP_ID },
+    {
+      logLevel: 'info',
+      logStream: new Writable({
+        write(chunk: Buffer, _enc, cb) {
+          lines.push(chunk.toString());
+          cb();
+        },
+      }),
+    },
+  );
 });
 afterAll(async () => {
   await s.close();

@@ -1,3 +1,4 @@
+import { TEST_APP_ID, createFitSigner, startFakeJira } from '@koinos/testkit';
 import { FORGE_ROUTES } from '@koinos/contracts';
 import { memberWithHome } from '@koinos/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -7,7 +8,11 @@ import { api, commandKey, errorCode, posted, sessionFor, sessionOf, startApp } f
 let s: ForgeTestApp;
 
 beforeAll(async () => {
-  s = await startForgeApp();
+  s = await startForgeApp({
+    signer: await createFitSigner(),
+    jira: await startFakeJira(),
+    appId: TEST_APP_ID,
+  });
 });
 afterAll(async () => {
   await s.close();
@@ -17,7 +22,7 @@ const SESSION = '/api/v1/auth/session';
 
 describe('INV-01 Forge Invocation Tokens', () => {
   it('INV-01 forged, expired, wrong-aud and wrong-iss FITs → 401 with the JSON envelope', async () => {
-    const other = await (await import('@koinos/testkit')).createFitSigner();
+    const other = await createFitSigner();
     const bad = [
       await other.sign(),
       await s.signer.sign({ expiresInSeconds: -60 }),
@@ -118,7 +123,7 @@ describe('INV-01 Forge Invocation Tokens', () => {
 
 describe('Forge lifecycle routes', () => {
   const life = {
-    accountId: null as null,
+    accountId: null,
     installationId: 'inst-life',
     siteUrl: 'https://life.atlassian.net',
     cloudId: 'cloud-life',

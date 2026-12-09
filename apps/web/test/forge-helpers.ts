@@ -54,7 +54,8 @@ export async function startForgeApp(
     t,
   );
   const fit: ForgeTestApp['fit'] = async (method, path, o = {}) => {
-    const accountId = o.fit?.accountId === undefined ? 'account-1' : o.fit.accountId;
+    const given = o.fit?.accountId;
+    const accountId = given === undefined ? 'account-1' : given === null ? null : String(given);
     if (accountId) jira.setMyself(userTokenFor(accountId), `Name of ${accountId}`);
     const token = o.token ?? (await signer.sign({ apiBaseUrl: jira.url, ...o.fit, accountId }));
     const headers: Record<string, string> = { authorization: `Bearer ${token}`, ...o.headers };
