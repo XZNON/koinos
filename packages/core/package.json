@@ -1,0 +1,26 @@
+{
+  "name": "@koinos/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@koinos/contracts": "workspace:*",
+    "@koinos/db": "workspace:*",
+    "@node-rs/argon2": "2.0.2",
+    "kysely": "0.29.9"
+  },
+  "devDependencies": {
+    "@koinos/testkit": "workspace:*"
+  }
+}

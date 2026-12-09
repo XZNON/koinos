@@ -1,0 +1,6 @@
+// Append-only registry of fixtures (11, shared-file rules): each slice adds its own line.
+export {
+  memberWithHome,
+  type MemberWithHome,
+  type MemberWithHomeOptions,
+} from './member-with-home.js';

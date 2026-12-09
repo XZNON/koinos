@@ -80,7 +80,9 @@ function blockFor(basePath, files, denied, extraZones, ignores) {
           ),
         },
       ],
-      'import-x/no-restricted-paths': ['error', { basePath, zones }],
+      ...(zones.length > 0
+        ? { 'import-x/no-restricted-paths': ['error', { basePath, zones }] }
+        : {}),
     },
   };
 }
