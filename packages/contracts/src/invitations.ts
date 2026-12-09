@@ -57,3 +57,16 @@ export const InvitationDto = z.object({
   createdAt: IsoTimestamp,
 });
 export type InvitationDto = z.infer<typeof InvitationDto>;
+
+/**
+ * `POST /invitations` response (201). `link` is the one-time secret: present only in the response
+ * that created the invitation. A replay returns the same metadata without it (DN-1, 06 §Idempotency).
+ */
+export const CreateInvitationResponse = z.object({
+  invitation: InvitationDto,
+  link: z.string().optional(),
+});
+export type CreateInvitationResponse = z.infer<typeof CreateInvitationResponse>;
+
+export const InvitationListDto = z.object({ items: z.array(InvitationDto) });
+export type InvitationListDto = z.infer<typeof InvitationListDto>;

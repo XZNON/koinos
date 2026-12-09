@@ -125,3 +125,23 @@ export { removeMemberCommand, setMemberCommand } from './places/members.js';
 export { listPrincipals } from './places/principals.js';
 export { CONTEXT_PAGE_CHARS, bridgeGet, bridgeReply, runModelRoute } from './runs/bridge.js';
 export type { Db } from '@koinos/db';
+export {
+  CREATE_INVITATION_ROUTE_ID,
+  PASSWORD_RESET_TTL_MS,
+  REVOKE_INVITATION_ROUTE_ID,
+  createInvitationCommand,
+  createPasswordResetByEmail,
+  listInvitations,
+  revokeInvitationCommand,
+} from './places/invitation-admin.js';
+export { acceptPasswordReset } from './places/invitation-kinds/password-reset.js';
+export { listNotifications } from './notifications/read.js';
+export { openNotificationCommand } from './notifications/open.js';
+export { getHome } from './places/home.js';
+export {
+  NOTIFICATION_OPS,
+  SUBJECT_CHECKS,
+  checkNotificationOpen,
+  type NotificationSubject,
+  type SubjectCheck,
+} from './authz/ops/notifications.js';

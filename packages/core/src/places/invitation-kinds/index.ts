@@ -2,7 +2,8 @@ import type { AcceptInvitationBody, InvitationKind } from '@koinos/contracts';
 import type { Db } from '@koinos/db';
 import { KoinosError } from '../../errors.js';
 import { hashLinkToken } from '../link-tokens.js';
-import { acceptMemberInvitation, type AcceptedInvitation } from '../invitations.js';
+import { acceptMemberInvitation, expireIfDue, type AcceptedInvitation } from '../invitations.js';
+import { acceptPasswordReset } from './password-reset.js';
 
 export type AcceptHandler = (db: Db, body: AcceptInvitationBody) => Promise<AcceptedInvitation>;
 
@@ -12,6 +13,7 @@ export type AcceptHandler = (db: Db, body: AcceptInvitationBody) => Promise<Acce
  */
 export const INVITATION_KINDS: Partial<Record<InvitationKind, AcceptHandler>> = {
   member: acceptMemberInvitation,
+  password_reset: acceptPasswordReset,
 };
 
 /** Accepts the invitation behind `body.token` with the handler of its kind. */
@@ -19,6 +21,7 @@ export async function acceptInvitation(
   db: Db,
   body: AcceptInvitationBody,
 ): Promise<AcceptedInvitation> {
+  await expireIfDue(db, hashLinkToken(body.token));
   const inv = await db
     .selectFrom('invitation')
     .select(['kind', 'state', 'expires_at'])
