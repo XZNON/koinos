@@ -1,6 +1,7 @@
 import type { Db } from '@koinos/db';
 import { withTx } from '@koinos/db';
 import { KoinosError } from '../errors.js';
+import { cancelQueuedRuns } from '../runs/end.js';
 import { SYSTEM_PRINCIPAL_NAME } from '../places/workspaces.js';
 
 /** Data of a revoked installation is kept this long; a reinstall inside it restores the workspace (09 §2.2, DN-13). */
@@ -143,9 +144,9 @@ export async function installInstallation(
 
 /**
  * The `uninstalled` trigger: sets `revoked_at` and revokes every sign-in session and PAT of the
- * workspace. Returns false when it was already revoked or unknown (no-op). Queued runs are
- * cancelled by S1's `cancelQueuedRuns`, wired where `core/runs` exists; `unknown` actions keep
- * their reconcile jobs.
+ * workspace, and fails its queued runs and their reply requests with `installation_revoked`
+ * (`cancelQueuedRuns`), all in one transaction. Returns false when it was already revoked or
+ * unknown (no-op). `unknown` actions keep their reconcile jobs.
  */
 export async function revokeInstallation(
   db: Db,
@@ -168,6 +169,7 @@ export async function revokeInstallation(
       .where('workspace_id', '=', row.workspace_id)
       .where('revoked_at', 'is', null)
       .execute();
+    await cancelQueuedRuns(tx, row.workspace_id, 'installation_revoked');
     return true;
   });
 }
