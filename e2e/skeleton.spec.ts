@@ -32,14 +32,14 @@ test('one admin in two browsers sees both messages in server order within 3 s', 
   // Browser B: sign in with the same account (a second auth session).
   await pageB.goto('/login');
   await pageB.getByLabel('Email').fill(email);
-  await pageB.getByLabel('Password').fill(password);
+  await pageB.getByLabel('Password', { exact: true }).fill(password);
   await pageB.getByRole('button', { name: 'Sign in' }).click();
   await expect(pageB).toHaveURL(/\/home$/);
 
   const send = async (page: Page, text: string) => {
-    await page.getByLabel('Message').fill(text);
-    await page.getByRole('button', { name: 'Send' }).click();
-    await expect(page.getByText(text)).toBeVisible();
+    await page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
   };
 
   await send(pageA, 'from A');
