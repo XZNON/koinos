@@ -250,10 +250,31 @@ export function revokeGrantCommand(
         .execute();
       for (const r of orphaned) {
         const wasController = r.controller_principal_id === principalId;
+        const wasLead = r.lead_principal_id === principalId;
+        // Ruling 18: the earliest-added remaining user with a direct row leads; never an agent.
+        const successor = wasLead
+          ? await tx
+              .selectFrom('room_member as m')
+              .innerJoin('principal as p', (j) =>
+                j
+                  .onRef('p.id', '=', 'm.principal_id')
+                  .onRef('p.workspace_id', '=', 'm.workspace_id'),
+              )
+              .select('m.principal_id')
+              .where('m.room_id', '=', r.id)
+              .where('m.access', '=', 'direct')
+              .where('p.kind', '=', 'user')
+              .where('p.status', '=', 'active')
+              .where('m.principal_id', '<>', principalId)
+              .orderBy('m.created_at')
+              .orderBy('m.principal_id')
+              .limit(1)
+              .executeTakeFirst()
+          : undefined;
         await tx
           .updateTable('room')
           .set({
-            ...(r.lead_principal_id === principalId ? { lead_principal_id: null } : {}),
+            ...(wasLead ? { lead_principal_id: successor?.principal_id ?? null } : {}),
             ...(wasController
               ? {
                   controller_principal_id: null,
@@ -272,7 +293,7 @@ export function revokeGrantCommand(
           actorPrincipalId: actor.principalId,
           realPrincipalId: actor.realPrincipalId,
           payload: {
-            ...(r.lead_principal_id === principalId ? { lead: null } : {}),
+            ...(wasLead ? { lead: successor?.principal_id ?? null } : {}),
             ...(wasController ? { controller: null } : {}),
           },
         });

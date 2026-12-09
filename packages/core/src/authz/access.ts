@@ -125,7 +125,10 @@ function decideRoomOp(op: RoomOpName, f: RoomFacts): Verdict {
     const self = f.targetPrincipalId === f.principalId;
     return self || isLead || f.grant?.isAdmin === true ? 'allow' : 'forbidden';
   }
-  return isLead ? 'allow' : 'forbidden';
+  // Ruling 18: while a shared room has no lead, a House admin with direct access manages it.
+  const leadless =
+    f.leadPrincipalId === null && f.roomKind !== 'private' && f.grant?.isAdmin === true;
+  return isLead || leadless ? 'allow' : 'forbidden';
 }
 
 function decideHouseOp(op: HouseOpName, f: HouseFacts): Verdict {
