@@ -18,6 +18,11 @@ export const INVITATION_KINDS: Partial<Record<InvitationKind, AcceptHandler>> = 
   account_link: acceptAccountLink,
 };
 
+/** Link tokens as stored: an 8-character link code is canonical (upper case, aliases resolved); any other token is unchanged. */
+export function canonicalToken(raw: string): string {
+  return normalizeAccountLinkCode(raw) ?? raw;
+}
+
 /** Accepts the invitation behind `body.token` with the handler of its kind. */
 export async function acceptInvitation(
   db: Db,
@@ -28,7 +33,9 @@ export async function acceptInvitation(
   const code = normalizeAccountLinkCode(raw.token);
   const body = code ? { ...raw, token: code } : raw;
   if (code && body.email && linkAttempts.exceeded(body.email)) {
-    throw new KoinosError('rate_limited', 'Too many wrong codes. Try again later.');
+    throw new KoinosError('rate_limited', 'Too many wrong codes. Try again later.', {
+      retryAfterSeconds: linkAttempts.retryAfterSeconds(body.email),
+    });
   }
   const inv = await db
     .selectFrom('invitation')

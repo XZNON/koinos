@@ -8,6 +8,7 @@ import { hashPassword, verifyPassword } from '../auth/password.js';
 import type { Actor } from '../authz/actor.js';
 import { KoinosError } from '../errors.js';
 import { createHome } from './homes.js';
+import { canonicalToken } from './invitation-kinds/index.js';
 import { hashLinkToken, newLinkToken } from './link-tokens.js';
 
 /** Member invitations last 7 days (DN-7). */
@@ -89,7 +90,7 @@ export async function previewInvitation(db: Db, token: string): Promise<Invitati
       'w.name as workspace_name',
       'h.name as house_name',
     ])
-    .where('i.token_hash', '=', hashLinkToken(token))
+    .where('i.token_hash', '=', hashLinkToken(canonicalToken(token)))
     .where('i.state', '=', 'pending')
     .where('i.expires_at', '>', new Date())
     .executeTakeFirst();

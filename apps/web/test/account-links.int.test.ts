@@ -208,5 +208,19 @@ describe('redeeming a link code', () => {
     });
     expect(sixth.status).toBe(429);
     expect(errorCode(sixth)).toBe('rate_limited');
+    const wait = Number(sixth.headers['retry-after']);
+    expect(wait).toBeGreaterThan(3590);
+    expect(wait).toBeLessThanOrEqual(3600);
+  });
+
+  it('preview accepts a lower-case code and Crockford aliases', async () => {
+    const { a } = await forgeInstallationPair(s.t.db);
+    const code = await newCode(fitFor(a));
+    const typed = code.toLowerCase().replace(/0/g, 'o').replace(/1/g, 'l');
+    for (const token of [code, typed]) {
+      const res = await api(s.app, 'POST', '/invitations/preview', { body: { token } });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ kind: 'account_link' });
+    }
   });
 });

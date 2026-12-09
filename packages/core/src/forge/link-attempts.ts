@@ -4,6 +4,8 @@ export const MAX_WRONG_LINK_CODES = 5;
 export interface LinkAttemptLimiter {
   /** True when the account has used up its wrong codes for this hour. */
   exceeded(email: string): boolean;
+  /** Seconds until the oldest counted wrong code leaves the hour window. */
+  retryAfterSeconds(email: string): number;
   recordWrong(email: string): void;
 }
 
@@ -21,6 +23,10 @@ export function createLinkAttemptLimiter(now: () => number = Date.now): LinkAtte
   };
   return {
     exceeded: (email) => recent(email.trim().toLowerCase()).length >= MAX_WRONG_LINK_CODES,
+    retryAfterSeconds(email) {
+      const oldest = recent(email.trim().toLowerCase())[0];
+      return oldest === undefined ? 1 : Math.max(1, Math.ceil((oldest + HOUR_MS - now()) / 1000));
+    },
     recordWrong(email) {
       const key = email.trim().toLowerCase();
       wrong.set(key, [...recent(key), now()]);
