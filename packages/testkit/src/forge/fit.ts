@@ -28,6 +28,8 @@ export interface FitOptions {
   /** Sign with a different key set than the one the signer publishes. */
   signWith?: TestKeyPair;
   alg?: string;
+  /** The invoked module key, as claim app.module.key. */
+  moduleKey?: string;
 }
 
 export interface TestKeyPair {
@@ -75,6 +77,7 @@ export async function createFitSigner(): Promise<FitSigner> {
           installationId: o.installationId ?? 'installation-a',
           apiBaseUrl: o.apiBaseUrl ?? 'http://127.0.0.1:1/ex/jira/cloud-a',
           environment: { id: o.environmentId ?? 'env-1' },
+          ...(o.moduleKey ? { module: { key: o.moduleKey } } : {}),
         },
         context: {
           ...(o.cloudId === null ? {} : { cloudId: o.cloudId ?? 'cloud-a' }),

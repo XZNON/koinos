@@ -9,6 +9,8 @@ export const FitClaims = z.object({
     installationId: z.string().min(1),
     apiBaseUrl: z.string().url(),
     environment: z.object({ id: z.string().min(1).optional() }).optional(),
+    /** The module that was invoked; the exact claim name is confirmed in the live check (L3). */
+    module: z.object({ key: z.string().min(1).optional() }).optional(),
   }),
   context: z
     .object({

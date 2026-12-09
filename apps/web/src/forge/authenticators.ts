@@ -44,7 +44,11 @@ export function forgeAuthenticators(
   deps: ForgeAuthDeps,
 ): Required<Pick<Authenticators, 'fit' | 'forge'>> {
   return {
-    forge: (req) => verifyRequest(deps, req),
+    // /forge/* is for lifecycle and scheduled calls only: a FIT that names a person is a UI call.
+    async forge(req) {
+      const call = await verifyRequest(deps, req);
+      return call && !call.claims.principal ? call : null;
+    },
     async fit(req) {
       const call = await verifyRequest(deps, req);
       const accountId = call?.claims.principal;
