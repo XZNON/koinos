@@ -1,0 +1,11 @@
+node_modules
+dist
+build
+coverage
+pnpm-lock.yaml
+.claude
+docs
+research
+packages/db/src/schema.ts
+playwright-report
+test-results

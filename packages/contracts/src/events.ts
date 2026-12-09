@@ -1,0 +1,55 @@
+import { z } from 'zod';
+import { IsoTimestamp, PrincipalRef, Uuid } from './common.js';
+
+/** `event.subject_kind`: the table or concept an event is about. Append-only. */
+export const SubjectKind = z.enum([
+  'room',
+  'house',
+  'principal',
+  'invitation',
+  'message',
+  'reply_request',
+  'notification',
+  'task',
+  'attempt',
+  'run',
+  'artifact',
+  'decision',
+  'decision_revision',
+  'publication',
+  'action',
+  'hold',
+  'approval',
+  'handoff',
+  'judgment',
+]);
+export type SubjectKind = z.infer<typeof SubjectKind>;
+
+/**
+ * Every `event.kind`, `<subject>.<transition>` (06 §Feed). A closed list: a slice that writes a new
+ * kind appends it here in the same PR (11, shared-file rules). The part before the dot is a SubjectKind.
+ */
+export const EVENT_KINDS = [
+  'message.created',
+  'task.status_changed',
+  'attempt.late_result',
+  'hold.cleared',
+  'judgment.decided',
+  'judgment.dismissed',
+] as const;
+
+export const EventKind = z.enum(EVENT_KINDS);
+export type EventKind = z.infer<typeof EventKind>;
+
+/** One row of the room feed (06 §Feed). `seq` is the plain per-room cursor (Q-13). */
+export const EventDto = z.object({
+  seq: z.number().int().positive(),
+  kind: EventKind,
+  subjectKind: SubjectKind,
+  subjectId: Uuid,
+  actor: PrincipalRef,
+  realPrincipalId: Uuid,
+  payload: z.record(z.string(), z.unknown()),
+  createdAt: IsoTimestamp,
+});
+export type EventDto = z.infer<typeof EventDto>;
