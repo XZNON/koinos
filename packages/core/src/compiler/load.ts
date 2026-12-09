@@ -1,5 +1,5 @@
 import type { Tx } from '@koinos/db';
-import { roomReaders } from '../authz/audience.js';
+import { houseGrantHolders, roomReaders } from '../authz/audience.js';
 import { KoinosError } from '../errors.js';
 import { replyRunGrant } from '../tools/grant.js';
 import type { CompileSnapshot, DecisionHead, HistoryMessage } from './types.js';
@@ -128,6 +128,17 @@ export async function loadSnapshot(
     )
     .orderBy('r.created_at')
     .execute();
+  const decisionRooms = [...new Set(heads.map((h) => h.room_id))];
+  const roomRead = await roomReaders(tx, decisionRooms);
+  const holders = room.house_id ? await houseGrantHolders(tx, room.house_id) : new Set<string>();
+  const decisionReaders = new Map(
+    heads.map((h) => [
+      h.room_id,
+      h.release_scope === 'house'
+        ? new Set([...(roomRead.get(h.room_id) ?? []), ...holders])
+        : (roomRead.get(h.room_id) ?? new Set<string>()),
+    ]),
+  );
   const decisions: DecisionHead[] = heads
     .sort((a, b) => Number(b.room_id === room.id) - Number(a.room_id === room.id))
     .map((h) => ({
@@ -136,8 +147,8 @@ export async function loadSnapshot(
       key: h.key,
       value: h.value,
       rationale: h.rationale,
-      readers: h.room_id === room.id ? readers : new Set<string>(),
-      releaseCoversAudience: h.room_id !== room.id && h.release_scope === 'house',
+      // Real readers (I-1): a house-scope decision is readable by its room's readers and House grant holders.
+      readers: decisionReaders.get(h.room_id) ?? new Set<string>(),
     }));
 
   const isMaster = room.master_agent_id === run.agent_principal_id;

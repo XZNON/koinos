@@ -50,23 +50,20 @@ describe('compile', () => {
     expect(ids(r)).not.toContain('m-almost');
   });
 
-  it('INV-05 a release record covering the audience is included without reader rows', () => {
-    const r = compile(
-      snapshot({
-        decisions: [
-          {
-            revisionId: 'dr-1',
-            revNo: 2,
-            key: 'launch',
-            value: 'May',
-            rationale: '',
-            readers: readers(),
-            releaseCoversAudience: true,
-          },
-        ],
-      }),
+  it('INV-05 a house-scope decision is not compiled for an audience member outside the House', () => {
+    const decision = (readerIds: string[]) => ({
+      revisionId: 'dr-1',
+      revNo: 2,
+      key: 'launch',
+      value: 'May',
+      rationale: '',
+      readers: readers(...readerIds),
+    });
+    // p2 is a private-room member with no House grant: not a reader.
+    expect(ids(compile(snapshot({ decisions: [decision(['p1', 'agent'])] })))).not.toContain(
+      'dr-1',
     );
-    expect(ids(r)).toContain('dr-1');
+    expect(ids(compile(snapshot({ decisions: [decision(CHECKOUT)] })))).toContain('dr-1');
   });
 
   it('INV-06 a Home run compiles only the owner’s Home', () => {

@@ -8,6 +8,7 @@ import { appendEvent } from '../feed/append.js';
 import { principalRefs } from '../places/principals.js';
 import { authorizeRoom } from '../places/rooms.js';
 import { startNextForPair } from '../runs/create.js';
+import { endRunInTx } from '../runs/end.js';
 import type { Activation } from './router.js';
 
 export type ReplyRequestRow = Selectable<DB['reply_request']>;
@@ -143,23 +144,21 @@ export function cancelReplyRequestCommand(
       if (row.state !== 'queued') {
         throw new KoinosError('conflict', 'Only a queued request can be cancelled');
       }
+      const queuedRun = await tx
+        .selectFrom('run')
+        .select('id')
+        .where('reply_request_id', '=', id)
+        .where('state', '=', 'queued')
+        .executeTakeFirst();
       const cancelled = await tx
         .updateTable('reply_request')
         .set({ state: 'cancelled' })
         .where('id', '=', id)
         .returningAll()
         .executeTakeFirstOrThrow();
-      await tx
-        .updateTable('run')
-        .set({
-          state: 'failed',
-          error: 'superseded',
-          token_revoked_at: new Date(),
-          ended_at: new Date(),
-        })
-        .where('reply_request_id', '=', id)
-        .where('state', '=', 'queued')
-        .execute();
+      // The run ends in this transaction with its own run.failed event (INV-23).
+      if (queuedRun)
+        await endRunInTx(tx, { runId: queuedRun.id, outcome: 'failed', error: 'superseded' });
       await emitReplyRequestEvent(tx, cancelled, actor.principalId, actor.realPrincipalId);
       await startNextForPair(tx, row.room_id, row.agent_principal_id);
       const [dto] = await replyRequestDtos(tx, actor.workspaceId, [cancelled]);

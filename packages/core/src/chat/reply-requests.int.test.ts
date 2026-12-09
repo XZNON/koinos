@@ -173,6 +173,17 @@ describe('reply requests', () => {
       .executeTakeFirstOrThrow();
     expect(run).toMatchObject({ state: 'failed', error: 'superseded' });
     expect(run.token_revoked_at).not.toBeNull();
+    const kinds = await t.db
+      .selectFrom('event')
+      .select('kind')
+      .where('subject_id', 'in', [run.id, id])
+      .orderBy('seq')
+      .execute();
+    expect(kinds.map((e) => e.kind)).toEqual([
+      'reply_request.queued',
+      'run.failed',
+      'reply_request.cancelled',
+    ]);
   });
 
   it('retry of a failed request → a new request; a request that is not failed → conflict', async () => {

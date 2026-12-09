@@ -58,3 +58,13 @@ export async function allMayRead(
   const readers = (await roomReaders(db, [source.roomId])).get(source.roomId) ?? new Set();
   return principalIds.every((p) => readers.has(p));
 }
+
+/** Principals holding a grant on a House (full or explicit): the readers of its house-scope decisions. */
+export async function houseGrantHolders(db: Db, houseId: string): Promise<Set<string>> {
+  const rows = await db
+    .selectFrom('house_grant')
+    .select('principal_id')
+    .where('house_id', '=', houseId)
+    .execute();
+  return new Set(rows.map((r) => r.principal_id));
+}
