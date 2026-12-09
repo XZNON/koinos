@@ -49,6 +49,19 @@ export interface ApiClient {
   postMessage(roomId: string, body: PostMessageInput): Promise<PostMessageResponse>;
 }
 
+/** What a transport hands back: enough to tell success from the error envelope. */
+export interface TransportResponse {
+  status: number;
+  json(): Promise<unknown>;
+}
+
+/** Carries one request. `fetch` and Forge `invokeRemote` each provide one (02). */
+export type Transport = (
+  method: 'GET' | 'POST',
+  path: string,
+  body?: unknown,
+) => Promise<TransportResponse>;
+
 export interface FetchClientOptions {
   baseUrl?: string;
   fetch?: typeof fetch;
@@ -57,23 +70,29 @@ export interface FetchClientOptions {
 export function createFetchClient(options: FetchClientOptions = {}): ApiClient {
   const baseUrl = options.baseUrl ?? '/api/v1';
   const doFetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
+  return createClient((method, path, body) => {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (method !== 'GET') headers['X-Koinos-Csrf'] = '1';
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    return doFetch(`${baseUrl}${path}`, {
+      method,
+      credentials: 'include',
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  });
+}
 
+/** The route table over any transport; paths are relative to `/api/v1` (06). */
+export function createClient(transport: Transport): ApiClient {
   async function request<T>(
     method: 'GET' | 'POST',
     path: string,
     schema: Parser<T> | null,
     body?: unknown,
   ): Promise<T> {
-    const headers: Record<string, string> = { Accept: 'application/json' };
-    if (method !== 'GET') headers['X-Koinos-Csrf'] = '1';
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
-    const response = await doFetch(`${baseUrl}${path}`, {
-      method,
-      credentials: 'include',
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    if (!response.ok) throw await toApiError(response);
+    const response = await transport(method, path, body);
+    if (!(response.status >= 200 && response.status < 300)) throw await toApiError(response);
     if (schema === null) return undefined as T;
     return schema.parse(await response.json());
   }
@@ -111,7 +130,7 @@ export function createFetchClient(options: FetchClientOptions = {}): ApiClient {
   };
 }
 
-async function toApiError(response: Response): Promise<ApiError> {
+async function toApiError(response: TransportResponse): Promise<ApiError> {
   let parsed: ReturnType<typeof ErrorEnvelope.safeParse> | null = null;
   try {
     parsed = ErrorEnvelope.safeParse(await response.json());

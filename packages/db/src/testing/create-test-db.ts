@@ -82,11 +82,19 @@ export async function createTestDb(options: { migrated?: boolean } = {}): Promis
   const pool = process.env.VITEST_POOL_ID ?? '0';
   const name = `koinos_test_w${pool}_${process.pid}_${counter}_${randomBytes(3).toString('hex')}`;
   await withAdmin(async (c) => {
-    await c.query(
-      migrated
-        ? `CREATE DATABASE ${ident(name)} TEMPLATE ${ident(template as string)}`
-        : `CREATE DATABASE ${ident(name)}`,
-    );
+    const sql = migrated
+      ? `CREATE DATABASE ${ident(name)} TEMPLATE ${ident(template as string)}`
+      : `CREATE DATABASE ${ident(name)}`;
+    // Cloning needs no other session on the template (55006); wait for a closing one like dropDatabase.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await c.query(sql);
+        return;
+      } catch (err) {
+        if ((err as { code?: string }).code !== '55006' || attempt >= 50) throw err;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
   });
   const url = urlForDatabase(adminUrl(), name);
   const handle = createDb(url);

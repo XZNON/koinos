@@ -3,6 +3,7 @@ import { Navigate, NavLink, Outlet, useNavigate } from 'react-router';
 import { useApiClient } from '../api/context.js';
 import { useSession } from '../api/queries.js';
 import { ApiError } from '../api/client.js';
+import { isForge } from '../lib/runtime.js';
 
 /** Signed-in frame (10 §1): workspace name, left nav with Home, sign out. */
 export function Shell() {
@@ -21,6 +22,8 @@ export function Shell() {
   if (session.isPending) return <p className="p-6 text-sm text-gray-500">Loading…</p>;
   if (session.isError) {
     if (session.error instanceof ApiError && session.error.code === 'unauthenticated') {
+      // Forge has no sign-in screen (10 §6): the FIT is the sign-in.
+      if (isForge) return <p className="p-6 text-sm text-red-700">Not found or no access</p>;
       return <Navigate to="/login" replace />;
     }
     return <p className="p-6 text-sm text-red-700">Could not reach Koinos. Reload to retry.</p>;
@@ -32,14 +35,16 @@ export function Shell() {
         <span className="font-semibold">{session.data.workspace.name}</span>
         <span className="flex items-center gap-3 text-sm">
           {session.data.actor.displayName}
-          <button
-            type="button"
-            className="underline disabled:opacity-50"
-            disabled={signOut.isPending}
-            onClick={() => signOut.mutate()}
-          >
-            Sign out
-          </button>
+          {!isForge && (
+            <button
+              type="button"
+              className="underline disabled:opacity-50"
+              disabled={signOut.isPending}
+              onClick={() => signOut.mutate()}
+            >
+              Sign out
+            </button>
+          )}
         </span>
       </header>
       <div className="flex min-h-0 flex-1">

@@ -1,4 +1,4 @@
-import { memberWithHome } from '@koinos/testkit';
+import { roomWithMaster } from '@koinos/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   api,
@@ -17,9 +17,10 @@ let session: string;
 
 beforeAll(async () => {
   s = await startApp();
-  const me = await memberWithHome(s.t.db);
-  room = me.homeRoomId;
-  session = await sessionFor(s.t, me);
+  // A shared room: an unaddressed message there activates nobody, so the feed holds messages only.
+  const fixture = await roomWithMaster(s.t.db);
+  room = fixture.roomId;
+  session = await sessionFor(s.t, fixture.person);
   for (const text of ['one', 'two', 'three']) {
     await api(s.app, 'POST', `/rooms/${room}/messages`, {
       session,
