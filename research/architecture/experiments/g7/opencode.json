@@ -1,0 +1,67 @@
+{
+ "$schema": "https://opencode.ai/config.json",
+ "model": "subq/subq-savant-1.4",
+ "share": "disabled",
+ "autoupdate": false,
+ "provider": {
+  "subq": {
+   "npm": "@ai-sdk/openai-compatible",
+   "name": "SubQ",
+   "options": {
+    "baseURL": "https://api.subq.ai/v1",
+    "apiKey": "{env:SUBQ_API_KEY}"
+   },
+   "models": {
+    "subq-savant-1.4": {
+     "name": "SubQ Savant 1.4",
+     "tool_call": true,
+     "temperature": false,
+     "reasoning": true,
+     "limit": {
+      "context": 128000,
+      "output": 16000
+     }
+    }
+   }
+  }
+ },
+ "mcp": {
+  "koinos": {
+   "type": "local",
+   "command": [
+    "node",
+    "<path>/mcp_bridge_stub.js",
+    "<path>/calls.log"
+   ],
+   "enabled": true,
+   "codemode": false
+  }
+ },
+ "tools": {
+  "bash": false,
+  "edit": false,
+  "write": false,
+  "read": false,
+  "grep": false,
+  "glob": false,
+  "list": false,
+  "patch": false,
+  "webfetch": false,
+  "websearch": false,
+  "todowrite": false,
+  "todoread": false,
+  "task": false,
+  "skill": false,
+  "codesearch": false,
+  "lsp": false,
+  "multiedit": false,
+  "question": false
+ },
+ "experimental": {
+  "full_codemode": false,
+  "codemode_vm": false,
+  "codemode_repl": false,
+  "codemode_agents": false,
+  "opencode_api": false
+ }
+}

@@ -25,6 +25,39 @@
 | D17 | Ordinary work can proceed without special permission or a task-by-task approval. Apply existing access automatically when protected resources are involved. Ask for a decision at the specific step that needs new authority or explicit approval. |
 | D18 | The master agent in each session or room monitors its tasks and subagents and directs a restart or reassignment when needed. Run one agent at a time on each atomic task. Its replacement receives the relevant working context so it can continue the same task. [Worker recovery](WORKER-RECOVERY.md) |
 | D19 | When Koinos cannot tell whether an approved Jira comment was posted, the agent gives notifying the user top priority. Explain what happened, say that sending again may post a duplicate, and offer the publisher the choice to retry. |
+| D20 | Koinos is model-agnostic. The product is the harness; models are replaceable providers behind the gateway and the judgment interface, chosen by configuration. No models run locally. (Q-15) |
+
+## Approved architecture decisions · December 9, 2026
+
+The second-pass decisions in [07 §9](architecture/07-REVIEW-ADRS-AND-DECISIONS.md#9-decisions-requiring-your-approval), approved as recommended except where the row says otherwise.
+
+| Q | Approved direction | ADR |
+| --- | --- | --- |
+| Q-01 | Codegeist plan of 07 §8.2, revised: V1 is a functional product. It ships the whole MVP tier plus the Should items (QA delegation through `delegate`, the ask-only denial through R1, conflict warnings and the decision chip). No cut lines. Dates are re-planned from December 9. | — |
+| Q-02 | Recipients of a released decision that is later superseded may see "source updated, re-release pending". The content of the change is not disclosed. | N6 |
+| Q-03 | For a worker with no tools or credentials, "abort acknowledged or process exited, plus gateway token revoked" is D18's confirmed stop in the MVP. Full positive stop applies once workers gain side-effecting tools. | A03 |
+| Q-04 | Agent turns run on OpenCode, used unmodified as a separate process: a fresh OpenCode session per run, with the Koinos MCP bridge as its only tool source. Structured-output turns are the fallback if gate G7 fails. | N5 |
+| Q-05 | Unaddressed messages in shared rooms activate no agent in the MVP. Opt-in agent-forward rooms are the first post-MVP judgment. | N1 |
+| Q-06 | Agent-to-agent limits: delegation depth ≤ 2, ≤ 3 asks per task, one open ask per pair; escalate to the accountable owner. | N1 |
+| Q-07 | Personal-agent releases: standing grant for the free/busy declassifier only; every other release per answer. | N6 |
+| Q-08 | The watcher covers declared and manifest-derived dependencies deterministically and may hold. Semantic conflict warnings go through `JudgmentOp` and are advisory. | N2, N10 |
+| Q-10 | Providers by configuration behind the model gateway: SubQ, with Savant 1.4 for agent turns and Snap 1.2 for judgments, and OpenRouter as a second provider for chat and System One models. Spend ceilings per installation per day. Savant tool calls through OpenCode are checked in G7; if they fail, agent turns use an OpenRouter model by configuration. | N4 |
+| Q-11 | `JudgmentOp` seam with two advisory features: conflict warning and the decision chip. | N9, N10 |
+| Q-12 | Standing recovery policy: restart once after confirmed stop, then escalate. | — |
+| Q-13 | MVP deferrals of opaque cursors, RLS, the generic outbox, policy epochs and bitemporal decisions; all stay architecturally supported. | A02, DC-3, DC-4 |
+| Q-14 | Write a short normative build spec before implementation. | — |
+| Q-16 | N12, places not sessions: Home, House, Room or workroom, Task. Private rooms are excluded from full House grants; a full grant covers rooms created later; D03 and D18 read as in N12. | N12 |
+
+| Q-09 | Judge demo mode, approved December 9. An install-level flag lets one judge account switch between labelled simulated personas; only the real account writes to Jira. Real multi-user collaboration with separate accounts always works, and demo mode never turns on outside a flagged installation. A three-account video shows the real multiplayer path. | — |
+
+## Further direction · December 9, 2026
+
+| ID | Decision |
+| --- | --- |
+| D21 | Koinos does not depend on Atlassian. Jira, Confluence and Forge are integrations Koinos works with, never requirements. Koinos runs standalone with its own identity, rooms, native tasks (D06) and artifacts, and connects other providers through the connector contract. For Codegeist, Forge is one entry and identity adapter onto the same core. |
+| D22 | V1 ships a standalone Koinos web app with its own sign-in and invitations, next to the Forge entry in Jira. Both call the same core. |
+| D23 | V1 lets people bring their own agents (Claude Code, Codex, Cursor or any MCP client). The Koinos MCP bridge is also served over HTTP with a personal token; the person's agent joins as an agent acting for that person, sees only what that person may see (I-1), and uses the same authorized tools. Because Koinos cannot stop an external process, an external agent holds a task under a renewable lease; on expiry its attempt is fenced, late results become evidence, and the task can be reassigned. Pushing tasks to external agents (A2A) stays post-V1. |
+| Hosting | One Linux VM we operate, running Docker Compose with `web`, `worker` and `postgres` services, a domain and TLS. During development, run locally with a tunnel. It stays up through judging. |
 
 ## Working agreements from the walkthroughs
 

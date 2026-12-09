@@ -26,6 +26,8 @@ Koinos is a persistent workspace where humans and agents coordinate real work ac
 | [Worker recovery](WORKER-RECOVERY.md) | How the room master resumes saved work and enforces one agent per atomic task |
 | [Codegeist](CODEGEIST.md) | Forge, Atlassian candidates, submission requirements, and bonus options |
 | [Codegeist handoff feasibility](CODEGEIST-HANDOFF-FEASIBILITY.md) | OpenCode source review, Forge and Jira permissions, and a proposed three-account demo |
+| [Agentic workflow](AGENTIC-WORKFLOW.md) | How we build Koinos: Opus orchestrator, planner/implementer/reviewer subagents, slices, gates and context management, modeled on KnowScroll |
+| [G7 first pass](architecture/experiments/g7/RESULTS.md) | OpenCode on SubQ through a single MCP bridge: tool calling, latency and the Code Mode egress finding |
 | [Open questions](OPEN-QUESTIONS.md) | Risks and decisions the research must resolve |
 | [Original idea](references/idea_AGENTS%282%29.md) | Verbatim uploaded Markdown, including its original proposals and research notes |
 
