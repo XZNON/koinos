@@ -33,12 +33,15 @@ CREATE TABLE auth_session (token_hash bytea PRIMARY KEY, user_account_id uuid NO
   created_at timestamptz NOT NULL DEFAULT now(), last_seen_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL,
   FOREIGN KEY (workspace_id, principal_id) REFERENCES principal (workspace_id, id), FOREIGN KEY (workspace_id, acting_principal_id) REFERENCES principal (workspace_id, id));
 -- One-time link tokens: member invitation, password reset, Forge account link (target_principal_id). Only the hash is stored.
+-- grants_admin: accepting makes the new principal a workspace admin (set by the operator CLI `invite-admin`).
+-- created_by: the inviting principal; CLI-issued invitations use the workspace's `system` principal "Koinos" (created with the workspace).
 CREATE TABLE invitation (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NULL REFERENCES workspace,
   kind text NOT NULL CHECK (kind IN ('member','password_reset','account_link')), token_hash bytea NOT NULL UNIQUE,
   created_by uuid NOT NULL, email text, target_principal_id uuid, house_id uuid, house_level text CHECK (house_level IN ('full','explicit')), room_ids uuid[] NOT NULL DEFAULT '{}',
   state text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','accepted','revoked','expired')),
+  grants_admin boolean NOT NULL DEFAULT false,
   expires_at timestamptz NOT NULL, accepted_by uuid, accepted_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(),
-  CHECK ((kind = 'member') = (target_principal_id IS NULL)), CHECK ((house_id IS NULL) = (house_level IS NULL)));
+  CHECK ((kind = 'member') = (target_principal_id IS NULL)), CHECK ((house_id IS NULL) = (house_level IS NULL)), CHECK (NOT grants_admin OR kind = 'member'));
 -- Bring-your-own agent token (D23), bound to one external_agent principal acting for its user.
 CREATE TABLE personal_access_token (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NULL,
   user_principal_id uuid NOT NULL, agent_principal_id uuid NOT NULL, name text NOT NULL, token_hash bytea NOT NULL UNIQUE,
@@ -212,7 +215,7 @@ CREATE TABLE hold (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT N
   clear_mode text CHECK (clear_mode IN ('mark_ready','backup_clear','clearance_granted','stale_override','revision_updated')),
   cleared_by uuid, clear_reason text, created_at timestamptz NOT NULL DEFAULT now(), cleared_at timestamptz,
   CHECK ((kind = 'clearance') = (publication_id IS NOT NULL)), CHECK ((kind = 'stale') = (decision_revision_id IS NOT NULL)),
-  CHECK ((state = 'cleared') = (clear_mode IS NOT NULL)), CHECK (clear_mode NOT IN ('backup_clear','stale_override') OR length(trim(clear_reason)) > 0));
+  CHECK ((state = 'cleared') = (clear_mode IS NOT NULL)), CHECK (clear_mode NOT IN ('backup_clear','stale_override') OR coalesce(length(trim(clear_reason)), 0) > 0));
 CREATE UNIQUE INDEX hold_one_active_per_source_uq ON hold (action_id, kind, coalesce(publication_id, decision_revision_id, placed_by)) WHERE state = 'active';
 -- Publisher approval of the exact revision, target and audience of one action (D14, D15).
 CREATE TABLE approval (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NULL, action_id uuid NOT NULL REFERENCES action,
@@ -250,4 +253,4 @@ CREATE TABLE job (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid, lane 
 CREATE INDEX job_due_idx ON job (lane, run_at) WHERE state = 'queued';
 ```
 
-Job kinds: `run.start`, `run.watchdog`, `attempt.lease_expiry`, `handoff.expiry`, `judgment.evaluate`, `notification.expire` (lane `worker`); `action.reconcile`, `action.dispatch_timeout` (lane `web`). A claimed job whose `locked_until` passed returns to `queued`.
+Job kinds: `run.start`, `run.watchdog`, `attempt.lease_expiry`, `handoff.expiry`, `judgment.evaluate`, `notification.expire`, `noop` (lane `worker`; the worker heartbeat check, S0); `action.reconcile`, `action.dispatch_timeout` (lane `web`). A claimed job whose `locked_until` passed returns to `queued`.

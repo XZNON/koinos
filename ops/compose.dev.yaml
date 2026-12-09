@@ -1,0 +1,24 @@
+# Local development services (02 Local development). Only PostgreSQL; web, worker and the UI run on the host with `pnpm dev`.
+#   docker compose -f ops/compose.dev.yaml up -d postgres
+# The port is published on the loopback interface only. A natively installed PostgreSQL on 5432 collides with it:
+# stop that service or set KOINOS_DEV_PG_PORT (and the ports in your .env).
+name: koinos-dev
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${KOINOS_DEV_PG_PASSWORD:-koinos}
+      POSTGRES_DB: koinos
+    ports:
+      - '127.0.0.1:${KOINOS_DEV_PG_PORT:-5432}:5432'
+    # The PostgreSQL 18 image keeps PGDATA under /var/lib/postgresql (12 §1).
+    volumes:
+      - pg_data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d koinos']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  pg_data: {}
