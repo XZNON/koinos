@@ -45,6 +45,17 @@ export function registerErrorHandling(app: FastifyInstance): void {
         }),
       );
     }
+    const validation = (err as FastifyError).validation;
+    if (validation) {
+      return reply.code(400).send(
+        envelope('validation_failed', 'The request is not valid', {
+          issues: validation.map((v) => ({
+            path: v.instancePath.replace(/^\//, '').replace(/\//g, '.'),
+            message: v.message ?? 'invalid',
+          })),
+        }),
+      );
+    }
     const status = (err as FastifyError).statusCode;
     if (typeof status === 'number' && status >= 400 && status < 500) {
       return reply.code(400).send(envelope('validation_failed', 'The request could not be read'));

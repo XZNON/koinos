@@ -3,7 +3,7 @@ import type { Db } from '@koinos/db';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { SESSION_COOKIE, SESSION_TTL_MS, cookieOptions, resolveSession } from '../auth/sessions.js';
 import { HttpError } from '../errors.js';
-import type { RateLimiter } from './rate-limit.js';
+import type { Limiters } from './rate-limit.js';
 
 /** Per-route auth mode (06 §Conventions, Auth column). */
 export type AuthMode = 'cookie' | 'fit' | 'either' | 'public';
@@ -65,7 +65,7 @@ export interface AuthPluginOptions {
   authenticators: Authenticators;
   publicOrigin: string;
   cookieSecure: boolean;
-  limiter: RateLimiter;
+  limiters: Limiters;
 }
 
 function emailOf(req: FastifyRequest): string | null {
@@ -110,23 +110,11 @@ export function registerAuth(app: FastifyInstance, opts: AuthPluginOptions): voi
   });
 
   // Step 4 needs the parsed body for the per-email key.
-  app.addHook('preHandler', (req, _reply, done) => {
-    try {
-      const config = req.routeOptions.config;
-      if (config.auth) {
-        if (config.limit === 'auth') {
-          opts.limiter.consume(`ip:${req.ip}`, opts.limiter.authPerMinute);
-          const email = emailOf(req);
-          if (email) opts.limiter.consume(`email:${email}`, opts.limiter.authPerMinute);
-        } else {
-          const key = req.auth ? `principal:${req.auth.actor.realPrincipalId}` : `ip:${req.ip}`;
-          opts.limiter.consume(key, opts.limiter.principalPerMinute);
-        }
-      }
-      done();
-    } catch (err) {
-      done(err as Error);
-    }
+  app.addHook('preHandler', async (req) => {
+    const config = req.routeOptions.config;
+    if (!config.auth) return;
+    if (config.limit === 'auth') await opts.limiters.auth(req, emailOf(req));
+    else await opts.limiters.principal(req);
   });
 }
 

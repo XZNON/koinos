@@ -1,3 +1,5 @@
+import rateLimit from '@fastify/rate-limit';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { HttpError } from '../errors.js';
 
 export interface RateLimits {
@@ -5,53 +7,58 @@ export interface RateLimits {
   authPerMinute: number;
   /** Every other route, per principal. */
   principalPerMinute: number;
-  /** Injectable clock for tests. */
-  now?: () => number;
 }
 
 export const DEFAULT_RATE_LIMITS: RateLimits = { authPerMinute: 10, principalPerMinute: 300 };
 
-const WINDOW_MS = 60_000;
+type Check = (req: FastifyRequest) => Promise<void>;
+
+export interface Limiters {
+  /** Counts the request against its IP and, when the body names one, its email. */
+  auth: (req: FastifyRequest, email: string | null) => Promise<void>;
+  /** Counts the request against the verified principal, or its IP on public routes. */
+  principal: Check;
+}
 
 /**
- * Fixed-window counter in process memory (one web process, 12 §1). Throws `rate_limited` with
- * `Retry-After` once a key exceeds its limit within the window.
+ * Builds the limiters on `@fastify/rate-limit` (in-memory store: one web process, 12 §1). They run
+ * from the auth plugin's `preHandler`, so the parsed body is available for the per-email key. A
+ * request over the limit fails with `rate_limited` and `Retry-After`.
  */
-export class RateLimiter {
-  private readonly hits = new Map<string, { windowStart: number; count: number }>();
+export async function createLimiters(app: FastifyInstance, limits: RateLimits): Promise<Limiters> {
+  await app.register(rateLimit, { global: false, hook: 'preHandler' });
+  const make = (max: number, key: (req: FastifyRequest) => string): Check => {
+    const limit = app.createRateLimit({
+      max,
+      timeWindow: '1 minute',
+      keyGenerator: key,
+    });
+    return async (req) => {
+      const res = await limit(req);
+      // @fastify/rate-limit 11.3.0 reports `isAllowed: false` for requests still under the limit
+      // (it is only true on allow-list hits), so the decision is `isExceeded` or `isBanned`.
+      if (!res.isAllowed && (res.isExceeded || res.isBanned)) {
+        throw new HttpError('rate_limited', 'Too many requests. Try again shortly.', {
+          'Retry-After': String(Math.max(1, res.ttlInSeconds)),
+        });
+      }
+    };
+  };
+  const byIp = make(limits.authPerMinute, (req) => `ip:${req.ip}`);
+  const byEmail = make(limits.authPerMinute, (req) => `email:${emailKey(req)}`);
+  const byPrincipal = make(limits.principalPerMinute, (req) =>
+    req.auth ? `principal:${req.auth.actor.realPrincipalId}` : `ip:${req.ip}`,
+  );
+  return {
+    async auth(req, email) {
+      await byIp(req);
+      if (email) await byEmail(req);
+    },
+    principal: byPrincipal,
+  };
+}
 
-  constructor(private readonly limits: RateLimits) {}
-
-  private now(): number {
-    return (this.limits.now ?? Date.now)();
-  }
-
-  get authPerMinute(): number {
-    return this.limits.authPerMinute;
-  }
-
-  get principalPerMinute(): number {
-    return this.limits.principalPerMinute;
-  }
-
-  consume(key: string, max: number): void {
-    const now = this.now();
-    let entry = this.hits.get(key);
-    if (!entry || now - entry.windowStart >= WINDOW_MS) {
-      entry = { windowStart: now, count: 0 };
-      this.hits.set(key, entry);
-      if (this.hits.size > 10_000) this.sweep(now);
-    }
-    entry.count += 1;
-    if (entry.count > max) {
-      const retryAfter = Math.max(1, Math.ceil((entry.windowStart + WINDOW_MS - now) / 1000));
-      throw new HttpError('rate_limited', 'Too many requests. Try again shortly.', {
-        'Retry-After': String(retryAfter),
-      });
-    }
-  }
-
-  private sweep(now: number): void {
-    for (const [key, e] of this.hits) if (now - e.windowStart >= WINDOW_MS) this.hits.delete(key);
-  }
+function emailKey(req: FastifyRequest): string {
+  const body = req.body as { email?: unknown } | undefined | null;
+  return body && typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
 }

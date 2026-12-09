@@ -1,9 +1,10 @@
 import cookie from '@fastify/cookie';
 import type { DbHandle } from '@koinos/db';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { envelope, registerErrorHandling } from './errors.js';
 import { cookieAuthenticator, registerAuth, type Authenticators } from './plugins/auth.js';
-import { DEFAULT_RATE_LIMITS, RateLimiter, type RateLimits } from './plugins/rate-limit.js';
+import { DEFAULT_RATE_LIMITS, createLimiters, type RateLimits } from './plugins/rate-limit.js';
 import { registerHealth } from './routes/health.js';
 import { API_ROUTES } from './routes/index.js';
 import { registerStatic } from './static.js';
@@ -53,15 +54,19 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     }
   });
 
+  // Routes declare the contracts' zod schemas; failures reach the 06 envelope in the error handler.
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
   registerErrorHandling(app);
   await app.register(cookie);
 
   const { db } = opts.handle;
+  const limiters = await createLimiters(app, opts.rateLimits ?? DEFAULT_RATE_LIMITS);
   registerAuth(app, {
     authenticators: { cookie: cookieAuthenticator(db), fit: opts.fit },
     publicOrigin: opts.publicOrigin,
     cookieSecure: opts.cookieSecure,
-    limiter: new RateLimiter(opts.rateLimits ?? DEFAULT_RATE_LIMITS),
+    limiters,
   });
 
   app.addHook('onResponse', (req, reply, done) => {

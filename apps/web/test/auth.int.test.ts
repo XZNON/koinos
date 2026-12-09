@@ -139,6 +139,22 @@ describe('auth routes', () => {
     });
   });
 
+  it('the default per-principal limit is 300 per minute, with Retry-After on the 301st', async () => {
+    const dflt = await startApp({}, s.t);
+    const me = await memberWithHome(s.t.db);
+    const session = await sessionFor(s.t, me);
+    let last = await api(dflt.app, 'GET', `/rooms/${me.homeRoomId}`, { session });
+    for (let i = 1; i < 300; i++) {
+      last = await api(dflt.app, 'GET', `/rooms/${me.homeRoomId}`, { session });
+    }
+    expect(last.status).toBe(200);
+    const over = await api(dflt.app, 'GET', `/rooms/${me.homeRoomId}`, { session });
+    expect(over.status).toBe(429);
+    expect(errorCode(over)).toBe('rate_limited');
+    expect(Number(over.headers['retry-after'])).toBeGreaterThan(0);
+    await dflt.close();
+  });
+
   it('sliding expiry moves expires_at forward', async () => {
     const me = await memberWithHome(s.t.db);
     const session = await sessionFor(s.t, me);
