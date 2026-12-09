@@ -5,6 +5,7 @@ import { IsoTimestamp, PrincipalRef, Uuid } from './common.js';
 export const SubjectKind = z.enum([
   'room',
   'house',
+  'room_member',
   'principal',
   'invitation',
   'message',
@@ -36,6 +37,10 @@ export const EVENT_KINDS = [
   'hold.cleared',
   'judgment.decided',
   'judgment.dismissed',
+  'room.created',
+  'room.updated',
+  'room_member.set',
+  'room_member.removed',
 ] as const;
 
 export const EventKind = z.enum(EVENT_KINDS);

@@ -47,3 +47,43 @@ export {
   type InstallationClaims,
 } from './forge/installations.js';
 export { resolveForgePrincipal, type FetchDisplayName } from './forge/principals.js';
+export {
+  decideOp,
+  decideRoomAccess,
+  type Facts,
+  type GrantFact,
+  type OpName,
+  type RoomAccessDecision,
+  type RoomFacts,
+  type Verdict,
+} from './authz/access.js';
+export {
+  type HouseOp,
+  type HouseResource,
+  type WorkspaceOp,
+  type WorkspaceResource,
+} from './authz/check.js';
+export { authorizeHouse, loadHouseResource, loadRoomFacts } from './authz/load.js';
+export { listRoomReaders, roomAccessOf, type RoomAccessOf } from './authz/readers.js';
+export { AUTHZ_OPS } from './authz/ops/index.js';
+export {
+  registerAccessLossHook,
+  runAccessLossHooks,
+  type AccessLossEvent,
+  type AccessLossHook,
+} from './places/access-loss-hooks.js';
+export {
+  INVITATION_KINDS,
+  acceptInvitation,
+  type AcceptHandler,
+} from './places/invitation-kinds/index.js';
+export {
+  createHouseCommand,
+  getHouse,
+  listHouses,
+  revokeGrantCommand,
+  setGrantCommand,
+} from './places/houses.js';
+export { buildRoomDto, createRoomCommand, listRooms, updateRoomCommand } from './places/rooms.js';
+export { removeMemberCommand, setMemberCommand } from './places/members.js';
+export { listPrincipals } from './places/principals.js';
