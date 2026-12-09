@@ -8,11 +8,13 @@ import {
   type SetGrantBody,
 } from '@koinos/contracts';
 import type { Db } from '@koinos/db';
+import { sql } from 'kysely';
 import type { Actor } from '../authz/actor.js';
 import { check } from '../authz/check.js';
 import { authorizeHouse } from '../authz/load.js';
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
+import { appendEvent } from '../feed/append.js';
 import { removeRowsSideEffects } from './members.js';
 import { principalRefs } from './principals.js';
 import { listRooms } from './rooms.js';
@@ -232,6 +234,49 @@ export function revokeGrantCommand(
             .returning(['room_id', 'roles'])
             .execute()
         : [];
+      // The revoked principal no longer leads or controls anything in this House.
+      const orphaned = await tx
+        .selectFrom('room')
+        .select(['id', 'lead_principal_id', 'controller_principal_id'])
+        .where('house_id', '=', houseId)
+        .where('workspace_id', '=', actor.workspaceId)
+        .where((eb) =>
+          eb.or([
+            eb('lead_principal_id', '=', principalId),
+            eb('controller_principal_id', '=', principalId),
+          ]),
+        )
+        .forUpdate()
+        .execute();
+      for (const r of orphaned) {
+        const wasController = r.controller_principal_id === principalId;
+        await tx
+          .updateTable('room')
+          .set({
+            ...(r.lead_principal_id === principalId ? { lead_principal_id: null } : {}),
+            ...(wasController
+              ? {
+                  controller_principal_id: null,
+                  control_generation: sql<number>`control_generation + 1`,
+                }
+              : {}),
+          })
+          .where('id', '=', r.id)
+          .execute();
+        await appendEvent(tx, {
+          workspaceId: actor.workspaceId,
+          roomId: r.id,
+          kind: 'room.updated',
+          subjectKind: 'room',
+          subjectId: r.id,
+          actorPrincipalId: actor.principalId,
+          realPrincipalId: actor.realPrincipalId,
+          payload: {
+            ...(r.lead_principal_id === principalId ? { lead: null } : {}),
+            ...(wasController ? { controller: null } : {}),
+          },
+        });
+      }
       await removeRowsSideEffects(
         tx,
         actor,

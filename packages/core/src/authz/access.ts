@@ -102,6 +102,16 @@ export function decideRoomAccess(f: RoomFacts): RoomAccessDecision {
 
 function decideRoomOp(op: RoomOpName, f: RoomFacts): Verdict {
   const { access } = decideRoomAccess(f);
+  // Anyone holding a row may leave, even with `ask_only` access (ruling 17); checked before the
+  // direct-access gate. The lead is refused by the use case with `conflict`.
+  if (
+    op === 'room.members.remove' &&
+    f.roomKind !== 'home' &&
+    f.membership !== null &&
+    f.targetPrincipalId === f.principalId
+  ) {
+    return 'allow';
+  }
   if (access === null) return 'not_found';
   if (op === 'room.ask') return 'allow';
   if (op === 'room.post') return access === 'direct' ? 'allow' : 'forbidden';

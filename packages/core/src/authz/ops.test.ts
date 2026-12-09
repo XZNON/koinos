@@ -104,6 +104,12 @@ describe('DN-6 who may do what', () => {
     expect(decideOp('room.members.remove', room({ targetPrincipalId: 'me' }))).toBe('allow');
   });
 
+  it('room.members.remove: an ask_only row holder may remove themselves, another may not', () => {
+    const ask = room({ membership: 'ask_only', grant: null });
+    expect(decideOp('room.members.remove', { ...ask, targetPrincipalId: 'me' })).toBe('allow');
+    expect(decideOp('room.members.remove', { ...ask, targetPrincipalId: 'x' })).toBe('not_found');
+  });
+
   it('principal.list is open to any authenticated actor', () => {
     expect(
       decideOp('principal.list', {
