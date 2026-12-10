@@ -6,17 +6,20 @@ The web process: the Fastify server (`src/main.ts`, `pnpm dev`) and the operator
 
 `pnpm --filter @koinos/web koinos <command>` in development (reads `.env`); `koinos <command>` in the `web` image.
 
-| Command                                     | Does                                                                                                                                          |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `migrate`                                   | Applies pending migrations under the advisory lock; prints the applied list                                                                   |
-| `create-workspace --name <n>`               | Creates a standalone workspace (DN-2) and its `system` principal "Koinos"; prints the workspace ID                                            |
-| `invite-admin --workspace <id> --email <e>` | Prints `<KOINOS_PUBLIC_URL>/invite#<token>`, valid 7 days. The invitation makes its accepter a workspace admin. Only the token hash is stored |
+| Command                                             | Does                                                                                                                                          |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `migrate`                                           | Applies pending migrations under the advisory lock; prints the applied list                                                                   |
+| `create-workspace --name <n>`                       | Creates a standalone workspace (DN-2) and its `system` principal "Koinos"; prints the workspace ID                                            |
+| `invite-admin --workspace <id> --email <e>`         | Prints `<KOINOS_PUBLIC_URL>/invite#<token>`, valid 7 days. The invitation makes its accepter a workspace admin. Only the token hash is stored |
+| `workspaces`                                        | ID, origin, demo flag, installation, site, created, revoked                                                                                   |
+| `workspace purge --workspace <id> --confirm <name>` | Deletes a workspace whose installation was revoked at least 30 days ago, in one transaction                                                   |
+| `restore-fixup`                                     | After a restore: `dispatching` actions to `unknown`, live runs failed, claimed jobs requeued (12 §5)                                          |
 
 Links and IDs go to stdout only, never to a logger (12 §4). The link is shown once; run the command again for a new one. Exit code is non-zero on any failure. Needs `DATABASE_URL`, and `KOINOS_PUBLIC_URL` for `invite-admin`.
 
 ## Server
 
-`pnpm dev` runs the server on `PORT` (3000) with `.env`; the UI dev server proxies `/api` to it, and `KOINOS_PUBLIC_URL` must be the origin the browser uses (`http://localhost:5173` in dev) because the CSRF check compares `Origin` to it. Boot fails naming any missing variable, never its value.
+`pnpm dev` runs the server on `PORT` (3000) with `.env`; the UI dev server proxies `/api` to it, and `KOINOS_PUBLIC_URL` must be the origin the browser uses (`http://localhost:5173` in dev) because the CSRF check compares `Origin` to it. Boot fails naming any missing variable, never its value. `KOINOS_TRUST_PROXY_HOPS` (default 0) sets how many proxies' `X-Forwarded-For` entries key the per-IP rate limits (1 behind Caddy, 2 behind cloudflared and Caddy); the web image has `koinos` on PATH.
 
 - Routes live in `src/routes/*.ts`, registered in `src/routes/index.ts` (append-only) under `/api/v1`; `/healthz` and `/readyz` sit outside it. Each route declares `config: { auth: 'cookie' | 'fit' | 'either' | 'public' }`.
 - `src/plugins/auth.ts` runs the 06 pipeline steps 1 to 4: authenticate (401), CSRF on mutating methods (`X-Koinos-Csrf: 1` and matching `Origin`), actor, rate limit. `cookie` is implemented; the `fit` authenticator slot is filled from S3a.

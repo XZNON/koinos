@@ -7,7 +7,12 @@ export interface EventLine {
   to?: string;
 }
 
-export type EventRenderer = (event: EventDto, roomId: string) => EventLine | null;
+/** `names` are the display names the viewer may read (room members), by principal id. */
+export type EventRenderer = (
+  event: EventDto,
+  roomId: string,
+  names?: ReadonlyMap<string, string>,
+) => EventLine | null;
 
 const text = (event: EventDto, key: string): string | null => {
   const value = event.payload[key];
@@ -113,6 +118,32 @@ export const EVENT_RENDERERS: Readonly<Record<string, EventRenderer>> = {
     text: 'Clearance was granted',
     to: `/rooms/${roomId}?panel=releases`,
   }),
+  // Ids and states only: no names in the payload, so the line says what happened, not to whom.
+  'handoff.offered': () => ({ text: 'Control was offered', to: '/home' }),
+  'handoff.state_changed': (event, _roomId, names) => {
+    const to = text(event, 'to');
+    if (to === 'accepted') {
+      // A full transfer: name the new lead when the viewer can read the name, else say only that control changed.
+      const who = names?.get(text(event, 'toPrincipalId') ?? '');
+      if (!who) return { text: 'Control changed' };
+      return {
+        text:
+          text(event, 'targetKind') === 'task'
+            ? `${who} now owns a task`
+            : `${who} now leads this room`,
+      };
+    }
+    const lines: Record<string, string> = {
+      active: 'A control lease started',
+      pending_checkpoint: 'A transfer waits for running work',
+      returned: 'Control was returned',
+      revoked: 'Control was taken back',
+      expired: 'A control offer or lease expired',
+      declined: 'A control offer was declined',
+      cancelled: 'A control offer was cancelled',
+    };
+    return to && lines[to] ? { text: lines[to] } : null;
+  },
   'approval.created': (event) => ({
     text: 'A publisher approved a send',
     to: `/actions/${text(event, 'actionId') ?? event.subjectId}`,
@@ -120,6 +151,10 @@ export const EVENT_RENDERERS: Readonly<Record<string, EventRenderer>> = {
 };
 
 /** The inline line for an event, or null when its kind has no renderer. */
-export function renderEvent(event: EventDto, roomId: string): EventLine | null {
-  return EVENT_RENDERERS[event.kind]?.(event, roomId) ?? null;
+export function renderEvent(
+  event: EventDto,
+  roomId: string,
+  names?: ReadonlyMap<string, string>,
+): EventLine | null {
+  return EVENT_RENDERERS[event.kind]?.(event, roomId, names) ?? null;
 }

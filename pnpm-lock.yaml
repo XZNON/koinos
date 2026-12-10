@@ -285,7 +285,11 @@ importers:
         specifier: 0.29.9
         version: 0.29.9
 
-  tooling: {}
+  tooling:
+    devDependencies:
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
 packages:
 

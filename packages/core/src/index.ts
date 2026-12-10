@@ -210,3 +210,11 @@ export { mintPat, hashPat, authenticatePat, PAT_PREFIX, type PatAuth } from './p
 export { createPat, listPats, revokePat } from './pat/commands.js';
 export { patGet, patReply } from './pat/bridge.js';
 export { patSaveDraft, patProposeSend, patProposeDecision } from './pat/bridge-writes.js';
+export { restoreFixup, type RestoreFixupResult } from './ops/restore-fixup.js';
+export {
+  purgeWorkspace,
+  listWorkspaces,
+  PURGE_ORDER,
+  KEPT_TABLES,
+  type WorkspaceRow,
+} from './ops/purge.js';

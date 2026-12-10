@@ -49,6 +49,9 @@ function retiredLines(approvals: readonly ApprovalDto[], ctx: CardContext): stri
   return approvals
     .filter((a) => a.state === 'retired')
     .map((a) => {
+      // D15: a transfer retires every pending approval; the card says so in the words of 10 §4.5.
+      if (a.retiredReason === 'transfer')
+        return 'Approval retired · transfer · needs fresh approval';
       const who = ctx.names?.get(a.publisherId) ?? 'A publisher';
       const why = a.retiredReason ? (RETIRED[a.retiredReason] ?? a.retiredReason) : 'it changed';
       return `${who}'s approval was retired: ${why}.`;

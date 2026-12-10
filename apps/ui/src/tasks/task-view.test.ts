@@ -171,6 +171,7 @@ describe('taskActions', () => {
           restart: false,
           answer: false,
           fail: true,
+          offerControl: false,
         },
       }),
     );

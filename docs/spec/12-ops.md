@@ -9,7 +9,7 @@ name: koinos
 x-logging: &logging { driver: json-file, options: { max-size: 10m, max-file: "5" } }
 services:
   caddy:
-    image: caddy:2-alpine            # pin by digest in the file
+    image: caddy:2-alpine@sha256:<digest>   # pinned by digest in the file
     ports: ["80:80", "443:443"]
     environment: { KOINOS_DOMAIN: "${KOINOS_DOMAIN:?}" }
     volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy_data:/data, caddy_config:/config]
@@ -38,7 +38,7 @@ services:
     restart: unless-stopped
     logging: *logging
   postgres:
-    image: postgres:18-alpine        # pin by digest
+    image: postgres:18-alpine@sha256:<digest>   # pinned by digest
     env_file: ./env/postgres.env
     volumes: [pg_data:/var/lib/postgresql]                      # PostgreSQL 18 image keeps PGDATA under this path
     networks: [internal]             # never published
@@ -51,8 +51,9 @@ networks:
 volumes: { pg_data: {}, caddy_data: {}, caddy_config: {} }
 ```
 
-- `ops/Caddyfile`: one site block `{$KOINOS_DOMAIN}` with matcher `@gw path /gateway/*`, `respond @gw 404` and `reverse_proxy web:3000`. `/gateway` is reachable only from the internal network (worker → `http://web:3000`); `/api/v1`, `/mcp`, `/forge/*` and the SPA are public.
-- Health: `web` `GET /healthz` (process up, no I/O) and `GET /readyz` (database `SELECT 1` and applied migration count equals the count bundled in the image). The worker writes `/tmp/koinos-worker.hb` on every loop iteration (≤ 5 s); healthy if modified within 60 s.
+- Edge modes (one documented setting, not a code fork). **Tunnel mode** (the production default for `koinos.xznon.online`): add `ops/compose.tunnel.yaml`, which replaces `caddy.ports` with `127.0.0.1:3000:80` and mounts `ops/Caddyfile.tunnel` (plain HTTP on `:80`, `auto_https off`, `trusted_proxies static private_ranges`, the same `/gateway/*` 404 and `reverse_proxy`); a `cloudflared` named tunnel on the host forwards the public host to `127.0.0.1:3000`, Cloudflare terminates TLS and no inbound port is open (needs Docker Compose 2.24 or later for `!override`). **TLS mode**: `ops/compose.yaml` alone, Caddy on public 80/443 with its own certificates. Set `KOINOS_TRUST_PROXY_HOPS` to `1` (TLS mode) or `2` (tunnel mode).
+- `ops/Caddyfile` (TLS mode): one site block `{$KOINOS_DOMAIN}` with matcher `@gw path /gateway/*`, `respond @gw 404` and `reverse_proxy web:3000`. `/gateway` is reachable only from the internal network (worker → `http://web:3000`); `/api/v1`, `/mcp`, `/forge/*` and the SPA are public.
+- Health: `web` `GET /healthz` (process up, no I/O) and `GET /readyz` (database `SELECT 1` and applied migration count equals the count bundled in the image). The worker writes `/tmp/koinos-worker.hb` on every loop iteration (≤ 5 s); `node dist/healthcheck.js --heartbeat <path> <maxAgeSeconds>` exits 0 when the file was modified within that age, else 1 (a missing file counts as stale).
 - Egress lock check (`pnpm smoke:egress` → `docker compose -f ops/compose.yaml run --rm --no-deps worker node dist/smoke-egress.js`): exits 0 only if `fetch('https://example.com')` and `fetch('http://1.1.1.1')` fail within 5 s (an HTTP status of any kind fails the check), `fetch(KOINOS_INTERNAL_URL + '/healthz')` returns 200, a probe spawned as slot uid 20001 gets `EACCES` on `/proc/1/environ` and the supervisor's `/proc/<pid>/environ` and sees exactly the allowlisted environment keys (INV-27), and `opencode --version` is 2.0.23. Then `web` must reach `https://example.com`. `pnpm smoke:egress` uses `ops/compose.yaml` alone (the deploy gate); `-- --local` adds `ops/compose.local.yaml` for the local stack. `pnpm smoke:egress -- --turn` (implies `--local`) additionally runs one scripted OpenCode turn through the gateway and the bridge (G7 re-run); it creates a workspace, so it runs only against the local overlays (`ops/compose.local.yaml`, `ops/compose.fake-provider.yaml`), never on the VM. Both run on every deploy before the new `worker` starts (§9, INV-27).
 
 ## 2. Environment
@@ -71,6 +72,7 @@ Files `ops/env/web.env`, `ops/env/worker.env`, `ops/env/postgres.env` and `ops/.
 | `KOINOS_WORKSPACE_DAILY_CEILING_USD` | web | no | no | `5` |
 | `KOINOS_GLOBAL_DAILY_CEILING_USD` | web | no | no | `25` |
 | `KOINOS_RUN_BUDGET_USD` | web, worker | no | no | `0.50` |
+| `KOINOS_TRUST_PROXY_HOPS` | web | no | no | `0`; proxies in front of `web` whose `X-Forwarded-For` entries are trusted for per-IP rate limits: `1` in Caddy TLS mode, `2` in tunnel mode. Entries a client writes beyond the trusted hops never change the key |
 | `KOINOS_KILL_SWITCH` | web | no | no | `false`; `true` refuses every model call with reason "model access off" |
 | `FORGE_APP_ID` | web | for Forge | no | `ari:cloud:ecosystem::app/<uuid>`; unset → `/forge/*` and FIT auth return 404 |
 | `FORGE_JWKS_URL` | web | no | no | `https://forge.cdn.prod.atlassian-dev.net/.well-known/jwks.json` |
@@ -83,7 +85,9 @@ Files `ops/env/web.env`, `ops/env/worker.env`, `ops/env/postgres.env` and `ops/.
 | `LOG_LEVEL` | web, worker | no | no | `info` |
 | `POSTGRES_PASSWORD` | postgres | yes | yes | ≥ 24 random characters |
 | `POSTGRES_DB` | postgres | no | no | `koinos` |
-| `KOINOS_DOMAIN` | caddy (`ops/.env`) | yes | no | Bare host name for TLS |
+| `KOINOS_DOMAIN` | caddy (`ops/.env`) | yes | no | Bare host name for TLS (compose needs a value in tunnel mode too; Caddy ignores it there) |
+| `KOINOS_BACKUP_DIR` | host (`ops/.env`) | no | no | `/var/backups/koinos` |
+| `KOINOS_BACKUP_REMOTE` | host (`ops/.env`) | no | no | An `rclone` destination for the Sunday copy. Unset: `ops/backup.sh` warns and keeps the local dumps only |
 
 Secrets: generate with `openssl rand -base64 32`; never committed, pasted into chat, issues or logs; rotate `KOINOS_SERVICE_TOKEN` and provider keys by editing the env files and `docker compose up -d web worker`. Forge credentials stay in the user's `forge login` keychain.
 
@@ -105,15 +109,15 @@ Run as `docker compose -f ops/compose.yaml exec web koinos <command>`. Links and
 | `workspaces` | ID, origin, demo flag, installation, site, created, revoked |
 | `ops status` | Per scope: today's spend / ceiling; oldest `queued` job age per lane; `dead` jobs; failed runs 24 h; actions in `unknown` |
 | `spend set --scope <global\|ws:<id>> --usd <n>` | Updates today's `spend_day.ceiling_microusd` (cannot go below reserved + spent); later days use the env value |
-| `jobs dead` / `jobs retry <id>` | List dead jobs; requeue one (handlers are idempotent, INV-24) |
+| `ops jobs [--retry <id>]` | List dead jobs (ID, kind, lane); with `--retry`, requeue one dead job (handlers are idempotent, INV-24) |
 | `restore-fixup` | §5 |
 | `workspace purge --workspace <id> --confirm <name>` | Deletes a workspace whose installation was revoked ≥ 30 days ago |
 
 ## 5. Backup and restore
 
-- Daily 03:15 UTC host cron runs `ops/backup.sh`: `docker compose exec -T postgres pg_dump -U postgres -Fc koinos > /var/backups/koinos/koinos-<UTC date>.dump`, verifies with `pg_restore --list`, keeps 14 dailies, and copies Sunday's dump off the VM with `rclone copy` to the user's storage remote. `ops/backup.sh` also runs before every deploy. Weekly provider VM snapshot.
+- Daily 03:15 UTC host cron runs `ops/backup.sh`: `docker compose exec -T postgres pg_dump -U postgres -Fc koinos > /var/backups/koinos/koinos-<UTC date>.dump`, verifies with `pg_restore --list`, keeps 14 dailies, and copies Sunday's dump off the VM with `rclone copy` to `KOINOS_BACKUP_REMOTE` (unset: a warning, exit 0, local dumps kept; the user chooses the destination). `ops/backup.sh` also runs before every deploy. Weekly provider VM snapshot.
 - Restore: `docker compose stop caddy web worker`; `docker compose exec -T postgres pg_restore -U postgres --clean --if-exists -d koinos < <dump>`; `docker compose run --rm web koinos migrate`; `docker compose run --rm web koinos restore-fixup`; `docker compose up -d`.
-- `restore-fixup` (one transaction per row, events and notifications as usual): every action in `dispatching` → `unknown` with a P0 to its publisher (the send may have happened after the dump, D19); every non-terminal run → `failed` with its token revoked; every `claimed` job → `queued`.
+- `restore-fixup` (one transaction per row, events and notifications as usual): every action in `dispatching` → `unknown` with a P0 to its publisher (the send may have happened after the dump, D19); every run in `starting`, `running` or `paused_provider` (the states that hold a token and a process; `queued` runs have neither and are left) → `failed(worker_restart)` with its token revoked; every `claimed` job → `queued`. The action's outcome reuses `timeout` with the detail "Restored from a backup; the send may have happened after it". Nothing is resent automatically; the publisher is offered a retry (D19). Running it twice changes nothing.
 - Rehearse a restore into a scratch VM or local compose before submission and once during judging.
 
 ## 6. Logs and monitoring
@@ -135,11 +139,11 @@ As [02 §Local development](02-stack.md#local-development), with one change: For
 1. `main` is green in CI; tag `vX.Y.Z` and push the tag.
 2. On the VM in `/opt/koinos`: `git fetch --tags && git checkout vX.Y.Z`.
 3. `ops/backup.sh`.
-4. `docker compose -f ops/compose.yaml build`.
+4. `docker compose -f ops/compose.yaml build` (in tunnel mode add `-f ops/compose.tunnel.yaml` here and to every `docker compose` command below).
 5. `docker compose -f ops/compose.yaml run --rm web koinos migrate`.
 6. `docker compose -f ops/compose.yaml up -d postgres web`, then the egress check of §1 with the new `worker` image; on failure stop here (the old worker keeps running).
 7. `docker compose -f ops/compose.yaml up -d`. A confirm cut off by the `web` restart is moved to `unknown` with a P0 by the boot sweep ([08](08-runtime.md) §8); check the inbox for P0s after a deploy.
-8. Check `https://<domain>/readyz`, sign in standalone, open the Jira global page.
+8. Tunnel mode: the `cloudflared` service on the host must be running. Check `https://<domain>/readyz`, sign in standalone, open the Jira global page.
 9. The Forge Custom UI is hosted by Atlassian: if `apps/ui` or `apps/forge` changed, `KOINOS_PUBLIC_URL=https://<domain> pnpm forge:manifest && forge deploy -e production`.
 10. Rollback: check out the previous tag, steps 4 and 7 (schema is additive, §3). Restore a dump only for data loss.
 
