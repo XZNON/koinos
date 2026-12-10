@@ -10,6 +10,7 @@ import { bindingEquals } from './binding.js';
 import { approvalDto } from './dto.js';
 import { assertRealPublisher } from './guards.js';
 import { activeHoldCount } from './holds.js';
+import { lockActionOrThrow, lockRoom } from './locks.js';
 import { loadActionRoom } from './load.js';
 
 export const APPROVE_ROUTE_ID = 'POST /actions/:id/approve';
@@ -45,6 +46,21 @@ export async function retireActiveApprovals(
   if (filter.actionIds) actions = actions.where('id', 'in', [...filter.actionIds]);
   if (filter.roomIds) actions = actions.where('room_id', 'in', [...filter.roomIds]);
   if (filter.taskId) actions = actions.where('task_id', '=', filter.taskId);
+  // Lock order (04 Lock order): the rooms of the affected approvals, sorted, before any approval
+  // row, because `appendEvent` locks the room and a claim locks room, action, approval.
+  let affected = tx
+    .selectFrom('approval as p')
+    .innerJoin('action as a', 'a.id', 'p.action_id')
+    .select('a.room_id')
+    .distinct()
+    .where('p.workspace_id', '=', filter.workspaceId)
+    .where('p.state', '=', 'active')
+    .where('p.action_id', 'in', actions);
+  if (filter.publisherId) {
+    affected = affected.where('p.publisher_principal_id', '=', filter.publisherId);
+  }
+  const roomsToLock = (await affected.execute()).map((r) => r.room_id).sort();
+  for (const roomId of roomsToLock) await lockRoom(tx, roomId);
   let update = tx
     .updateTable('approval')
     .set({ state: 'retired', retired_reason: reason, ended_at: sql`now()` })
@@ -101,13 +117,7 @@ export function approveCommand(
       body,
     },
     async (tx) => {
-      const action = await tx
-        .selectFrom('action')
-        .selectAll()
-        .where('id', '=', actionId)
-        .where('workspace_id', '=', actor.workspaceId)
-        .forUpdate()
-        .executeTakeFirstOrThrow();
+      const action = await lockActionOrThrow(tx, actionId, actor.workspaceId);
       if (action.state !== 'proposed') {
         throw new KoinosError('conflict', 'Only a proposed send can be approved');
       }

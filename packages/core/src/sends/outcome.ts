@@ -2,6 +2,7 @@ import type { ActionState, ProviderReceipt, SendOutcome } from '@koinos/contract
 import { enqueue, withTx, type Db, type Tx } from '@koinos/db';
 import { sql } from 'kysely';
 import type { Actor } from '../authz/actor.js';
+import { lockActionForWrite } from './locks.js';
 import { appendEvent } from '../feed/append.js';
 import { writeNotification } from '../notifications/write.js';
 import { actionDto, type ActionRow } from './dto.js';
@@ -29,12 +30,7 @@ const systemActor = (row: ActionRow): { actor: string; real: string } => {
 };
 
 export async function lockAction(tx: Tx, actionId: string): Promise<ActionRow | undefined> {
-  return tx
-    .selectFrom('action')
-    .selectAll()
-    .where('id', '=', actionId)
-    .forUpdate()
-    .executeTakeFirst();
+  return lockActionForWrite(tx, actionId);
 }
 
 async function stateEvent(tx: Tx, row: ActionRow, from: ActionState, to: ActionState) {
@@ -154,27 +150,30 @@ export interface ApplyOutcomeInput {
  * counts, and only as `unknown -> posted` (INV-17). Never sends anything (INV-16).
  */
 export function applySendOutcome(db: Db, input: ApplyOutcomeInput): Promise<ActionRow> {
-  return withTx(db, async (tx) => {
-    const row = await lockAction(tx, input.actionId);
-    if (!row) throw new Error('action vanished');
-    let result = row;
-    if (row.state !== 'dispatching') {
-      if (input.outcome.kind === 'confirmed' && row.state === 'unknown') {
-        result = await postedTransition(tx, row, input.outcome.receipt);
-      } else if (input.outcome.kind === 'confirmed' && row.state === 'retried') {
-        result = await tx
-          .updateTable('action')
-          .set({ provider_receipt: JSON.stringify(input.outcome.receipt) })
-          .where('id', '=', row.id)
-          .returningAll()
-          .executeTakeFirstOrThrow();
-      }
-    } else {
-      result = await leaveDispatching(tx, row, input.outcome);
+  return withTx(db, (tx) => applySendOutcomeTx(tx, input));
+}
+
+/** `applySendOutcome` inside the caller's transaction (race tests). */
+export async function applySendOutcomeTx(tx: Tx, input: ApplyOutcomeInput): Promise<ActionRow> {
+  const row = await lockAction(tx, input.actionId);
+  if (!row) throw new Error('action vanished');
+  let result = row;
+  if (row.state !== 'dispatching') {
+    if (input.outcome.kind === 'confirmed' && row.state === 'unknown') {
+      result = await postedTransition(tx, row, input.outcome.receipt);
+    } else if (input.outcome.kind === 'confirmed' && row.state === 'retried') {
+      result = await tx
+        .updateTable('action')
+        .set({ provider_receipt: JSON.stringify(input.outcome.receipt) })
+        .where('id', '=', row.id)
+        .returningAll()
+        .executeTakeFirstOrThrow();
     }
-    await refreshConfirmReceipt(tx, result);
-    return result;
-  });
+  } else {
+    result = await leaveDispatching(tx, row, input.outcome);
+  }
+  await refreshConfirmReceipt(tx, result);
+  return result;
 }
 
 async function leaveDispatching(tx: Tx, row: ActionRow, outcome: SendOutcome): Promise<ActionRow> {

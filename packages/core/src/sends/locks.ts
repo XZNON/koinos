@@ -1,0 +1,51 @@
+import type { Tx } from '@koinos/db';
+import { KoinosError } from '../errors.js';
+import type { ActionRow } from './dto.js';
+
+/** Locks the room row (`FOR UPDATE`): the second step of the lock order (04 Conventions). */
+export async function lockRoom(tx: Tx, roomId: string): Promise<void> {
+  await tx.selectFrom('room').select('id').where('id', '=', roomId).forUpdate().execute();
+}
+
+/** The room of an action by an unlocked read, or undefined. */
+export async function actionRoomId(
+  tx: Tx,
+  actionId: string,
+  workspaceId?: string,
+): Promise<string | undefined> {
+  let q = tx.selectFrom('action').select('room_id').where('id', '=', actionId);
+  if (workspaceId) q = q.where('workspace_id', '=', workspaceId);
+  return (await q.executeTakeFirst())?.room_id;
+}
+
+/**
+ * Locks an action for writing in the one order every path uses (task, room, decision, action,
+ * approval): the action's room first, then the action `FOR UPDATE`. `appendEvent` takes the room
+ * lock too, so locking the action first would invert the order. Returns undefined when absent.
+ */
+export async function lockActionForWrite(
+  tx: Tx,
+  actionId: string,
+  workspaceId?: string,
+): Promise<ActionRow | undefined> {
+  const roomId = await actionRoomId(tx, actionId, workspaceId);
+  if (!roomId) return undefined;
+  await lockRoom(tx, roomId);
+  return tx
+    .selectFrom('action')
+    .selectAll()
+    .where('id', '=', actionId)
+    .forUpdate()
+    .executeTakeFirst();
+}
+
+/** As `lockActionForWrite`, but `not_found` when the action is absent. */
+export async function lockActionOrThrow(
+  tx: Tx,
+  actionId: string,
+  workspaceId?: string,
+): Promise<ActionRow> {
+  const row = await lockActionForWrite(tx, actionId, workspaceId);
+  if (!row) throw new KoinosError('not_found', 'Not found');
+  return row;
+}
