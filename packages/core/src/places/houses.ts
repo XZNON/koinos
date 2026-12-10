@@ -7,7 +7,7 @@ import {
   type PrincipalRef,
   type SetGrantBody,
 } from '@koinos/contracts';
-import type { Db } from '@koinos/db';
+import type { Db, Tx } from '@koinos/db';
 import { sql } from 'kysely';
 import type { Actor } from '../authz/actor.js';
 import { check } from '../authz/check.js';
@@ -15,9 +15,41 @@ import { authorizeHouse } from '../authz/load.js';
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
+import { runAccessLossHooks } from './access-loss-hooks.js';
 import { removeRowsSideEffects } from './members.js';
 import { principalRefs } from './principals.js';
 import { listRooms } from './rooms.js';
+
+/**
+ * Locks the tasks that carry an open handoff of the principal, in ID order, before any room row of
+ * the same transaction (lock order task, room, Q7). The access-loss hook of `core/handoffs` then
+ * finds them already held.
+ */
+async function lockHandoffTasks(tx: Tx, workspaceId: string, principalId: string): Promise<void> {
+  await tx
+    .selectFrom('task')
+    .select('id')
+    .where('workspace_id', '=', workspaceId)
+    .where(
+      'id',
+      'in',
+      tx
+        .selectFrom('handoff')
+        .select('task_id')
+        .where('workspace_id', '=', workspaceId)
+        .where('task_id', 'is not', null)
+        .where('state', 'in', ['offered', 'active', 'pending_checkpoint'])
+        .where((eb) =>
+          eb.or([
+            eb('from_principal_id', '=', principalId),
+            eb('to_principal_id', '=', principalId),
+          ]),
+        ) as never,
+    )
+    .orderBy('id')
+    .forUpdate()
+    .execute();
+}
 
 export const CREATE_HOUSE_ROUTE_ID = 'POST /houses';
 export const SET_GRANT_ROUTE_ID = 'PUT /houses/:id/grants/:principalId';
@@ -157,6 +189,16 @@ export function setGrantCommand(
       if (target.kind === 'system' || target.status !== 'active') {
         throw new KoinosError('validation_failed', 'This principal cannot hold a grant');
       }
+      const before = await tx
+        .selectFrom('house_grant')
+        .select('level')
+        .where('house_id', '=', houseId)
+        .where('principal_id', '=', principalId)
+        .executeTakeFirst();
+      if (before?.level === 'full' && body.level !== 'full') {
+        // Tasks first, then rooms (lock order, Q7): the hook may end a handoff of this person.
+        await lockHandoffTasks(tx, actor.workspaceId, principalId);
+      }
       await tx
         .insertInto('house_grant')
         .values({
@@ -172,6 +214,21 @@ export function setGrantCommand(
             .doUpdateSet({ level: body.level, is_admin: body.isAdmin }),
         )
         .execute();
+      if (before?.level === 'full' && body.level !== 'full') {
+        // A full grant reached every room without a row; the hooks re-check who still reads.
+        const rooms = await tx
+          .selectFrom('room')
+          .select('id')
+          .where('house_id', '=', houseId)
+          .where('workspace_id', '=', actor.workspaceId)
+          .execute();
+        await runAccessLossHooks(tx, {
+          workspaceId: actor.workspaceId,
+          principalId,
+          roomIds: rooms.map((r) => r.id),
+          lostRoles: [],
+        });
+      }
       const principal = (await principalRefs(tx, actor.workspaceId, [principalId])).get(
         principalId,
       );
@@ -215,6 +272,7 @@ export function revokeGrantCommand(
         .returning('principal_id')
         .executeTakeFirst();
       if (!grant) throw notFound();
+      await lockHandoffTasks(tx, actor.workspaceId, principalId);
       const houseRooms = await tx
         .selectFrom('room')
         .select('id')
@@ -308,6 +366,8 @@ export function revokeGrantCommand(
         actor,
         principalId,
         removed.map((r) => ({ roomId: r.room_id, roles: r.roles })),
+        // The grant itself was access to every room of the House, with or without a row.
+        houseRooms.map((r) => r.id),
       );
       return { status: 204, body: null };
     },

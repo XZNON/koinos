@@ -169,6 +169,19 @@ describe('INV-22 cross-lease matrix: task G routes (a task lease)', () => {
         controlGeneration: g,
         assigneeId: r.assignee.principalId,
       });
+    const depTask = await makeTask();
+    const dep = (who: string, g: number) =>
+      post(`/tasks/${taskId}/dependencies`, who, {
+        commandKey: commandKey(),
+        controlGeneration: g,
+        dependsOnTaskId: depTask,
+      });
+    const link = (who: string, g: number) =>
+      post(`/tasks/${taskId}/jira-link`, who, {
+        commandKey: commandKey(),
+        controlGeneration: g,
+        issueKey: 'CKO-1',
+      });
     const g0 = await generation(target);
     const h = await lease(target, r.person.principalId, 'lead', 'holder');
     const g1 = await generation(target);
@@ -186,5 +199,11 @@ describe('INV-22 cross-lease matrix: task G routes (a task lease)', () => {
     expect((await patch('holder', g1)).status).toBe(409);
     expect((await assign('holder', g1)).status).toBe(409);
     expect((await patch('holder', g2)).status).toBeLessThan(300);
+    expect((await dep('lead', g2)).status).toBe(403);
+    expect((await dep('holder', g1)).status).toBe(409);
+    expect((await dep('holder', g2)).status).toBeLessThan(300);
+    expect((await link('lead', g2)).status).toBe(403);
+    expect((await link('holder', g1)).status).toBe(409);
+    expect((await link('holder', g2)).status).toBeLessThan(300);
   });
 });

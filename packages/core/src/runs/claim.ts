@@ -102,6 +102,9 @@ async function claimInTx(tx: Tx, runId: string, options: ClaimOptions): Promise<
   // (the run, its request and so its tool grant), whatever the router decided at mention time.
   let runRow = run;
   if (!run.read_only && !run.task_id && request) {
+    // Lock the room first: a lease accept then cannot commit between this controller read and the
+    // generation `loadSnapshot` reads below (READ COMMITTED), so the run is read-only or stale-free.
+    await tx.selectFrom('room').select('id').where('id', '=', run.room_id).forUpdate().execute();
     const controller = await controllerOf(tx, run.room_id);
     if (controller !== run.acting_for_principal_id) {
       runRow = { ...run, read_only: true };

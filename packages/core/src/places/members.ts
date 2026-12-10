@@ -70,7 +70,7 @@ export function setMemberCommand(
       }
       const old = await tx
         .selectFrom('room_member')
-        .select('roles')
+        .select(['roles', 'access'])
         .where('room_id', '=', roomId)
         .where('principal_id', '=', principalId)
         .forUpdate()
@@ -94,7 +94,9 @@ export function setMemberCommand(
       const lostRoles = (old?.roles ?? [])
         .filter((r) => !roleStrings.includes(r))
         .map((r) => RoomRole.parse(r));
-      if (lostRoles.length > 0) {
+      // A direct member limited to `ask_only` loses reading the room, with or without a role.
+      const limited = old?.access === 'direct' && body.access === 'ask_only';
+      if (lostRoles.length > 0 || limited) {
         await runAccessLossHooks(tx, {
           workspaceId: actor.workspaceId,
           principalId,
@@ -184,13 +186,15 @@ export async function removeRowsSideEffects(
   actor: Actor,
   principalId: string,
   removed: { roomId: string; roles: string[] }[],
+  /** Rooms the principal may have lost access to, rows or not (a revoked full House grant). */
+  hookRoomIds: string[] = removed.map((r) => r.roomId),
 ): Promise<void> {
-  if (removed.length === 0) return;
+  if (removed.length === 0 && hookRoomIds.length === 0) return;
   const lostRoles = [...new Set(removed.flatMap((r) => r.roles))].map((r) => RoomRole.parse(r));
   await runAccessLossHooks(tx, {
     workspaceId: actor.workspaceId,
     principalId,
-    roomIds: removed.map((r) => r.roomId),
+    roomIds: hookRoomIds,
     lostRoles,
   });
   for (const r of removed) {
