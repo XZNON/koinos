@@ -22,7 +22,7 @@ export type JourneyStep =
 
 export type JourneyMode = 'ask' | 'answer' | 'verify' | 'qa' | 'work' | 'draft' | 'none';
 
-const GET = `const r = await tools.koinos.get({ ref: 'context' }); const s = JSON.stringify(r); const found = []; for (const k of ['ask', 'verify', 'draft']) { const all = [...s.matchAll(new RegExp('\\\\[fake:j-' + k + '=([^\\\\]]*)\\\\]', 'g'))]; if (all.length) found.push('j-' + k + '=' + all[all.length - 1][1]); } for (const k of ['answer', 'qa', 'work']) if (s.includes('[fake:j-' + k + ']')) found.push('j-' + k); return found.join(' ') || 'no markers';`;
+const GET = `const r = await tools.koinos.get({ ref: 'context' }); const s = JSON.stringify(r); let best = null; for (const k of ['ask', 'verify', 'draft']) { const all = [...s.matchAll(new RegExp('\\\\[fake:j-' + k + '=([^\\\\]]*)\\\\]', 'g'))]; if (all.length) { const m = all[all.length - 1]; if (!best || m.index > best.at) best = { at: m.index, text: 'j-' + k + '=' + m[1] }; } } const found = best ? [best.text] : []; for (const k of ['answer', 'qa', 'work']) if (s.includes('[fake:j-' + k + ']')) found.push('j-' + k); return found.join(' ') || 'no markers';`;
 const REPLY = (body: string): string =>
   `const r = await tools.koinos.reply({ body: ${JSON.stringify(body)} }); return JSON.stringify(r);`;
 const DENIED_GET = (roomId: string): string =>
