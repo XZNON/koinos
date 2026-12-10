@@ -37,9 +37,23 @@ export async function getProvenance(
     .executeTakeFirst();
   if (!manifest) throw new KoinosError('not_found', 'Not found');
   const stored = manifest.sources as unknown as StoredSource[];
+  const run = await db
+    .selectFrom('run')
+    .select('denied_read_count')
+    .where('id', '=', message.run_id)
+    .executeTakeFirstOrThrow();
 
   const messageIds = stored.filter((s) => s.kind === 'message').map((s) => s.id);
   const decisionIds = stored.filter((s) => s.kind === 'decision_revision').map((s) => s.id);
+  const publicationIds = stored.filter((s) => s.kind === 'publication').map((s) => s.id);
+  // A publication is visible to readers of its audience room or `direct` members of its source room.
+  const pubRows = publicationIds.length
+    ? await db
+        .selectFrom('publication')
+        .select(['id', 'audience_room_id', 'source_room_id'])
+        .where('id', 'in', publicationIds)
+        .execute()
+    : [];
   const msgRooms = messageIds.length
     ? await db
         .selectFrom('message')
@@ -60,12 +74,36 @@ export async function getProvenance(
     ...decRooms.map((d) => [d.id, d.room_id] as const),
   ]);
   const readers = await roomReaders(db, [...new Set(roomOf.values())]);
+  const pubReaders = await roomReaders(db, [...new Set(pubRows.map((r) => r.audience_room_id))]);
+  const directSource = new Set(
+    pubRows.length
+      ? (
+          await db
+            .selectFrom('room_member')
+            .select('room_id')
+            .where('principal_id', '=', actor.principalId)
+            .where('access', '=', 'direct')
+            .where('room_id', 'in', [...new Set(pubRows.map((r) => r.source_room_id))])
+            .execute()
+        ).map((r) => r.room_id)
+      : [],
+  );
+  const visiblePublications = new Set(
+    pubRows
+      .filter(
+        (r) =>
+          (pubReaders.get(r.audience_room_id)?.has(actor.principalId) ?? false) ||
+          directSource.has(r.source_room_id),
+      )
+      .map((r) => r.id),
+  );
 
   const sources: ProvenanceSourceDto[] = [];
   let hiddenCount = 0;
   for (const s of stored) {
     const visible =
       s.kind === 'agent_definition' ||
+      (s.kind === 'publication' && visiblePublications.has(s.id)) ||
       (roomOf.has(s.id) && (readers.get(roomOf.get(s.id) ?? '')?.has(actor.principalId) ?? false));
     if (!visible) {
       hiddenCount += 1;
@@ -78,5 +116,5 @@ export async function getProvenance(
       reason: s.reason,
     });
   }
-  return ProvenanceDto.parse({ runId: message.run_id, sources, hiddenCount });
+  return ProvenanceDto.parse({ runId: message.run_id, sources, hiddenCount, deniedReadCount: run.denied_read_count });
 }

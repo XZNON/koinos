@@ -33,12 +33,15 @@ export function compile(
       continue;
     }
     // Keep the newest items that fit; the rest of the budget is shared in section order.
+    // Items are oldest first (newest last) unless the section lists newest first.
     const kept: Item[] = [];
-    for (const item of [...b.items].reverse()) {
+    const newestFirst = b.section.newestFirst === true;
+    for (const item of newestFirst ? b.items : [...b.items].reverse()) {
       const cost = estimateTokens(renderSection(b.section.title, [item]));
       if (used + cost > snapshot.tokenBudget) break;
       used += cost;
-      kept.unshift(item);
+      if (newestFirst) kept.push(item);
+      else kept.unshift(item);
     }
     parts.push({ section: b.section, items: kept });
   }
@@ -55,6 +58,7 @@ export function compile(
     digest: sha256(context),
     sources,
     decisionRevisionIds: sources.filter((s) => s.kind === 'decision_revision').map((s) => s.id),
+    publicationIds: sources.filter((s) => s.kind === 'publication').map((s) => s.id),
     tokenBudget: snapshot.tokenBudget,
   };
 }

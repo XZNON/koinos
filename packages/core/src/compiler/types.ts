@@ -1,4 +1,9 @@
-export type SourceKind = 'agent_definition' | 'message' | 'decision_revision' | 'task';
+export type SourceKind =
+  | 'agent_definition'
+  | 'message'
+  | 'decision_revision'
+  | 'task'
+  | 'publication';
 
 export interface SourceRef {
   kind: SourceKind;
@@ -38,6 +43,13 @@ export interface TaskFrame extends Readability {
   completionRequires: readonly string[];
 }
 
+/** A released answer addressed to the audience room (section 5). A release record covers the audience (I-1). */
+export interface ReleasedPublication extends Readability {
+  id: string;
+  sourceRoomName: string;
+  body: string;
+}
+
 /** Everything the compiler reads, loaded by the caller; `compile` does no I/O. */
 export interface CompileSnapshot {
   /** Every principal who can read the audience room, plus the run's agent and acting-for person. */
@@ -55,6 +67,8 @@ export interface CompileSnapshot {
   /** A woken attempt run: the question the task waited on and the person's answer (R3). */
   inputExchange?: { question: HistoryMessage; answer: HistoryMessage };
   decisions: readonly DecisionHead[];
+  /** `released` publications to the audience room, newest first (section 5). */
+  publications?: readonly ReleasedPublication[];
   /** Oldest first, trigger excluded. */
   history: readonly HistoryMessage[];
 }
@@ -71,6 +85,8 @@ export interface Section {
   title: string;
   /** Pinned sections are never truncated; overflow fails the run with `context_overflow`. */
   pinned: boolean;
+  /** Items are listed newest first, so the budget drops from the end (section 5). */
+  newestFirst?: boolean;
   build(snapshot: CompileSnapshot): Item[];
 }
 
@@ -85,6 +101,7 @@ export type CompileResult =
       digest: Buffer;
       sources: ManifestSource[];
       decisionRevisionIds: string[];
+      publicationIds: string[];
       tokenBudget: number;
     }
   | { ok: false; error: 'context_overflow' };
