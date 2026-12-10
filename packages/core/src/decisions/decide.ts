@@ -16,7 +16,7 @@ import {
 } from '../watcher/index.js';
 import { lockRoom } from '../sends/locks.js';
 import { revisionDto } from './read.js';
-import { assertApprovable, assertProposed } from './rules.js';
+import { assertApprovable, assertProposed, mayDecide } from './rules.js';
 
 export const APPROVE_ROUTE_ID = 'POST /decision-revisions/:id/approve';
 export const REJECT_ROUTE_ID = 'POST /decision-revisions/:id/reject';
@@ -63,8 +63,8 @@ async function authorizeDecide(db: Db, actor: Actor, revisionId: string, kind: K
     actor.principalId,
     'decision_authority',
   );
-  const own = kind === 'withdraw' && r.proposed_by === actor.principalId;
-  if (!authority && !own) {
+  const own = r.proposed_by === actor.principalId;
+  if (!mayDecide(kind, { authority, own })) {
     throw new KoinosError('forbidden', 'Only a decision authority can decide a revision');
   }
 }

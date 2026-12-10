@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { Audit } from './Audit.js';
+import { Decisions } from './Decisions.js';
 import { Drafts } from './Drafts.js';
 import { Members } from './Members.js';
 import { Tasks } from './Tasks.js';
@@ -17,4 +18,5 @@ export const ROOM_PANELS: readonly RoomPanel[] = [
   { id: 'audit', title: 'Audit', component: Audit },
   { id: 'tasks', title: 'Tasks', component: Tasks },
   { id: 'drafts', title: 'Drafts', component: Drafts },
+  { id: 'decisions', title: 'Decisions', component: Decisions },
 ];

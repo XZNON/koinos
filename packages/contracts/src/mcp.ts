@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DecisionKey } from './decisions.js';
 import { ErrorCode } from './errors.js';
 import { IssueKey, MAX_DRAFT_CHARS } from './sends.js';
 import { TaskStatus } from './states.js';
@@ -44,7 +45,29 @@ export const IMPLEMENTED_TOOLS = [
   'save_draft',
   'propose_send',
   'checkpoint',
+  'propose_decision',
 ] as const;
+
+/** `propose_decision` (07): proposes a revision of a decision key in the run's room; only a person with the authority approves. */
+export const ProposeDecisionInput = z
+  .object({
+    key: DecisionKey,
+    value: z.string().trim().min(1).max(4000),
+    rationale: z.string().max(4000).default(''),
+    source_message_ids: z.array(z.string().uuid()).max(20).default([]),
+    /** The approved head the run saw; 0 for a new key. */
+    expected_head_rev_no: z.number().int().min(0),
+  })
+  .strict();
+export type ProposeDecisionInput = z.infer<typeof ProposeDecisionInput>;
+
+export const ProposeDecisionOutput = z.object({
+  revision_id: z.string().uuid(),
+  decision_id: z.string().uuid(),
+  rev_no: z.number().int(),
+  status: z.literal('proposed'),
+});
+export type ProposeDecisionOutput = z.infer<typeof ProposeDecisionOutput>;
 
 const IdList = z.array(z.string().uuid()).max(200).default([]);
 

@@ -4,6 +4,7 @@ import { useActionStep, type ActionVerb } from '../api/sends.js';
 import { ApiError } from '../api/client.js';
 import { isForge } from '../lib/runtime.js';
 import { sendCardView, type CardButtonId } from './card-state.js';
+import { HoldRows } from './holds/HoldRows.js';
 import { SendAgainDialog } from './SendAgainDialog.js';
 
 const VERB: Partial<Record<CardButtonId, ActionVerb>> = {
@@ -68,6 +69,7 @@ export function SendCard({ action, names }: { action: ActionDto; names?: Map<str
           {line}
         </p>
       ))}
+      <HoldRows action={action} />
       {view.buttons.length > 0 && (
         <div className="mt-2 flex gap-2">
           {view.buttons.map((b) => (

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CommandKey, IsoTimestamp, PrincipalRef, Uuid } from './common.js';
+import { StaleBasisDto } from './decisions.js';
 import { HandoffDto } from './handoffs.js';
 import {
   AttemptExecutorKind,
@@ -110,6 +111,8 @@ export const TaskDto = TaskSummaryDto.extend({
   result: z.record(z.string(), z.unknown()).nullable(),
   outcome: TaskOutcome.nullable(),
   stale: z.boolean(),
+  /** The decision revisions this task relied on that are no longer the head (Stale badge). */
+  staleBasis: z.array(StaleBasisDto),
   jiraIssueKey: z.string().nullable(),
   version: z.number().int(),
   createdAt: IsoTimestamp,

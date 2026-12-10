@@ -5,6 +5,7 @@ import { ApiError, isNotFound } from '../api/client.js';
 import { useRoomDetail } from '../api/places.js';
 import { useSession } from '../api/queries.js';
 import { useArtifact, useProposeSend, useSaveDraft } from '../api/sends.js';
+import { StaleBadge } from '../decisions/StaleBadge.js';
 import { attribute } from '../lib/attribution.js';
 import { isController } from '../sends/controller.js';
 import { SendCard } from '../sends/SendCard.js';
@@ -67,8 +68,8 @@ function Editor({ artifact }: { artifact: ArtifactDto }) {
           Revision {artifact.headRevNo} by {author.name}
           {author.labels.length > 0 ? ` (${author.labels.join(', ')})` : ''}
           {artifact.revision.runId ? ' · written by an agent run' : ''}
-          {artifact.revision.stale ? ' · based on a decision that has since changed' : ''}
         </p>
+        {artifact.revision.stale && <StaleBadge basis={artifact.revision.staleBasis} />}
       </header>
       <label className="flex flex-col gap-1 text-sm">
         Draft (Markdown)

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CommandKey, PrincipalRef, Uuid, listOf } from './common.js';
+import { HouseDecisionHeadDto } from './decisions.js';
 import { RoomSummaryDto } from './rooms.js';
 import { HouseLevel } from './states.js';
 
@@ -42,6 +43,8 @@ export const HouseDto = HouseSummaryDto.extend({
   grants: z.array(HouseGrantDto),
   rooms: z.array(RoomSummaryDto),
   agents: z.array(PrincipalRef),
+  /** Approved heads of the House's house-scope decisions (10 §2). */
+  decisionHeads: z.array(HouseDecisionHeadDto),
 });
 export type HouseDto = z.infer<typeof HouseDto>;
 

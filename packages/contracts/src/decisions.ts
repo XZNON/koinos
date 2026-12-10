@@ -1,9 +1,36 @@
 import { z } from 'zod';
-import { CommandKey, IsoTimestamp, Uuid } from './common.js';
+import { CommandKey, IsoTimestamp, PrincipalRef, Uuid } from './common.js';
 import { DecisionRevisionStatus } from './states.js';
 
 export const DecisionReleaseScope = z.enum(['room', 'house']);
 export type DecisionReleaseScope = z.infer<typeof DecisionReleaseScope>;
+
+/** A cited decision revision that is no longer the approved head (the Stale badge, 10 §4). */
+export const StaleBasisDto = z.object({
+  decisionId: Uuid,
+  key: z.string(),
+  revNo: z.number().int().positive(),
+  headRevNo: z.number().int().nonnegative(),
+});
+export type StaleBasisDto = z.infer<typeof StaleBasisDto>;
+
+/** An approved house-scope head shown on the House screen (10 §2). */
+export const HouseDecisionHeadDto = z.object({
+  decisionId: Uuid,
+  roomId: Uuid,
+  key: z.string(),
+  revNo: z.number().int().positive(),
+  value: z.string(),
+});
+export type HouseDecisionHeadDto = z.infer<typeof HouseDecisionHeadDto>;
+
+/** What the viewer may do with this revision, from the same rule the commands use. */
+export const RevisionViewerCan = z.object({
+  approve: z.boolean(),
+  reject: z.boolean(),
+  withdraw: z.boolean(),
+});
+export type RevisionViewerCan = z.infer<typeof RevisionViewerCan>;
 
 export const DecisionRevisionDto = z.object({
   id: Uuid,
@@ -20,6 +47,11 @@ export const DecisionRevisionDto = z.object({
   decidedBy: Uuid.nullable(),
   decidedAt: IsoTimestamp.nullable(),
   createdAt: IsoTimestamp,
+  /** Present on the decision read models; absent on a command's own response. */
+  viewerCan: RevisionViewerCan.optional(),
+  /** Who proposed and who decided, for attribution (10 §3); present on the read models. */
+  proposer: PrincipalRef.optional(),
+  decider: PrincipalRef.nullable().optional(),
 });
 export type DecisionRevisionDto = z.infer<typeof DecisionRevisionDto>;
 
