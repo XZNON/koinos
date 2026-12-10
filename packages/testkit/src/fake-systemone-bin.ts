@@ -18,6 +18,24 @@ const choose = (prompt: string, options: string[]): string | undefined => {
 };
 // HOST is set to 0.0.0.0 by the journey overlay: the web container reaches the fallback by name.
 const host = process.env.HOST ?? '127.0.0.1';
+// The chat_json fallback answers the same scripted choices, at P 0.97 like the primary.
+const jsonContent = (body: Record<string, unknown>): string => {
+  try {
+    const messages = body.messages as { content: string }[];
+    const parsed = JSON.parse(messages[messages.length - 1]?.content ?? '') as {
+      questions: { id: string; prompt: string; options: string[] }[];
+    };
+    return JSON.stringify({
+      answers: parsed.questions.map((q) => ({
+        id: q.id,
+        label: choose(q.prompt, q.options) ?? q.options[0],
+        p: 0.97,
+      })),
+    });
+  } catch {
+    return '{}';
+  }
+};
 const primary = await startFakeProvider({
   host,
   port,
@@ -29,6 +47,7 @@ const fallback = await startFakeProvider({
   port: port + 1,
   apiKey: process.env.KOINOS_FAKE_PROVIDER2_KEY ?? 'fake2-key',
   systemoneChoose: choose,
+  jsonContent,
 });
 createServer((req, res) => {
   const status = Number(new URL(req.url ?? '/', 'http://x').searchParams.get('status') ?? 0);
