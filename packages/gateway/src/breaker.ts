@@ -46,6 +46,12 @@ export class Breakers {
     this.states.set(provider, { failures: 0, openedAt: null, trial: false });
   }
 
+  /** Ends a trial that recorded neither success nor failure (a client abort): the next call may try. */
+  release(provider: string): void {
+    const s = this.states.get(provider);
+    if (s) s.trial = false;
+  }
+
   failure(provider: string): void {
     const s = this.state(provider);
     s.failures += 1;

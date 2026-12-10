@@ -133,28 +133,34 @@ export async function runChatCall(
         !input.signal?.aborted
       ) {
         deps.breakers.failure(provider);
+      } else {
+        // An abort or another error is neither success nor failure: free a half-open trial.
+        deps.breakers.release(provider);
       }
       throw err;
     }
   };
   let upstream: UpstreamResponse;
+  let paused = false;
   try {
     upstream = await withPause({
       ...deps.pause,
       attempt,
       signal: input.signal,
-      onPause: () => deps.outcomes.pause(runId),
-      onResume: () => deps.outcomes.resume(runId),
+      onPause: async () => {
+        paused = true;
+        await deps.outcomes.pause(runId);
+      },
+      onResume: async () => {
+        await deps.outcomes.resume(runId);
+        paused = false;
+      },
     });
   } catch (err) {
     await settleOnce(null, false);
-    if (
-      err instanceof GatewayError &&
-      err.code === 'provider_unavailable' &&
-      !input.signal?.aborted
-    ) {
-      await deps.outcomes.fail(runId, 'provider_unavailable');
-    }
+    // Every exit of a pause other than resume ends the run: the pause is excluded from the wall
+    // clock, so a run left paused would never be stopped (08 §5; an abort fails it too).
+    if (paused) await deps.outcomes.fail(runId, 'provider_unavailable');
     throw err;
   }
   return {

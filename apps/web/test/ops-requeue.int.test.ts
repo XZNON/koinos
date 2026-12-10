@@ -2,6 +2,7 @@ import {
   gatewayRunOutcomes,
   opsSummary,
   pausedMillis,
+  cancelReplyRequestCommand,
   postMessageCommand,
   replyRequestDtos,
   resumeReplyRequest,
@@ -65,6 +66,29 @@ describe('ceiling re-queue, queue position, paused time and ops summary', () => 
       addressedIds: [run.fixture.masterAgentId],
     });
     expect(third.body.replyRequests[0]?.queuePosition).toBe(2);
+  });
+
+  it('a request leaving the queue re-emits the later ones with their new queuePosition', async () => {
+    const run = await claimedRun(t.db);
+    const ask = (text: string) =>
+      postMessageCommand(t.db, run.fixture.person.actor, run.fixture.roomId, {
+        commandKey: key(),
+        body: text,
+        addressedIds: [run.fixture.masterAgentId],
+      });
+    const second = (await ask('two')).body.replyRequests[0];
+    const third = (await ask('three')).body.replyRequests[0];
+    expect([second?.queuePosition, third?.queuePosition]).toEqual([1, 2]);
+    await cancelReplyRequestCommand(t.db, run.fixture.person.actor, second?.id ?? '', key());
+    const events = await t.db
+      .selectFrom('event')
+      .select('payload')
+      .where('subject_id', '=', third?.id ?? '')
+      .where('kind', '=', 'reply_request.queued')
+      .orderBy('seq', 'desc')
+      .execute();
+    const latest = events[0]?.payload as { replyRequest: { queuePosition: number } };
+    expect(latest.replyRequest.queuePosition).toBe(1);
   });
 
   it('INV-20 paused time is derived from run.paused_provider and run.running events', async () => {

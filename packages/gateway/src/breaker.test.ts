@@ -43,4 +43,14 @@ describe('Breakers', () => {
     expect(b.allow('q')).toBe(false);
     expect(b.allow('p')).toBe(true);
   });
+
+  it('release frees a half-open trial that ended in an abort, so the next call may try', () => {
+    const { b, advance } = setup();
+    for (let i = 0; i < 5; i++) b.failure('p');
+    advance(30_000);
+    expect(b.allow('p')).toBe(true);
+    expect(b.allow('p')).toBe(false);
+    b.release('p');
+    expect(b.allow('p')).toBe(true);
+  });
 });

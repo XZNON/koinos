@@ -61,7 +61,9 @@ export async function withPause<T>(
       }
       if (now() - pausedAt >= maxMs) throw err;
       const seconds = BACKOFF_SECONDS[Math.min(i, BACKOFF_SECONDS.length - 1)] ?? 30;
-      await sleep(seconds * 1000, options.signal);
+      // The last sleep is cut short so the pause never outlasts pause_max_seconds.
+      const remaining = maxMs - (now() - pausedAt);
+      await sleep(Math.min(seconds * 1000, remaining), options.signal);
     }
   }
 }

@@ -145,4 +145,38 @@ describe('provider pause on /gateway/v1/chat/completions', () => {
       expect(closed).toBe('closed');
     });
   });
+
+  it('INV-20 a client abort during a pause fails the run (provider_unavailable), never leaves it paused', async () => {
+    await scenario({ failStatus: 503 }, {}, async (env) => {
+      const run = await claimedRun(env.t.db);
+      const abort = new AbortController();
+      const sent = post(env.url, run.token, abort.signal).catch(() => undefined);
+      await expect
+        .poll(
+          async () =>
+            (
+              await env.t.db
+                .selectFrom('run')
+                .select('state')
+                .where('id', '=', run.runId)
+                .executeTakeFirstOrThrow()
+            ).state,
+          { timeout: 5000, interval: 50 },
+        )
+        .toBe('paused_provider');
+      abort.abort();
+      await sent;
+      await expect
+        .poll(
+          async () =>
+            await env.t.db
+              .selectFrom('run')
+              .select(['state', 'error'])
+              .where('id', '=', run.runId)
+              .executeTakeFirstOrThrow(),
+          { timeout: 5000, interval: 50 },
+        )
+        .toEqual({ state: 'failed', error: 'provider_unavailable' });
+    });
+  });
 });

@@ -105,6 +105,29 @@ export async function emitReplyRequestEvent(
 }
 
 /**
+ * A request that leaves the queue moves the others up: their events are written again, in the
+ * same transaction, so each chip carries its current `queuePosition`.
+ */
+export async function refreshQueuedPositions(
+  tx: Tx,
+  roomId: string,
+  agentPrincipalId: string,
+): Promise<void> {
+  const queued = await tx
+    .selectFrom('reply_request')
+    .selectAll()
+    .where('room_id', '=', roomId)
+    .where('agent_principal_id', '=', agentPrincipalId)
+    .where('state', '=', 'queued')
+    .orderBy('created_at')
+    .orderBy('id')
+    .execute();
+  for (const row of queued) {
+    await emitReplyRequestEvent(tx, row, row.agent_principal_id, row.agent_principal_id);
+  }
+}
+
+/**
  * Inserts one `queued` reply request per activation, writes its event, and starts the run for each
  * pair that is idle (08 §1). Called by `postMessage` in the same transaction as the message.
  */
@@ -201,6 +224,7 @@ export function cancelReplyRequestCommand(
       if (queuedRun)
         await endRunInTx(tx, { runId: queuedRun.id, outcome: 'failed', error: 'superseded' });
       await emitReplyRequestEvent(tx, cancelled, actor.principalId, actor.realPrincipalId);
+      await refreshQueuedPositions(tx, row.room_id, row.agent_principal_id);
       await startNextForPair(tx, row.room_id, row.agent_principal_id);
       const [dto] = await replyRequestDtos(tx, actor.workspaceId, [cancelled]);
       if (!dto) throw new KoinosError('internal', 'Reply request was not stored');

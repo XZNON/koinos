@@ -37,6 +37,12 @@ describe('withPause', () => {
     expect(h.calls).toEqual(['pause', 'resume']);
   });
 
+  it('cuts the last sleep short so the pause never outlasts pause_max_seconds', async () => {
+    const h = harness(1000, 50);
+    await expect(h.run()).rejects.toMatchObject({ code: 'provider_unavailable' });
+    expect(h.sleeps).toEqual([2, 4, 8, 16, 20]);
+  });
+
   it('does not pause when the first attempt works', async () => {
     const h = harness(0);
     await expect(h.run()).resolves.toBe('ok');

@@ -1,6 +1,6 @@
 import type { RunError } from '@koinos/contracts';
 import { enqueue, withTx, type Db, type Tx } from '@koinos/db';
-import { emitReplyRequestEvent } from '../chat/reply-requests.js';
+import { emitReplyRequestEvent, refreshQueuedPositions } from '../chat/reply-requests.js';
 import { appendEvent } from '../feed/append.js';
 import { parkOnOpenWork } from '../tasks/attempt-end.js';
 import { startNextForPair } from './create.js';
@@ -105,6 +105,10 @@ export async function endRunInTx(tx: Tx, input: EndRunInput): Promise<boolean> {
   if (request) {
     await emitReplyRequestEvent(tx, request, run.agent_principal_id, run.agent_principal_id);
     await startNextForPair(tx, request.room_id, request.agent_principal_id);
+    // A run that never started took its request out of the queue (superseded): later ones move up.
+    if (run.state === 'queued' && state !== 'queued') {
+      await refreshQueuedPositions(tx, request.room_id, request.agent_principal_id);
+    }
   }
   return true;
 }
