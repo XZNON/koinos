@@ -150,7 +150,8 @@ CREATE TABLE run (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NU
   state text NOT NULL DEFAULT 'queued'
     CHECK (state IN ('queued','starting','running','paused_provider','completed','failed','stopped')),
   token_hash bytea UNIQUE, token_revoked_at timestamptz, budget_microusd bigint NOT NULL,
-  spent_microusd bigint NOT NULL DEFAULT 0, error text, created_at timestamptz NOT NULL DEFAULT now(), started_at timestamptz, ended_at timestamptz,
+  spent_microusd bigint NOT NULL DEFAULT 0, reserved_microusd bigint NOT NULL DEFAULT 0 CHECK (reserved_microusd >= 0), -- reserved: in-flight gateway calls (ruling 4 on #23)
+  error text, created_at timestamptz NOT NULL DEFAULT now(), started_at timestamptz, ended_at timestamptz,
   FOREIGN KEY (task_id, attempt_no) REFERENCES attempt (task_id, attempt_no), FOREIGN KEY (workspace_id, audience_room_id) REFERENCES room (workspace_id, id),
   CHECK ((reply_request_id IS NULL) <> (task_id IS NULL)), CHECK ((task_id IS NULL) = (attempt_no IS NULL)),
   CHECK (state IN ('queued','failed') OR token_hash IS NOT NULL), CHECK (read_only OR state IN ('queued','failed') OR control_generation IS NOT NULL),
@@ -241,10 +242,12 @@ CREATE TABLE judgment (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid N
   subject_kind text NOT NULL, subject_id uuid NOT NULL, input_digest bytea NOT NULL, model_route text NOT NULL, model text,
   state text NOT NULL DEFAULT 'requested' CHECK (state IN ('requested','decided','abstained','failed','skipped_budget')),
   output jsonb, confidence real, latency_ms int, cost_microusd bigint, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (op, op_version, input_digest));
--- Daily spend ceilings: scope 'ws:<uuid>' per workspace and 'global' per installation. A reservation cannot pass the ceiling.
+-- Daily spend ceilings: scope 'ws:<uuid>' per workspace and 'global' per installation. A reservation cannot pass the ceiling:
+-- the reserve is a conditional UPDATE (reserved + spent + estimate <= ceiling), not a CHECK, because a settled call may cost
+-- more than its estimate; the next reservation is then refused (ruling 3 on #23).
 CREATE TABLE spend_day (scope text NOT NULL, day date NOT NULL, ceiling_microusd bigint NOT NULL,
   reserved_microusd bigint NOT NULL DEFAULT 0, spent_microusd bigint NOT NULL DEFAULT 0, PRIMARY KEY (scope, day),
-  CHECK (reserved_microusd >= 0 AND spent_microusd >= 0 AND reserved_microusd + spent_microusd <= ceiling_microusd));
+  CHECK (reserved_microusd >= 0 AND spent_microusd >= 0));
 -- Background work claimed with FOR UPDATE SKIP LOCKED. lane 'web' = jobs that need internet egress (connectors).
 CREATE TABLE job (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid, lane text NOT NULL CHECK (lane IN ('web','worker')),
   kind text NOT NULL, payload jsonb NOT NULL, dedupe_key text UNIQUE, run_at timestamptz NOT NULL DEFAULT now(),

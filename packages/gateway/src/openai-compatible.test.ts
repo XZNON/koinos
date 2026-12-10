@@ -24,4 +24,12 @@ describe('prepareBody', () => {
     });
     expect(out.stream_options).toEqual({ include_usage: true, x: 1 });
   });
+
+  it('merges the route request_extra (upstream pinning) into the body', () => {
+    const out = prepareBody(
+      { ...route, request_extra: { provider: { order: ['Up'], allow_fallbacks: false } } },
+      { messages: [] },
+    );
+    expect(out.provider).toEqual({ order: ['Up'], allow_fallbacks: false });
+  });
 });

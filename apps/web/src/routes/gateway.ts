@@ -1,10 +1,10 @@
 import { Readable } from 'node:stream';
-import { authenticateRunToken, KoinosError, runModelRoute } from '@koinos/core';
+import { authenticateRunToken, gatewayRunOutcomes, KoinosError, runModelRoute } from '@koinos/core';
 import type { Db } from '@koinos/db';
 import {
-  forwardChatCompletion,
   GatewayError,
-  resolveRunRoute,
+  runChatCall,
+  type Ceilings,
   type ModelsConfig,
   type UpstreamResponse,
 } from '@koinos/gateway';
@@ -15,12 +15,21 @@ import { envelope } from '../errors.js';
  * `POST /gateway/v1/chat/completions` (08 §5): OpenAI-compatible, streaming pass-through,
  * authenticated by run token. Reachable only on the internal network (Caddy answers 404 for
  * `/gateway/*`). The run's pinned route decides the provider; a different `model` is `forbidden`
- * before any provider request (INV-28).
+ * before any provider request (INV-28). Every call is reserved against the ceilings and the run
+ * budget first and settled after; the kill switch refuses all of them.
  */
 export function gatewayRoutes(
   app: FastifyInstance,
-  deps: { db: Db; models: ModelsConfig; fetchImpl?: typeof fetch },
+  deps: {
+    db: Db;
+    models: ModelsConfig;
+    ceilings: Ceilings;
+    killSwitch: boolean;
+    fetchImpl?: typeof fetch;
+    now?: () => Date;
+  },
 ): void {
+  const outcomes = gatewayRunOutcomes(deps.db);
   app.post('/gateway/v1/chat/completions', async (req, reply) => {
     const header = /^Bearer (\S+)$/.exec(req.headers.authorization ?? '');
     const auth = header?.[1] ? await authenticateRunToken(deps.db, header[1]) : null;
@@ -41,23 +50,29 @@ export function gatewayRoutes(
       if (!reply.raw.writableEnded) abort.abort();
     });
     try {
-      const resolved = resolveRunRoute(
-        deps.models,
-        payload.model,
-        await runModelRoute(deps.db, auth),
-      );
-      upstream = await forwardChatCompletion({
-        resolved,
-        body: payload,
-        signal: abort.signal,
-        runId: auth.runId,
-        ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
-        log: (entry) => {
-          req.log.info(entry, 'gateway call');
+      upstream = await runChatCall(
+        {
+          db: deps.db,
+          models: deps.models,
+          outcomes,
+          killSwitch: deps.killSwitch,
+          ceilings: deps.ceilings,
+          fetchImpl: deps.fetchImpl,
+          ...(deps.now ? { now: deps.now } : {}),
+          log: (entry, message) => {
+            req.log.info(entry, message);
+          },
         },
-      });
+        {
+          runId: auth.runId,
+          workspaceId: auth.workspaceId,
+          pinnedRoute: await runModelRoute(deps.db, auth),
+          body: payload,
+          signal: abort.signal,
+        },
+      );
     } catch (err) {
-      if (err instanceof GatewayError) throw new KoinosError(err.code, err.message);
+      if (err instanceof GatewayError) throw new KoinosError(err.code, err.message, err.details);
       throw err;
     }
     reply.hijack();
@@ -66,7 +81,12 @@ export function gatewayRoutes(
       'cache-control': 'no-cache',
     });
     const stream = Readable.fromWeb(upstream.body as import('node:stream/web').ReadableStream);
+
+
+
     stream.on('error', () => reply.raw.destroy());
+    // A client that goes away cancels the provider stream, which settles the reservation.
+    reply.raw.on('close', () => stream.destroy());
     stream.pipe(reply.raw);
   });
 }

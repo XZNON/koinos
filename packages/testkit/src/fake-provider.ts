@@ -18,6 +18,12 @@ export interface FakeProviderOptions {
   answers?: string[];
   /** Answer every request with this HTTP status instead of streaming. */
   failStatus?: number;
+  /** Called when a request arrives, before it is answered (tests read the database here). */
+  onRequest?: () => void | Promise<void>;
+  /** Leave out the final usage chunk. */
+  omitUsage?: boolean;
+  /** Wait this long between streamed chunks. */
+  chunkDelayMs?: number;
 }
 
 export interface FakeProvider {
@@ -57,6 +63,7 @@ export async function startFakeProvider(options: FakeProviderOptions = {}): Prom
         streamOptions: body.stream_options,
         hasTemperature: 'temperature' in body,
       });
+      await options.onRequest?.();
       if (options.failStatus) {
         res.writeHead(options.failStatus, { 'content-type': 'application/json' });
         res.end('{"error":"scripted failure"}');
@@ -69,13 +76,18 @@ export async function startFakeProvider(options: FakeProviderOptions = {}): Prom
       });
       const chunk = (delta: object, extra: object = {}): string =>
         `data: ${JSON.stringify({ id: 'fake', object: 'chat.completion.chunk', choices: [{ index: 0, delta, finish_reason: null }], ...extra })}\n\n`;
-      for (const word of text.split(/(?<= )/)) res.write(chunk({ content: word }));
+      for (const word of text.split(/(?<= )/)) {
+        res.write(chunk({ content: word }));
+        if (options.chunkDelayMs) await new Promise((r) => setTimeout(r, options.chunkDelayMs));
+      }
       res.write(
         `data: ${JSON.stringify({ id: 'fake', object: 'chat.completion.chunk', choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })}\n\n`,
       );
-      res.write(
-        `data: ${JSON.stringify({ id: 'fake', object: 'chat.completion.chunk', choices: [], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } })}\n\n`,
-      );
+      if (!options.omitUsage) {
+        res.write(
+          `data: ${JSON.stringify({ id: 'fake', object: 'chat.completion.chunk', choices: [], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } })}\n\n`,
+        );
+      }
       res.end('data: [DONE]\n\n');
     })();
   });

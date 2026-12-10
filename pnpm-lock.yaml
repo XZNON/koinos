@@ -234,6 +234,12 @@ importers:
       '@koinos/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@koinos/db':
+        specifier: workspace:*
+        version: link:../db
+      kysely:
+        specifier: 0.29.9
+        version: 0.29.9
       yaml:
         specifier: 2.9.1
         version: 2.9.1

@@ -28,7 +28,11 @@ export function fakeModels(provider: { url: string; apiKey: string }): ModelsCon
 /** `apps/web` listening on a free local port, for integration tests of the bridge, gateway and worker. */
 export async function startWebApp(
   handle: DbHandle,
-  options: { models?: ModelsConfig; logStream?: NodeJS.WritableStream } = {},
+  options: {
+    models?: ModelsConfig;
+    logStream?: NodeJS.WritableStream;
+    spend?: { workspaceCeilingMicrousd: number; globalCeilingMicrousd: number; killSwitch: boolean };
+  } = {},
 ): Promise<WebApp> {
   const app = await buildServer({
     handle,
@@ -38,6 +42,7 @@ export async function startWebApp(
       ? { logLevel: 'info', logStream: options.logStream }
       : { logLevel: 'silent' }),
     ...(options.models ? { models: options.models } : {}),
+    ...(options.spend ? { spend: options.spend } : {}),
   });
   await app.listen({ host: '127.0.0.1', port: 0 });
   const port = (app.server.address() as AddressInfo).port;

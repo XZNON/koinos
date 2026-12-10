@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseModelsConfig } from './config.js';
+import { parseModelsConfig, routesInUse } from './config.js';
 
 const yaml = (provider = 'p1', keyVar = 'P1_KEY') => `
 providers:
@@ -39,5 +39,36 @@ describe('models config', () => {
   it('price fields are required', () => {
     const noPrice = yaml().replace('price_usd_per_mtok: { input: 1, output: 2 }', '');
     expect(() => parseModelsConfig(noPrice, { P1_KEY: 'k' })).toThrow(/price_usd_per_mtok/);
+  });
+
+  it('a flat per-call price is accepted instead of a per-token price', () => {
+    const flat = yaml().replace(
+      'price_usd_per_mtok: { input: 1, output: 2 }',
+      'price_usd_per_call: 0.002',
+    );
+    expect(() => parseModelsConfig(flat, { P1_KEY: 'k' })).not.toThrow();
+  });
+
+  it('a fallback naming an unknown route fails', () => {
+    const bad = yaml() + '    fallback: nope\n';
+    expect(() => parseModelsConfig(bad, { P1_KEY: 'k' })).toThrow(/unknown fallback/);
+  });
+
+  it('keys are validated only for the providers of routes in use', () => {
+    const two = `
+providers:
+  p1: { kind: openai_compatible, base_url_env: P1_URL, base_url_default: 'https://a.test/v1', api_key_env: P1_KEY }
+  p2: { kind: openai_compatible, base_url_env: P2_URL, base_url_default: 'https://b.test/v1', api_key_env: P2_KEY }
+routes:
+  turns.default: { kind: chat, provider: p1, model: m1, price_usd_per_mtok: { input: 1, output: 2 } }
+  turns.other: { kind: chat, provider: p2, model: m2, price_usd_per_mtok: { input: 1, output: 2 } }
+`;
+    const env = { P1_KEY: 'k' };
+    expect(() => parseModelsConfig(two, env)).toThrow(/P2_KEY/);
+    const config = parseModelsConfig(two, env, { inUse: (f) => routesInUse(f, []) });
+    expect([...config.providers.keys()]).toEqual(['p1']);
+    expect(() =>
+      parseModelsConfig(two, env, { inUse: (f) => routesInUse(f, ['turns.other']) }),
+    ).toThrow(/P2_KEY/);
   });
 });

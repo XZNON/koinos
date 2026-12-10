@@ -116,6 +116,7 @@ describe('05 state tables', () => {
         'provider_unavailable',
         'spend_ceiling_reached',
         'installation_revoked',
+        'kill_switch',
       ]),
     );
   });

@@ -6,7 +6,7 @@ import type { RouteConfig } from './config.js';
  * provider's model. The caller's body is not mutated.
  */
 export function prepareBody(
-  route: Pick<RouteConfig, 'drop_params' | 'model'>,
+  route: Pick<RouteConfig, 'drop_params' | 'model' | 'request_extra'>,
   body: Record<string, unknown>,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = { ...body };
@@ -18,6 +18,7 @@ export function prepareBody(
         : {};
     out.stream_options = { ...existing, include_usage: true };
   }
+  Object.assign(out, route.request_extra);
   out.model = route.model;
   return out;
 }

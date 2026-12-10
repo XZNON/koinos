@@ -37,6 +37,8 @@ export interface ServerOptions {
   };
   /** Model routes (`KOINOS_MODELS_CONFIG`); undefined leaves `/gateway` unmounted. */
   models?: ModelsConfig;
+  /** Daily ceilings (micro-USD) and the kill switch; defaults are DN-12 (5 / 25 USD) and off. */
+  spend?: { workspaceCeilingMicrousd: number; globalCeilingMicrousd: number; killSwitch: boolean };
   /** Provider HTTP client for the gateway; tests inject one. */
   gatewayFetch?: typeof fetch;
   /** Migrations bundled in the image; injectable for tests. */
@@ -135,6 +137,11 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     gatewayRoutes(app, {
       db,
       models: opts.models,
+      ceilings: {
+        workspaceMicrousd: opts.spend?.workspaceCeilingMicrousd ?? 5_000_000,
+        globalMicrousd: opts.spend?.globalCeilingMicrousd ?? 25_000_000,
+      },
+      killSwitch: opts.spend?.killSwitch ?? false,
       ...(opts.gatewayFetch ? { fetchImpl: opts.gatewayFetch } : {}),
     });
   }
