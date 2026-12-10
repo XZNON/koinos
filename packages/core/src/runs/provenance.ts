@@ -116,5 +116,10 @@ export async function getProvenance(
       reason: s.reason,
     });
   }
-  return ProvenanceDto.parse({ runId: message.run_id, sources, hiddenCount, deniedReadCount: run.denied_read_count });
+  return ProvenanceDto.parse({
+    runId: message.run_id,
+    sources,
+    hiddenCount,
+    deniedReadCount: run.denied_read_count,
+  });
 }

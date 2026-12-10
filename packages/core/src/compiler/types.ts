@@ -1,9 +1,5 @@
 export type SourceKind =
-  | 'agent_definition'
-  | 'message'
-  | 'decision_revision'
-  | 'task'
-  | 'publication';
+  'agent_definition' | 'message' | 'decision_revision' | 'task' | 'publication';
 
 export interface SourceRef {
   kind: SourceKind;

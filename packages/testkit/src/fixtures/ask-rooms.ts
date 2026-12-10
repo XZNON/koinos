@@ -1,4 +1,5 @@
 import type { Db } from '@koinos/db';
+import { sql } from 'kysely';
 import { randomBytes } from 'node:crypto';
 import { decisionRooms, type DecisionRooms } from './decision-rooms.js';
 import { memberWithHome, type MemberWithHome } from './member-with-home.js';
@@ -97,7 +98,7 @@ export async function askRooms(db: Db): Promise<AskRooms> {
   const backendPrivateText = `Backend-only secret ${suffix}`;
   const seq = await db
     .updateTable('room')
-    .set((eb) => ({ last_seq: eb('last_seq', '+', 1) }))
+    .set({ last_seq: sql<string>`last_seq + 1` })
     .where('id', '=', r.backendId)
     .returning('last_seq')
     .executeTakeFirstOrThrow();

@@ -86,7 +86,10 @@ export async function grantClearanceTx(
       'disclosure_owner',
     ))
   ) {
-    throw new KoinosError('forbidden', "Only the source room's disclosure owner can grant clearance");
+    throw new KoinosError(
+      'forbidden',
+      "Only the source room's disclosure owner can grant clearance",
+    );
   }
   if (hold.kind !== 'clearance' || hold.state !== 'active' || action.state !== 'proposed') {
     throw new KoinosError('conflict', 'This hold cannot be cleared');
@@ -164,7 +167,9 @@ export function grantClearanceCommand(
         // A hold with no publication is not a clearance hold: the transaction answers 409.
         if (!hold.publication_id) return;
         const source = await sourceRoomOf(d, hold.publication_id);
-        if (!(await hasRoomRole(d, actor.workspaceId, source, actor.principalId, 'disclosure_owner'))) {
+        if (
+          !(await hasRoomRole(d, actor.workspaceId, source, actor.principalId, 'disclosure_owner'))
+        ) {
           throw new KoinosError(
             'forbidden',
             "Only the source room's disclosure owner can grant clearance",

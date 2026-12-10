@@ -25,7 +25,8 @@ export function nextPublicationState(
   return PUBLICATION_TRANSITIONS.find((t) => t.from === from && t.event === event)?.to ?? null;
 }
 
-export type ReleaseVerdict = 'ok' | 'forbidden' | 'not_pending' | 'body_mismatch' | 'source_updated';
+export type ReleaseVerdict =
+  'ok' | 'forbidden' | 'not_pending' | 'body_mismatch' | 'source_updated';
 
 export interface ReleaseFacts {
   state: PublicationState;

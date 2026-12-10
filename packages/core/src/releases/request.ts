@@ -121,7 +121,9 @@ async function assertCitesReadable(
       r &&
       (r.status === 'approved' || r.status === 'superseded') &&
       (r.room_id === sourceRoomId ||
-        (r.release_scope === 'house' && source.house_id !== null && r.house_id === source.house_id));
+        (r.release_scope === 'house' &&
+          source.house_id !== null &&
+          r.house_id === source.house_id));
     if (!readable) throw notFound();
   }
 }
@@ -159,12 +161,7 @@ export async function requestReleaseTx(
       throw notFound();
     }
   }
-  await assertCitesReadable(
-    tx,
-    actor.workspaceId,
-    sourceRoomId,
-    body.citedDecisionRevisionIds,
-  );
+  await assertCitesReadable(tx, actor.workspaceId, sourceRoomId, body.citedDecisionRevisionIds);
   const id = await insertPendingPublication(tx, {
     workspaceId: actor.workspaceId,
     sourceRoomId,

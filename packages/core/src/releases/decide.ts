@@ -35,9 +35,18 @@ async function authorizeOwner(db: Db, actor: Actor, publicationId: string): Prom
   if (!row) throw new KoinosError('not_found', 'Not found');
   await authorizeRoom(db, actor, row.source_room_id, 'room.read');
   if (
-    !(await hasRoomRole(db, actor.workspaceId, row.source_room_id, actor.principalId, 'disclosure_owner'))
+    !(await hasRoomRole(
+      db,
+      actor.workspaceId,
+      row.source_room_id,
+      actor.principalId,
+      'disclosure_owner',
+    ))
   ) {
-    throw new KoinosError('forbidden', "Only the source room's disclosure owner can decide a release");
+    throw new KoinosError(
+      'forbidden',
+      "Only the source room's disclosure owner can decide a release",
+    );
   }
 }
 

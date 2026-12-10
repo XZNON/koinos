@@ -41,9 +41,9 @@ export async function publicationDtos(
   if (rows.length === 0) return [];
   const roomIds = [...new Set(rows.flatMap((r) => [r.source_room_id, r.audience_room_id]))];
   const names = new Map(
-    (
-      await db.selectFrom('room').select(['id', 'name']).where('id', 'in', roomIds).execute()
-    ).map((r) => [r.id, r.name]),
+    (await db.selectFrom('room').select(['id', 'name']).where('id', 'in', roomIds).execute()).map(
+      (r) => [r.id, r.name],
+    ),
   );
   const roles = await directRoles(db, actor, roomIds);
   const citedIds = [...new Set(rows.flatMap((r) => r.cited_decision_revision_ids))];

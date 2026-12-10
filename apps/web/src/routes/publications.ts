@@ -28,12 +28,7 @@ export const publicationRoutes: RouteRegistrar = (zodApp, { db }) => {
     '/rooms/:id/publications',
     { config: either, schema: { params: IdParams, querystring: PublicationListQuery } },
     async (req) => ({
-      items: await listPublications(
-        db,
-        requireAuth(req).actor,
-        req.params.id,
-        req.query.direction,
-      ),
+      items: await listPublications(db, requireAuth(req).actor, req.params.id, req.query.direction),
     }),
   );
 
