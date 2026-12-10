@@ -381,10 +381,12 @@ export interface ReplyRequest {
   agent_principal_id: string;
   ask_count: Generated<number>;
   created_at: Generated<Timestamp>;
+  decline_reason: string | null;
   id: Generated<string>;
   message_id: string;
   read_only: boolean;
   requested_by: string;
+  resume_at: Timestamp | null;
   room_id: string;
   state: Generated<string>;
   workspace_id: string;

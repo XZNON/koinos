@@ -26,10 +26,44 @@ export async function replyRequestDtos(
     workspaceId,
     rows.map((r) => r.agent_principal_id),
   );
+  const extra = new Map<string, { position: number | null; paused: boolean }>();
+  for (const r of rows) {
+    let position: number | null = null;
+    if (r.state === 'queued') {
+      const ahead = await db
+        .selectFrom('reply_request')
+        .select((eb) => eb.fn.countAll<string>().as('n'))
+        .where('room_id', '=', r.room_id)
+        .where('agent_principal_id', '=', r.agent_principal_id)
+        .where('state', '=', 'queued')
+        .where((eb) =>
+          eb.or([
+            eb('created_at', '<', r.created_at),
+            eb.and([eb('created_at', '=', r.created_at), eb('id', '<=', r.id)]),
+          ]),
+        )
+        .executeTakeFirstOrThrow();
+      position = Number(ahead.n);
+    }
+    const paused =
+      r.state === 'running' &&
+      (await db
+        .selectFrom('run')
+        .select('id')
+        .where('reply_request_id', '=', r.id)
+        .where('state', '=', 'paused_provider')
+        .executeTakeFirst()) !== undefined;
+    extra.set(r.id, { position, paused });
+  }
   return rows.map((r) => {
     const agent = refs.get(r.agent_principal_id);
     if (!agent) throw new KoinosError('internal', 'Reply request agent is missing');
+    const more = extra.get(r.id);
     return {
+      queuePosition: more?.position ?? null,
+      declineReason: r.state === 'declined' ? r.decline_reason : null,
+      pausedProvider: more?.paused ?? false,
+      resumeAt: r.state === 'queued' && r.resume_at ? r.resume_at.toISOString() : null,
       id: r.id,
       roomId: r.room_id,
       messageId: r.message_id,

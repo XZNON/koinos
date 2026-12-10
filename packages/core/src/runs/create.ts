@@ -47,7 +47,11 @@ export async function startNextForPair(
     .where((eb) =>
       eb.not(
         eb.exists(
-          eb.selectFrom('run as r').select('r.id').whereRef('r.reply_request_id', '=', 'q.id'),
+          eb
+            .selectFrom('run as r')
+            .select('r.id')
+            .whereRef('r.reply_request_id', '=', 'q.id')
+            .where('r.state', 'in', LIVE_STATES),
         ),
       ),
     )
@@ -56,6 +60,8 @@ export async function startNextForPair(
     .limit(1)
     .executeTakeFirst();
   if (!next) return null;
+  // A request stopped by a daily ceiling waits for its `reply_request.resume` job (DN-12); the pair waits with it.
+  if (next.resume_at) return null;
   const definition = await tx
     .selectFrom('agent_definition')
     .select('id')

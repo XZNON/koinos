@@ -5,7 +5,7 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import { envelope, registerErrorHandling } from './errors.js';
 import { EMPTY_CONNECTOR_REGISTRY, type ConnectorRegistry } from '@koinos/core';
 import { fetchMyself } from '@koinos/connectors';
-import type { ModelsConfig } from '@koinos/gateway';
+import type { GatewayPauseOptions, ModelsConfig } from '@koinos/gateway';
 import { createFitVerifier, type FitKeyResolver } from './auth/fit.js';
 import { forgeAuthenticators, type MyselfFetcher } from './forge/authenticators.js';
 import { createTokenCache, type TokenCache } from './forge/token-cache.js';
@@ -39,6 +39,8 @@ export interface ServerOptions {
   models?: ModelsConfig;
   /** Daily ceilings (micro-USD) and the kill switch; defaults are DN-12 (5 / 25 USD) and off. */
   spend?: { workspaceCeilingMicrousd: number; globalCeilingMicrousd: number; killSwitch: boolean };
+  /** Pause and backoff of the gateway (08 §5); tests inject a fast sleep. */
+  gateway?: GatewayPauseOptions;
   /** Provider HTTP client for the gateway; tests inject one. */
   gatewayFetch?: typeof fetch;
   /** Migrations bundled in the image; injectable for tests. */
@@ -143,6 +145,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       },
       killSwitch: opts.spend?.killSwitch ?? false,
       ...(opts.gatewayFetch ? { fetchImpl: opts.gatewayFetch } : {}),
+      ...(opts.gateway ? { pause: opts.gateway } : {}),
     });
   }
   await app.register(
@@ -155,6 +158,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
           publicOrigin: opts.publicOrigin,
           connectors: opts.connectors ?? EMPTY_CONNECTOR_REGISTRY,
           tokenCache: cache,
+          killSwitch: opts.spend?.killSwitch ?? false,
         });
       }
       // Unknown API paths are 404 envelopes, never the SPA.

@@ -39,6 +39,8 @@ export function tapUsage(
   source: ReadableStream<Uint8Array>,
   contentType: string,
   onEnd: (usage: Usage | null, completed: boolean) => Promise<void> | void,
+  /** Called after `onEnd` when reading the provider's stream failed (not on a client cancel). */
+  onStreamError?: () => Promise<void> | void,
 ): ReadableStream<Uint8Array> {
   const reader = source.getReader();
   const decoder = new TextDecoder();
@@ -77,6 +79,7 @@ export function tapUsage(
         controller.enqueue(value);
       } catch (err) {
         await finish(false);
+        await onStreamError?.();
         controller.error(err);
       }
     },

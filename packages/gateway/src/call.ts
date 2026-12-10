@@ -4,11 +4,13 @@ import {
   type GatewayLogEntry,
   type UpstreamResponse,
 } from './chat-completions.js';
+import type { Breakers } from './breaker.js';
 import type { ModelsConfig } from './config.js';
 import { GatewayError } from './errors.js';
 import { estimateMicrousd } from './estimate.js';
 import { callCostMicrousd } from './money.js';
 import type { RunOutcomes } from './outcomes.js';
+import { withPause, type PauseOptions } from './pause.js';
 import { resolveRunRoute } from './routes.js';
 import { reserve, settle, utcDay, type Ceilings, type Reservation } from './spend.js';
 import { tapUsage, type Usage } from './usage.js';
@@ -19,6 +21,9 @@ export interface GatewayCallDeps {
   outcomes: RunOutcomes;
   killSwitch: boolean;
   ceilings: Ceilings;
+  /** Per-provider circuit breakers, shared by every call of the process. */
+  breakers: Breakers;
+  pause?: PauseOptions | undefined;
   fetchImpl?: typeof fetch | undefined;
   now?: () => Date;
   log?: (entry: GatewayLogEntry, message: string) => void;
@@ -104,22 +109,66 @@ export async function runChatCall(
       'gateway settled',
     );
   };
+  const provider = resolved.providerName;
+  const attempt = async (): Promise<UpstreamResponse> => {
+    // An open breaker fails fast with no provider request; it still pauses the run (08 §5).
+    if (!deps.breakers.allow(provider)) {
+      throw new GatewayError('provider_unavailable', 'The model provider is unavailable');
+    }
+    try {
+      const out = await forwardChatCompletion({
+        resolved,
+        body: input.body,
+        runId,
+        ...(input.signal ? { signal: input.signal } : {}),
+        ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
+        ...(deps.log ? { log: (e) => deps.log?.(e, 'gateway call') } : {}),
+      });
+      deps.breakers.success(provider);
+      return out;
+    } catch (err) {
+      if (
+        err instanceof GatewayError &&
+        err.code === 'provider_unavailable' &&
+        !input.signal?.aborted
+      ) {
+        deps.breakers.failure(provider);
+      }
+      throw err;
+    }
+  };
   let upstream: UpstreamResponse;
   try {
-    upstream = await forwardChatCompletion({
-      resolved,
-      body: input.body,
-      runId,
-      ...(input.signal ? { signal: input.signal } : {}),
-      ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
-      ...(deps.log ? { log: (e) => deps.log?.(e, 'gateway call') } : {}),
+    upstream = await withPause({
+      ...deps.pause,
+      attempt,
+      signal: input.signal,
+      onPause: () => deps.outcomes.pause(runId),
+      onResume: () => deps.outcomes.resume(runId),
     });
   } catch (err) {
     await settleOnce(null, false);
+    if (
+      err instanceof GatewayError &&
+      err.code === 'provider_unavailable' &&
+      !input.signal?.aborted
+    ) {
+      await deps.outcomes.fail(runId, 'provider_unavailable');
+    }
     throw err;
   }
   return {
     ...upstream,
-    body: tapUsage(upstream.body, upstream.contentType, (usage) => settleOnce(usage, true)),
+    body: tapUsage(
+      upstream.body,
+      upstream.contentType,
+      (usage) => settleOnce(usage, true),
+      async () => {
+        // The provider broke after streaming began (08 §5): the run ends, there is no pause.
+        if (input.signal?.aborted) return;
+        await settleOnce(null, true);
+        await deps.outcomes.fail(runId, 'stream_error');
+      },
+    ),
   };
 }

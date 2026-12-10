@@ -1,6 +1,10 @@
 import { claimRun, postMessageCommand } from '../../core/src/index.js';
 import type { Db, DbHandle } from '@koinos/db';
-import { loadModelsConfig, type ModelsConfig } from '../../gateway/src/index.js';
+import {
+  loadModelsConfig,
+  type GatewayPauseOptions,
+  type ModelsConfig,
+} from '../../gateway/src/index.js';
 import { fileURLToPath } from 'node:url';
 import { buildServer } from '../../../apps/web/src/server.js';
 import type { AddressInfo } from 'node:net';
@@ -12,6 +16,8 @@ import { roomWithMaster, type RoomWithMaster } from './fixtures/index.js';
 export interface WebApp {
   /** Origin of the listening server, e.g. `http://127.0.0.1:41234`. */
   url: string;
+  /** Open sockets of the server right now. */
+  connections(): Promise<number>;
   close(): Promise<void>;
 }
 
@@ -31,6 +37,8 @@ export async function startWebApp(
   options: {
     models?: ModelsConfig;
     logStream?: NodeJS.WritableStream;
+    /** Pause settings of the gateway; tests inject a fast sleep. */
+    gateway?: GatewayPauseOptions;
     spend?: {
       workspaceCeilingMicrousd: number;
       globalCeilingMicrousd: number;
@@ -47,11 +55,16 @@ export async function startWebApp(
       : { logLevel: 'silent' }),
     ...(options.models ? { models: options.models } : {}),
     ...(options.spend ? { spend: options.spend } : {}),
+    ...(options.gateway ? { gateway: options.gateway } : {}),
   });
   await app.listen({ host: '127.0.0.1', port: 0 });
   const port = (app.server.address() as AddressInfo).port;
   return {
     url: `http://127.0.0.1:${port}`,
+    connections: () =>
+      new Promise((resolve, reject) =>
+        app.server.getConnections((err, n) => (err ? reject(err) : resolve(n))),
+      ),
     close: () => app.close(),
   };
 }

@@ -15,6 +15,7 @@ export * from './forge.js';
 export * from './houses.js';
 export * from './principals.js';
 export * from './notifications.js';
+export * from './ops.js';
 export * from './home.js';
 export * from './sends.js';
 export * from './mcp.js';

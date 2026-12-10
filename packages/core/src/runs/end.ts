@@ -1,5 +1,5 @@
 import type { RunError } from '@koinos/contracts';
-import { withTx, type Db, type Tx } from '@koinos/db';
+import { enqueue, withTx, type Db, type Tx } from '@koinos/db';
 import { emitReplyRequestEvent } from '../chat/reply-requests.js';
 import { appendEvent } from '../feed/append.js';
 import { startNextForPair } from './create.js';
@@ -9,6 +9,16 @@ export interface EndRunInput {
   outcome: 'completed' | 'failed' | 'stopped';
   /** Required for `failed`. */
   error?: RunError;
+  /**
+   * A failed run of a reply request: put the request back to `queued` and start it again at this time
+   * (a daily ceiling resumes the next UTC day, DN-12) instead of failing it.
+   */
+  requeueAt?: Date;
+}
+
+/** The next UTC day at 00:05 (08 §5). */
+export function nextUtcResume(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 5));
 }
 
 const LIVE = ['queued', 'starting', 'running', 'paused_provider'];
@@ -49,7 +59,9 @@ export async function endRunInTx(tx: Tx, input: EndRunInput): Promise<boolean> {
     payload: { runId: run.id, error: input.error ?? null },
   });
   if (!run.reply_request_id) return true;
-  let state: 'answered' | 'declined' | 'failed' = 'failed';
+  let state: 'answered' | 'declined' | 'failed' | 'queued' = 'failed';
+  let declineReason: string | null = null;
+  if (input.outcome === 'failed' && input.requeueAt) state = 'queued';
   if (input.outcome === 'completed') {
     const reply = await tx
       .selectFrom('message')
@@ -58,14 +70,29 @@ export async function endRunInTx(tx: Tx, input: EndRunInput): Promise<boolean> {
       .limit(1)
       .executeTakeFirst();
     state = reply ? 'answered' : 'declined';
+    if (!reply) declineReason = 'The agent finished without a reply.';
   }
   const request = await tx
     .updateTable('reply_request')
-    .set({ state })
+    .set({
+      state,
+      decline_reason: declineReason,
+      resume_at: state === 'queued' ? (input.requeueAt ?? null) : null,
+    })
     .where('id', '=', run.reply_request_id)
     .where('state', 'in', ['queued', 'running'])
     .returningAll()
     .executeTakeFirst();
+  if (request && state === 'queued' && input.requeueAt) {
+    await enqueue(tx, {
+      lane: 'worker',
+      kind: 'reply_request.resume',
+      workspaceId: request.workspace_id,
+      payload: { replyRequestId: request.id },
+      dedupeKey: `reply_request.resume:${request.id}:${input.requeueAt.toISOString()}`,
+      runAt: input.requeueAt,
+    });
+  }
   if (request) {
     await emitReplyRequestEvent(tx, request, run.agent_principal_id, run.agent_principal_id);
     await startNextForPair(tx, request.room_id, request.agent_principal_id);

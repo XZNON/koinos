@@ -1,6 +1,7 @@
 import type { JobKind } from '@koinos/contracts';
 import type { Db, JobRow } from '@koinos/db';
 import { noop } from './noop.js';
+import { replyRequestResumeHandler } from './reply-request-resume.js';
 import { runStartHandler, type RunStartDeps } from './run-start.js';
 import { runWatchdogHandler, type RunWatchdogDeps } from './run-watchdog.js';
 
@@ -15,6 +16,7 @@ export type JobHandler = (ctx: JobContext) => Promise<void>;
 /** Append-only registry (11, shared-file rules): each slice registers the kinds it owns. */
 export const handlers: Partial<Record<JobKind, JobHandler>> = {
   noop,
+  'reply_request.resume': replyRequestResumeHandler,
 };
 
 /** What the run handlers need; `main.ts` and the tests build it. */

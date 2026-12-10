@@ -59,7 +59,7 @@ export type HouseOpName =
   | 'room.create:room'
   | 'room.create:workroom'
   | 'room.create:private';
-export type WorkspaceOpName = 'house.create' | 'principal.list';
+export type WorkspaceOpName = 'house.create' | 'principal.list' | 'ops.read';
 export type OpName = RoomOpName | HouseOpName | WorkspaceOpName;
 
 export type Verdict = 'allow' | 'not_found' | 'forbidden';
@@ -151,7 +151,7 @@ function decideHouseOp(op: HouseOpName, f: HouseFacts): Verdict {
 
 function decideWorkspaceOp(op: WorkspaceOpName, f: WorkspaceFacts): Verdict {
   if (f.workspaceId !== f.principalWorkspaceId) return 'not_found';
-  if (op === 'house.create') return f.isWorkspaceAdmin ? 'allow' : 'forbidden';
+  if (op === 'house.create' || op === 'ops.read') return f.isWorkspaceAdmin ? 'allow' : 'forbidden';
   return 'allow';
 }
 
