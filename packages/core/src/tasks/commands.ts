@@ -6,6 +6,7 @@ import type {
   UpdateTaskBody,
 } from '@koinos/contracts';
 import type { Db, Tx } from '@koinos/db';
+import { lockAskerOfAsk, onAskEndedUnanswered } from '../releases/asker-wake.js';
 import { sql } from 'kysely';
 import type { Actor } from '../authz/actor.js';
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
@@ -417,11 +418,13 @@ function ownerCommand(route: typeof ROUTES.cancel | typeof ROUTES.fail, event: '
         body,
       },
       async (tx) => {
+        await lockAskerOfAsk(tx, actor.workspaceId, taskId);
         const task = await lockTask(tx, actor.workspaceId, taskId);
         const next = await setStatus(tx, task, event, whoOf(actor));
         // 05 Task `cancel` / `fail`: a live attempt is stopped; a late report is refused (task closed).
         await stopLiveAttemptOnClose(tx, next, whoOf(actor));
         await notifyDependencyEnded(tx, next, event === 'cancel' ? 'cancelled' : 'failed');
+        await onAskEndedUnanswered(tx, next);
         return { status: 200, body: await buildTaskDto(tx, next) };
       },
     );

@@ -63,3 +63,31 @@ describe('INV-07 attemptRunGrant', () => {
     expect(attemptRunGrant(def, null, true)).toContain('direct_task');
   });
 });
+
+describe('ask attempts and replies (S10b)', () => {
+  const master = [
+    'get',
+    'reply',
+    'report',
+    'checkpoint',
+    'save_draft',
+    'delegate',
+    'ask',
+    'propose_send',
+    'direct_task',
+  ];
+  it('an ask attempt with task grant [get] gets {get, report, checkpoint} from the master definition', () => {
+    expect(attemptRunGrant(master, ['get'], true).sort()).toEqual(['checkpoint', 'get', 'report']);
+  });
+  it('a reply run never gets report or checkpoint', () => {
+    const grant = replyRunGrant({
+      definitionGrant: master,
+      readOnly: false,
+      home: false,
+      roomMaster: true,
+    });
+    expect(grant).not.toContain('report');
+    expect(grant).not.toContain('checkpoint');
+    expect(grant).toContain('ask');
+  });
+});

@@ -99,6 +99,7 @@ describe('readiness and tool list', () => {
         'propose_send',
         'direct_task',
         'propose_decision',
+        'ask',
       ]
         .filter((n) => grant.includes(n))
         .sort(),

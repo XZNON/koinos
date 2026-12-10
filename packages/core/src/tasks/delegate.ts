@@ -23,7 +23,7 @@ interface LiveRun {
   attempt_no: number | null;
 }
 
-async function lockLiveRun(tx: Tx, runId: string): Promise<LiveRun> {
+export async function lockLiveRun(tx: Tx, runId: string): Promise<LiveRun> {
   const run = await tx
     .selectFrom('run')
     .select([
@@ -262,9 +262,27 @@ export async function bridgeReport(
           ...(input.details ? { details: input.details } : {}),
           evidenceRefs: input.evidence_refs,
           citedDecisionRevisionIds: input.cited_decision_revision_ids,
+          ...(input.answer ? { answer: input.answer } : {}),
+          runId: auth.runId,
         },
       });
-      return { status: 200, body: { task_status: task.status as ReportOutput['task_status'] } };
+      const publication =
+        task.kind === 'ask'
+          ? await tx
+              .selectFrom('publication')
+              .select('id')
+              .where('task_id', '=', task.id)
+              .orderBy('created_at', 'desc')
+              .orderBy('id', 'desc')
+              .executeTakeFirst()
+          : undefined;
+      return {
+        status: 200,
+        body: {
+          task_status: task.status as ReportOutput['task_status'],
+          ...(publication ? { publication_id: publication.id } : {}),
+        },
+      };
     },
   );
   return result.body;
