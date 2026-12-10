@@ -1,15 +1,25 @@
 import type { RunError } from '@koinos/contracts';
-import { enqueue, withTx, type Db, type Tx } from '@koinos/db';
+import { enqueue, withTx, type DB, type Db, type Tx } from '@koinos/db';
+import type { Selectable } from 'kysely';
 import { emitReplyRequestEvent, refreshQueuedPositions } from '../chat/reply-requests.js';
 import { appendEvent } from '../feed/append.js';
-import { parkOnOpenWork } from '../tasks/attempt-end.js';
-import { startNextForPair } from './create.js';
+import { finishAttempt, parkOnOpenWork } from '../tasks/attempt-end.js';
+import { lockTask } from '../tasks/guard.js';
+import { notifyTask, openChildCount, openDependencyCount } from '../tasks/lifecycle.js';
+import { attemptEffectOf } from '../tasks/recovery.js';
+import { createAttemptRun, startNextForAttempt, startNextForPair } from './create.js';
 
 export interface EndRunInput {
   runId: string;
   outcome: 'completed' | 'failed' | 'stopped';
   /** Required for `failed`. */
   error?: RunError;
+  /** `stopped`: how the stop was confirmed (`exit:<code|signal> token_revoked_at:<ts>`, Q-03). */
+  stopEvidence?: string;
+  /** The observed process exit; with no `stopEvidence` it becomes `exit:<signal|code> token_revoked_at:<ts>`. */
+  exit?: { code: number | null; signal: string | null };
+  /** The supervisor's in-memory tail of the run's last assistant text (ruling 16 on #35). */
+  lateTail?: string;
   /**
    * A failed run of a reply request: put the request back to `queued` and start it again at this time
    * (a daily ceiling resumes the next UTC day, DN-12) instead of failing it.
@@ -21,6 +31,9 @@ export interface EndRunInput {
 export function nextUtcResume(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 5));
 }
+
+/** Longest late-result text kept (08 §3 step 5). */
+export const LATE_RESULT_MAX_BYTES = 8 * 1024;
 
 const LIVE = ['queued', 'starting', 'running', 'paused_provider'];
 
@@ -39,12 +52,54 @@ export async function endRunInTx(tx: Tx, input: EndRunInput): Promise<boolean> {
     .executeTakeFirst();
   if (!run || !LIVE.includes(run.state)) return false;
   const now = new Date();
+  let outcome = input.outcome;
+  let error = input.error;
+  const attemptTask =
+    run.task_id && run.attempt_no !== null
+      ? await lockTask(tx, run.workspace_id, run.task_id)
+      : undefined;
+  const attempt = attemptTask
+    ? await tx
+        .selectFrom('attempt')
+        .selectAll()
+        .where('task_id', '=', attemptTask.id)
+        .where('attempt_no', '=', run.attempt_no ?? -1)
+        .forUpdate()
+        .executeTakeFirst()
+    : undefined;
+  // 08 §3 step 6: exit 0 of an attempt run that reported, asked for input or left open work is
+  // `completed`; exit 0 with none of those is `failed(no_result)`.
+  if (
+    outcome === 'completed' &&
+    attemptTask &&
+    attempt &&
+    attemptTask.status === 'active' &&
+    attempt.attempt_no === attemptTask.current_attempt_no &&
+    (attempt.state === 'starting' || attempt.state === 'running') &&
+    (await openDependencyCount(tx, attemptTask.id)) + (await openChildCount(tx, attemptTask.id)) ===
+      0
+  ) {
+    outcome = 'failed';
+    error = 'no_result';
+  }
+  // A person's stop in flight wins over whatever the exit looked like (exit 0 included): the run
+  // and its attempt end `stopped`, except a worker restart, which keeps its own run error.
+  if (
+    attempt &&
+    run.token_hash !== null &&
+    (attempt.state === 'stopping' || attempt.state === 'unresolved') &&
+    outcome !== 'stopped' &&
+    !(outcome === 'failed' && error === 'worker_restart')
+  ) {
+    outcome = 'stopped';
+    error = undefined;
+  }
   await tx
     .updateTable('run')
     .set({
-      state: input.outcome,
-      error: input.outcome === 'completed' ? null : (input.error ?? null),
-      token_revoked_at: now,
+      state: outcome,
+      error: outcome === 'completed' ? null : (error ?? null),
+      token_revoked_at: run.token_revoked_at ?? now,
       ended_at: now,
     })
     .where('id', '=', run.id)
@@ -52,20 +107,15 @@ export async function endRunInTx(tx: Tx, input: EndRunInput): Promise<boolean> {
   await appendEvent(tx, {
     workspaceId: run.workspace_id,
     roomId: run.room_id,
-    kind: `run.${input.outcome}`,
+    kind: `run.${outcome}`,
     subjectKind: 'run',
     subjectId: run.id,
     actorPrincipalId: run.agent_principal_id,
     realPrincipalId: run.agent_principal_id,
-    payload: { runId: run.id, error: input.error ?? null },
+    payload: { runId: run.id, error: error ?? null },
   });
-  if (run.task_id && input.outcome === 'completed') {
-    await parkOnOpenWork(tx, {
-      workspaceId: run.workspace_id,
-      taskId: run.task_id,
-      attemptNo: run.attempt_no,
-      agentPrincipalId: run.agent_principal_id,
-    });
+  if (attemptTask && attempt && run.attempt_no !== null) {
+    await applyAttemptEffect(tx, run, attemptTask, attempt, outcome, error, input, now);
   }
   if (!run.reply_request_id) return true;
   let state: 'answered' | 'declined' | 'failed' | 'queued' = 'failed';
@@ -135,4 +185,109 @@ export async function cancelQueuedRuns(
     .execute();
   for (const r of runs) await endRunInTx(tx, { runId: r.id, outcome: 'failed', error: reason });
   return runs.length;
+}
+
+type RunRow = Selectable<DB['run']>;
+
+/**
+ * 05 Run outcomes and the attempt, applied in the run's transaction (INV-20): `completed` may park
+ * the task on open work; `stopped` ends the attempt `stopped`; a failure ends it `failed` (restart
+ * once, then escalate), or ends it `stopped` when a person's stop was in flight (`worker_restart`
+ * and any other error, ruling 2); `provider_unavailable` and a daily ceiling start a new run on the
+ * same attempt later; the rest change nothing and never resume by themselves (ruling 17). Late
+ * output of a stopped, failed or superseded attempt is kept as `attempt.late_result` evidence.
+ */
+async function applyAttemptEffect(
+  tx: Tx,
+  run: RunRow,
+  task: Awaited<ReturnType<typeof lockTask>>,
+  attempt: Parameters<typeof finishAttempt>[2],
+  outcome: 'completed' | 'failed' | 'stopped',
+  error: RunError | undefined,
+  input: EndRunInput,
+  now: Date,
+): Promise<void> {
+  const attemptNo = attempt.attempt_no;
+  const revokedAt = (run.token_revoked_at ?? now).toISOString();
+  const evidence =
+    input.stopEvidence ??
+    (input.exit
+      ? `exit:${input.exit.signal ?? String(input.exit.code ?? 'unknown')} token_revoked_at:${revokedAt}`
+      : undefined);
+  const who = { principalId: run.agent_principal_id, realPrincipalId: run.agent_principal_id };
+  const current = attemptNo === task.current_attempt_no;
+  const live = attempt.state === 'starting' || attempt.state === 'running';
+  let late = !current;
+  if (outcome === 'completed') {
+    await parkOnOpenWork(tx, {
+      workspaceId: run.workspace_id,
+      taskId: task.id,
+      attemptNo,
+      agentPrincipalId: run.agent_principal_id,
+    });
+  } else if (outcome === 'stopped') {
+    if (attempt.state !== 'ended') {
+      await finishAttempt(tx, task, attempt, 'stopped', {
+        who,
+        stopEvidence: evidence ?? `exit:unknown token_revoked_at:${revokedAt}`,
+      });
+    }
+    late = true;
+  } else if (error) {
+    const effect = attemptEffectOf(error);
+    const stopping = attempt.state === 'stopping' || attempt.state === 'unresolved';
+    if (effect === 'fail' && attempt.state !== 'ended') {
+      if (stopping) {
+        await finishAttempt(tx, task, attempt, 'stopped', {
+          who,
+          stopEvidence:
+            error === 'worker_restart'
+              ? 'worker_restart'
+              : `run_failed:${error} token_revoked_at:${now.toISOString()}`,
+        });
+      } else {
+        await finishAttempt(tx, task, attempt, 'failed', {
+          who,
+          ...(evidence ? { stopEvidence: evidence } : {}),
+        });
+      }
+      late = true;
+    } else if ((effect === 'retry_60s' || effect === 'retry_next_day') && current && live) {
+      const fresh = await lockTask(tx, run.workspace_id, task.id);
+      if (fresh.status === 'active') {
+        const runAt =
+          effect === 'retry_60s' ? new Date(now.getTime() + 60_000) : nextUtcResume(now);
+        await createAttemptRun(tx, fresh, attemptNo, { runAt });
+        if (effect === 'retry_next_day') {
+          await notifyTask(
+            tx,
+            fresh,
+            fresh.owner_principal_id,
+            1,
+            'task.spend_ceiling',
+            `task:${task.id}:ceiling:${attemptNo}:${runAt.toISOString().slice(0, 10)}`,
+          );
+        }
+      }
+    }
+  }
+  if (input.lateTail && late) {
+    await appendEvent(tx, {
+      workspaceId: run.workspace_id,
+      roomId: task.room_id,
+      kind: 'attempt.late_result',
+      subjectKind: 'attempt',
+      subjectId: task.id,
+      actorPrincipalId: run.agent_principal_id,
+      realPrincipalId: run.agent_principal_id,
+      payload: {
+        taskId: task.id,
+        attemptNo,
+        runId: run.id,
+        source: 'supervisor',
+        text: Buffer.from(input.lateTail).subarray(-LATE_RESULT_MAX_BYTES).toString(),
+      },
+    });
+  }
+  await startNextForAttempt(tx, run.workspace_id, task.id, attemptNo);
 }

@@ -1,9 +1,10 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { setRunBudgetMicrousd } from '@koinos/core';
-import { createDb } from '@koinos/db';
+import { markAttemptUnresolved, setRunBudgetMicrousd } from '@koinos/core';
+import { createDb, enqueue, withTx } from '@koinos/db';
 import { loadEnv } from './env.js';
 import { buildHandlers } from './handlers/index.js';
+import { STOP_RETRY_MS } from './handlers/run-watchdog.js';
 import { runLoop } from './loop.js';
 import { startupLog } from './log.js';
 import { sweepStaleRuns } from './startup-sweep.js';
@@ -44,6 +45,20 @@ const supervisor = new RunSupervisor({
     return row ? { state: row.state, tokenRevoked: row.token_revoked_at !== null } : null;
   },
   log: startupLog,
+  // 08 §3 Stop path: no exit within the limit leaves the attempt `unresolved`; the watchdog retries.
+  onStopUnconfirmed: (runId) => {
+    void withTx(db, (tx) => markAttemptUnresolved(tx, runId))
+      .then(() =>
+        enqueue(db, {
+          lane: 'worker',
+          kind: 'run.watchdog',
+          payload: { runId, n: 1000 },
+          dedupeKey: `run.watchdog:${runId}:1000`,
+          runAt: new Date(Date.now() + STOP_RETRY_MS),
+        }),
+      )
+      .catch(() => startupLog('stop confirmation failed', { runId }));
+  },
 });
 
 console.log('worker started');
