@@ -45,6 +45,12 @@ export function Task() {
     <article className="mx-auto flex max-w-3xl flex-col gap-4 p-6 text-sm">
       <header>
         <h1 className="text-lg font-semibold">{t.title}</h1>
+        {t.stale && (
+          <p data-testid="task-stale" className="text-xs">
+            <span className="rounded bg-amber-100 px-1 font-medium text-amber-900">Stale</span> A
+            decision this task relies on has changed.
+          </p>
+        )}
         <p data-testid="task-status" className="text-gray-700">
           {statusLabel(t.status, t.waiting)} · {t.kind}
         </p>

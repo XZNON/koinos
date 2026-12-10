@@ -60,6 +60,31 @@ export const EVENT_RENDERERS: Readonly<Record<string, EventRenderer>> = {
       to: `/tasks/${event.subjectId}`,
     };
   },
+  'decision_revision.proposed': (event, roomId) => ({
+    text: 'A decision was proposed',
+    to: `/rooms/${roomId}?panel=decisions`,
+  }),
+  'decision_revision.approved': (event, roomId) => ({
+    text: 'A decision was approved',
+    to: `/rooms/${roomId}?panel=decisions`,
+  }),
+  'decision_revision.rejected': (event, roomId) => ({
+    text: 'A decision proposal was rejected',
+    to: `/rooms/${roomId}?panel=decisions`,
+  }),
+  'decision_revision.withdrawn': (event, roomId) => ({
+    text: 'A decision proposal was withdrawn',
+    to: `/rooms/${roomId}?panel=decisions`,
+  }),
+  'hold.placed': (event) => ({
+    text: 'A send was put on hold',
+    to: `/actions/${text(event, 'actionId') ?? ''}`,
+  }),
+  'artifact.marked_stale': (event, roomId) => ({
+    text: 'A draft is stale: a decision it relies on changed',
+    to: `/rooms/${roomId}/artifacts/${event.subjectId}`,
+  }),
+  'publication.source_updated': () => ({ text: 'A released source was updated' }),
   'approval.created': (event) => ({
     text: 'A publisher approved a send',
     to: `/actions/${text(event, 'actionId') ?? event.subjectId}`,

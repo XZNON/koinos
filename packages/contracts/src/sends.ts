@@ -42,6 +42,15 @@ export const ArtifactRevisionDto = z.object({
   runId: Uuid.nullable(),
   stale: z.boolean(),
   basedOn: z.array(Uuid),
+  /** The `basedOn` revisions that are no longer the approved head (the Stale badge, 10 §4). */
+  staleBasis: z.array(
+    z.object({
+      decisionId: Uuid,
+      key: z.string(),
+      revNo: z.number().int().positive(),
+      headRevNo: z.number().int().nonnegative(),
+    }),
+  ),
   cites: z.array(Uuid),
   createdAt: IsoTimestamp,
 });

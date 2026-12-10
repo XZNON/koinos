@@ -6,6 +6,7 @@ import { TimelineEvents } from './TimelineEvents.js';
 import { ReplyChip } from './ReplyChip.js';
 import { WhyPanel } from './WhyPanel.js';
 import { answerLabel, attachAnswers } from './attach.js';
+import { MESSAGE_ACTIONS } from './message-actions/index.js';
 
 /** 10 §3: people by display name; agents carry a label; system is "Koinos". */
 export function authorName(author: PrincipalRef): string {
@@ -43,6 +44,13 @@ function Item({ message, answerTo }: { message: MessageDto; answerTo?: string })
       <p className="whitespace-pre-wrap">{message.body}</p>
       {message.author.kind === 'agent' && message.runId !== null && (
         <WhyPanel messageId={message.id} />
+      )}
+      {!answerTo && (
+        <div className="mt-1 flex flex-wrap gap-2">
+          {MESSAGE_ACTIONS.filter((a) => a.appliesTo(message)).map((a) => (
+            <a.component key={a.id} message={message} />
+          ))}
+        </div>
       )}
     </div>
   );

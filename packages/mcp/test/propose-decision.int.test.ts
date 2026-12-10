@@ -1,4 +1,9 @@
-import { connectorRegistry, approveRevisionCommand, proposeDecisionCommand } from '@koinos/core';
+import {
+  approveRevisionCommand,
+  connectorRegistry,
+  getArtifact,
+  proposeDecisionCommand,
+} from '@koinos/core';
 import type { Connector } from '@koinos/contracts';
 import {
   claimedRun,
@@ -278,6 +283,10 @@ describe('INV-25 manifest union', () => {
       .executeTakeFirstOrThrow();
     expect(rev.stale).toBe(true);
     expect(rev.based_on_decision_revision_ids).toContain(v1);
+    const view = await getArtifact(t.db, p.actor, saved.artifact_id);
+    expect(view.revision.staleBasis).toEqual([
+      expect.objectContaining({ key: 'layout', revNo: 1, headRevNo: 2 }),
+    ]);
     const holds = await t.db
       .selectFrom('hold')
       .select(['kind', 'state'])

@@ -20,6 +20,18 @@ describe('renderEvent', () => {
       'A send has an unknown outcome',
     );
   });
+  it('describes decision, hold and stale events by ids and states only', () => {
+    expect(renderEvent(event('decision_revision.approved'), 'r1')).toEqual({
+      text: 'A decision was approved',
+      to: '/rooms/r1?panel=decisions',
+    });
+    expect(renderEvent(event('hold.placed', { actionId: 'a9', kind: 'stale' }), 'r1')).toEqual({
+      text: 'A send was put on hold',
+      to: '/actions/a9',
+    });
+    expect(renderEvent(event('artifact.marked_stale'), 'r1')?.text).toContain('stale');
+    expect(renderEvent(event('publication.source_updated'), 'r1')?.text).toContain('updated');
+  });
   it('returns null for kinds without a renderer', () => {
     expect(renderEvent(event('message.created'), 'r1')).toBeNull();
   });

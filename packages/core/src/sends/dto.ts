@@ -36,6 +36,30 @@ export function approvalDto(row: ApprovalRow): ApprovalDto {
   };
 }
 
+type StaleBasis = ArtifactRevisionDto['staleBasis'][number];
+
+/** The cited decision revisions that are not the approved head, with the key and the head number. */
+async function staleBasisOf(db: Db | Tx, ids: readonly string[]): Promise<Map<string, StaleBasis>> {
+  const out = new Map<string, StaleBasis>();
+  if (ids.length === 0) return out;
+  const rows = await db
+    .selectFrom('decision_revision as r')
+    .innerJoin('decision as d', 'd.id', 'r.decision_id')
+    .select(['r.id', 'r.status', 'r.rev_no', 'd.id as decision_id', 'd.key', 'd.head_rev_no'])
+    .where('r.id', 'in', [...new Set(ids)])
+    .execute();
+  for (const r of rows) {
+    if (r.status === 'approved') continue;
+    out.set(r.id, {
+      decisionId: r.decision_id,
+      key: r.key,
+      revNo: r.rev_no,
+      headRevNo: r.head_rev_no,
+    });
+  }
+  return out;
+}
+
 export async function revisionDtos(
   db: Db | Tx,
   workspaceId: string,
@@ -45,6 +69,10 @@ export async function revisionDtos(
     db,
     workspaceId,
     rows.map((r) => r.author_principal_id),
+  );
+  const basis = await staleBasisOf(
+    db,
+    rows.flatMap((r) => r.based_on_decision_revision_ids),
   );
   return rows.map((r) => {
     const author = refs.get(r.author_principal_id);
@@ -57,6 +85,7 @@ export async function revisionDtos(
       runId: r.run_id,
       stale: r.stale,
       basedOn: r.based_on_decision_revision_ids,
+      staleBasis: r.based_on_decision_revision_ids.flatMap((id) => basis.get(id) ?? []),
       cites: r.cites_publication_ids,
       createdAt: r.created_at.toISOString(),
     };
