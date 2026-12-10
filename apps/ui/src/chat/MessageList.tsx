@@ -66,10 +66,13 @@ export function MessageList({
 
   if (messages.length === 0) {
     return (
-      <p className="p-6 text-sm text-gray-500">
-        People talk here freely. Address an agent with @, a reply or the agent picker to get an
-        answer.
-      </p>
+      <>
+        <p className="p-6 text-sm text-gray-500">
+          People talk here freely. Address an agent with @, a reply or the agent picker to get an
+          answer.
+        </p>
+        <TimelineEvents roomId={roomId} />
+      </>
     );
   }
   return (
