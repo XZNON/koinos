@@ -2,6 +2,8 @@ import { createTestDb, type TestDb } from '@koinos/db/testing';
 import { taskRoom, type TaskRoom } from '@koinos/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withTx } from '@koinos/db';
+import { claimRun } from '../runs/claim.js';
+import { endRun } from '../runs/end.js';
 import { endAttemptCompleted } from './attempt-end.js';
 import { acceptTaskCommand, cancelTaskCommand, createTaskCommand } from './commands.js';
 import { addDependencyCommand, removeDependencyCommand } from './dependencies.js';
@@ -238,6 +240,127 @@ describe('dependencies (DoD 4)', () => {
     await acceptTaskCommand(t.db, r.assignee.actor, b.id, { commandKey: key() });
     await cancelTaskCommand(t.db, r.person.actor, a.id, { commandKey: key() });
     expect((await row(b.id)).status).toBe('waiting');
+  });
+});
+
+describe('waiting on children and lost wakeups (review fixes)', () => {
+  it('a completed attempt run with an open child parks the task; the child done wakes the parent (direct report and accept-result)', async () => {
+    for (const viaReview of [false, true]) {
+      const parent = await create({ assigneeId: r.devAgentId });
+      const child = await create({
+        parentTaskId: parent.id,
+        assigneeId: r.assignee.principalId,
+        ...(viaReview ? { reviewerId: r.reviewer.principalId } : {}),
+      });
+      await acceptTaskCommand(t.db, r.assignee.actor, child.id, { commandKey: key() });
+      const run = await t.db
+        .selectFrom('run')
+        .select('id')
+        .where('task_id', '=', parent.id)
+        .executeTakeFirstOrThrow();
+      await claimRun(t.db, run.id);
+      await endRun(t.db, { runId: run.id, outcome: 'completed' });
+      expect(await row(parent.id)).toMatchObject({ status: 'waiting', waiting_kind: 'dependency' });
+      const attempt = await t.db
+        .selectFrom('attempt')
+        .select(['state', 'outcome'])
+        .where('task_id', '=', parent.id)
+        .executeTakeFirstOrThrow();
+      expect(attempt).toEqual({ state: 'ended', outcome: 'completed' });
+      await reportTaskCommand(t.db, r.assignee.actor, child.id, reportBody());
+      if (viaReview) {
+        expect((await row(parent.id)).status).toBe('waiting');
+        await acceptResultCommand(t.db, r.reviewer.actor, child.id, { commandKey: key() });
+      }
+      expect(await row(parent.id)).toMatchObject({ status: 'active', current_attempt_no: 2 });
+    }
+  });
+
+  it('a dependency finishing while a dependency is being added does not lose the wakeup', async () => {
+    const a = await create({ assigneeId: r.assignee.principalId });
+    const b = await create({ assigneeId: r.assignee.principalId });
+    await acceptTaskCommand(t.db, r.assignee.actor, a.id, { commandKey: key() });
+    await acceptTaskCommand(t.db, r.assignee.actor, b.id, { commandKey: key() });
+    let release: () => void = () => {};
+    const gate = new Promise<void>((res) => (release = res));
+    let locked: () => void = () => {};
+    const held = new Promise<void>((res) => (locked = res));
+    // The finisher holds the dependency row and commits `done` only after the adder has started.
+    const finisher = withTx(t.db, async (tx) => {
+      await tx.updateTable('task').set({ status: 'done' }).where('id', '=', a.id).execute();
+      locked();
+      await gate;
+    });
+    await held;
+    const adder = addDependencyCommand(t.db, r.person.actor, b.id, {
+      commandKey: key(),
+      controlGeneration: (await row(b.id)).control_generation,
+      dependsOnTaskId: a.id,
+    });
+    await new Promise((res) => setTimeout(res, 300));
+    release();
+    await Promise.all([finisher, adder]);
+    expect((await row(b.id)).status).toBe('active');
+  });
+});
+
+describe('a parent waits for every child and dependency to be done', () => {
+  it('a cancelled child leaves the parent waiting with one P1; only the last open child and dependency wake it', async () => {
+    const dep = await create({ assigneeId: r.assignee.principalId });
+    const parent = await create({ assigneeId: r.devAgentId });
+    const c1 = await create({ parentTaskId: parent.id, assigneeId: r.assignee.principalId });
+    const c2 = await create({ parentTaskId: parent.id });
+    await acceptTaskCommand(t.db, r.assignee.actor, dep.id, { commandKey: key() });
+    await acceptTaskCommand(t.db, r.assignee.actor, c1.id, { commandKey: key() });
+    const run = await t.db
+      .selectFrom('run')
+      .select('id')
+      .where('task_id', '=', parent.id)
+      .executeTakeFirstOrThrow();
+    await claimRun(t.db, run.id);
+    await addDependencyCommand(t.db, r.person.actor, parent.id, {
+      commandKey: key(),
+      controlGeneration: 0,
+      dependsOnTaskId: dep.id,
+    });
+    await endRun(t.db, { runId: run.id, outcome: 'completed' });
+    expect((await row(parent.id)).status).toBe('waiting');
+    await cancelTaskCommand(t.db, r.person.actor, c2.id, { commandKey: key() });
+    const p1 = await t.db
+      .selectFrom('notification')
+      .select('priority')
+      .where('subject_id', '=', parent.id)
+      .where('kind', '=', 'task.child_cancelled')
+      .execute();
+    expect(p1).toEqual([{ priority: 1 }]);
+    await reportTaskCommand(t.db, r.assignee.actor, c1.id, reportBody());
+    expect((await row(parent.id)).status).toBe('waiting'); // dependency and the cancelled child are not done
+    await reportTaskCommand(t.db, r.assignee.actor, dep.id, reportBody());
+    expect((await row(parent.id)).status).toBe('waiting'); // the cancelled child never becomes done
+  });
+
+  it('a report while the task is waiting with a current attempt is conflict, not fenced', async () => {
+    const parent = await create({ assigneeId: r.devAgentId });
+    await create({ parentTaskId: parent.id });
+    const run = await t.db
+      .selectFrom('run')
+      .select('id')
+      .where('task_id', '=', parent.id)
+      .executeTakeFirstOrThrow();
+    await claimRun(t.db, run.id);
+    await endRun(t.db, { runId: run.id, outcome: 'completed' });
+    expect((await row(parent.id)).status).toBe('waiting');
+    await expect(
+      withTx(t.db, (tx) =>
+        endAttemptCompleted(tx, {
+          workspaceId: r.workspaceId,
+          taskId: parent.id,
+          attemptNo: 1,
+          agentPrincipalId: r.devAgentId,
+          report: { summary: 'late' },
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'conflict' });
   });
 });
 

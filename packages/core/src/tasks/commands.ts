@@ -153,6 +153,7 @@ export function createTaskCommand(
           .where('id', 'in', deps)
           .where('workspace_id', '=', actor.workspaceId)
           .where('room_id', '=', roomId)
+          .forShare()
           .execute();
         if (found.length !== deps.length) {
           throw new KoinosError('validation_failed', 'A dependency is not a task of this room');

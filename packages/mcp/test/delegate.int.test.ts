@@ -120,7 +120,15 @@ describe('delegate', () => {
       current_attempt_no: 1,
     });
     // Never wider than the caller or the assignee: save_draft, direct_task and propose_send are dropped.
-    expect([...(task.tool_grant ?? [])].sort()).toEqual(['get', 'report']);
+    // Stored grant = requested ∩ caller ∩ assignee over delegable tools: always ⊆ the caller's run grant.
+    expect([...(task.tool_grant ?? [])].sort()).toEqual(['get']);
+    const caller = await t.db
+      .selectFrom('run')
+      .select('tool_grant')
+      .where('agent_principal_id', '=', r.masterAgentId)
+      .orderBy('created_at', 'desc')
+      .executeTakeFirstOrThrow();
+    for (const tool of task.tool_grant ?? []) expect(caller.tool_grant).toContain(tool);
     const runs = await t.db.selectFrom('run').selectAll().where('task_id', '=', task.id).execute();
     expect(runs).toHaveLength(1);
     expect(runs[0]).toMatchObject({

@@ -151,6 +151,7 @@ export async function bridgeDelegate(
           .where('id', 'in', deps)
           .where('workspace_id', '=', auth.workspaceId)
           .where('room_id', '=', roomId)
+          .forShare()
           .execute();
         if (found.length !== deps.length) {
           throw new KoinosError('validation_failed', 'A dependency is not a task of this room');
@@ -160,11 +161,12 @@ export async function bridgeDelegate(
       const definition =
         assignee.kind === 'agent' ? await latestDefinition(tx, assignee.id) : undefined;
       // The attempt-only tools act on the child's own task, so a reply run (which lacks them) may pass them on.
-      const callerGrant = [...auth.toolGrant, ...ATTEMPT_ONLY];
+      const delegable = (grant: readonly string[]): string[] =>
+        grant.filter((tool) => !ATTEMPT_ONLY.includes(tool));
       const toolGrant = childGrant(
         input.tool_grant,
-        callerGrant,
-        definition ? definition.tool_grant : callerGrant,
+        delegable(auth.toolGrant),
+        delegable(definition ? definition.tool_grant : auth.toolGrant),
       );
       const row = await tx
         .insertInto('task')

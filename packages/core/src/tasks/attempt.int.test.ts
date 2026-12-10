@@ -73,7 +73,7 @@ describe('attempt-run claim', () => {
     if (claimed.status !== 'claimed') throw new Error(claimed.status);
     expect(claimed.context).toContain('Task (work): Build');
     expect(claimed.context).toContain('A form');
-    expect([...claimed.toolGrant].sort()).toEqual(['get', 'report']);
+    expect([...claimed.toolGrant].sort()).toEqual(['checkpoint', 'get', 'report', 'request_input']);
     const after = await t.db
       .selectFrom('run')
       .select(['state', 'control_generation', 'token_hash'])

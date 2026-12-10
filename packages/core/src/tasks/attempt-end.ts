@@ -3,7 +3,14 @@ import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { ATTEMPT_END_HOOKS } from './attempt-end-hooks.js';
 import { lockTask, type TaskRow } from './guard.js';
-import { notifyTask, setStatus, wakeDependents, type Who } from './lifecycle.js';
+import {
+  notifyTask,
+  openChildCount,
+  openDependencyCount,
+  setStatus,
+  wakeDependents,
+  type Who,
+} from './lifecycle.js';
 
 export interface AttemptReport {
   summary: string;
@@ -74,6 +81,44 @@ export async function recordReport(
 }
 
 /**
+ * 05 Run outcomes, row 1 (ruling 7c): an attempt run ended `completed` while its attempt is still
+ * current and its task `active` with an open child or dependency ends the attempt `completed` and
+ * moves the task to `waiting(dependency)`, in the run's transaction. A finished child or dependency
+ * wakes it with a new attempt. With nothing open, or after a report, it changes nothing.
+ */
+export async function parkOnOpenWork(
+  tx: Tx,
+  run: { workspaceId: string; taskId: string; attemptNo: number | null; agentPrincipalId: string },
+): Promise<void> {
+  const task = await lockTask(tx, run.workspaceId, run.taskId);
+  if (task.status !== 'active' || task.current_attempt_no !== run.attemptNo) return;
+  if ((await openDependencyCount(tx, task.id)) + (await openChildCount(tx, task.id)) === 0) return;
+  const ended = await tx
+    .updateTable('attempt')
+    .set({ state: 'ended', outcome: 'completed', ended_at: new Date() })
+    .where('task_id', '=', task.id)
+    .where('attempt_no', '=', task.current_attempt_no)
+    .where('state', 'in', ['starting', 'running'])
+    .returning('attempt_no')
+    .execute();
+  if (ended.length === 0) return;
+  const who = { principalId: run.agentPrincipalId, realPrincipalId: run.agentPrincipalId };
+  await setStatus(tx, task, 'wait', who, {
+    set: { waiting_kind: 'dependency', waiting_on_principal_id: null },
+    reason: 'dependency',
+    payload: { attemptNo: task.current_attempt_no },
+  });
+  for (const hook of ATTEMPT_END_HOOKS) {
+    await hook(tx, {
+      workspaceId: task.workspace_id,
+      taskId: task.id,
+      attemptNo: task.current_attempt_no,
+      outcome: 'completed',
+    });
+  }
+}
+
+/**
  * 05 Task `report` (agent) and Attempt `running → ended(completed)`, in one transaction (INV-18):
  * only the task's current attempt, while `starting` or `running` and the task `active`, may close
  * it. A report from any other attempt is `fenced` (S7 stores such a late result as evidence).
@@ -97,6 +142,11 @@ export async function endAttemptCompleted(
     .where('attempt_no', '=', input.attemptNo)
     .forUpdate()
     .executeTakeFirst();
+  if (attempt && attempt.attempt_no === task.current_attempt_no && task.status === 'waiting') {
+    throw new KoinosError('conflict', 'The task is waiting; it cannot be reported', {
+      status: task.status,
+    });
+  }
   if (
     !attempt ||
     attempt.attempt_no !== task.current_attempt_no ||

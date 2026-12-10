@@ -65,18 +65,22 @@ export function addDependencyCommand(
       await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`task-deps:${actor.workspaceId}`}, 0))`.execute(
         tx,
       );
+      // The dependency row is share-locked first (before the waiter's), so a concurrent `done` of
+      // it commits before we count open dependencies: no lost wakeup, and no lock-order cycle with
+      // the finisher, which holds the dependency and then locks its waiters.
+      const dep = await tx
+        .selectFrom('task')
+        .select(['id', 'room_id'])
+        .where('id', '=', body.dependsOnTaskId)
+        .where('workspace_id', '=', actor.workspaceId)
+        .forShare()
+        .executeTakeFirst();
       const task = await lockTaskGeneration(tx, actor.workspaceId, taskId, body.controlGeneration);
       if (FINISHED.includes(task.status)) {
         throw new KoinosError('conflict', 'A finished task cannot take a dependency', {
           status: task.status,
         });
       }
-      const dep = await tx
-        .selectFrom('task')
-        .select(['id', 'room_id'])
-        .where('id', '=', body.dependsOnTaskId)
-        .where('workspace_id', '=', actor.workspaceId)
-        .executeTakeFirst();
       if (!dep || dep.room_id !== task.room_id) {
         throw new KoinosError('validation_failed', 'A dependency must be a task of the same room');
       }
