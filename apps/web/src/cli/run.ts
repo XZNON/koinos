@@ -3,6 +3,7 @@ import { createWorkspaceCommand } from './create-workspace.js';
 import { inviteAdminCommand } from './invite-admin.js';
 import { resetLinkCommand } from './reset-link.js';
 import { opsJobsCommand, opsStatusCommand } from './ops.js';
+import { restoreFixupCommand, workspacePurgeCommand, workspacesCommand } from './ops-admin.js';
 import { migrateCommand } from './migrate.js';
 import { spendSetCommand } from './spend-set.js';
 import { seedDemoCommand } from './seed-demo.js';
@@ -19,7 +20,10 @@ const USAGE = `Usage: koinos <command>
   seed-demo --workspace <id> --issue <KEY> --admin-email <email>
   spend set --scope <global|ws:<id>> --usd <amount>
   ops status
-  ops jobs [--retry <job id>]`;
+  ops jobs [--retry <job id>]
+  workspaces
+  workspace purge --workspace <id> --confirm <name>
+  restore-fixup`;
 
 const COMMANDS: Record<string, CliCommand> = {
   migrate: migrateCommand,
@@ -30,6 +34,9 @@ const COMMANDS: Record<string, CliCommand> = {
   'spend set': spendSetCommand,
   'ops status': opsStatusCommand,
   'ops jobs': opsJobsCommand,
+  workspaces: workspacesCommand,
+  'workspace purge': workspacePurgeCommand,
+  'restore-fixup': restoreFixupCommand,
 };
 
 /** Runs one command and returns the process exit code. */
@@ -56,6 +63,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
         scope: { type: 'string' },
         usd: { type: 'string' },
         retry: { type: 'string' },
+        confirm: { type: 'string' },
       },
       strict: true,
     });

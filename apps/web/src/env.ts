@@ -24,6 +24,9 @@ const EnvSchema = z.object({
   KOINOS_COOKIE_SECURE: Boolish.default('true'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  // Proxies in front of web whose X-Forwarded-For entries are trusted: 1 behind Caddy, 2 behind
+  // cloudflared and Caddy (12 section 2). 0 ignores the header.
+  KOINOS_TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   KOINOS_MODELS_CONFIG: z.string().min(1).default(DEFAULT_MODELS_CONFIG),
   KOINOS_WORKSPACE_DAILY_CEILING_USD: Usd('5'),
   KOINOS_GLOBAL_DAILY_CEILING_USD: Usd('25'),
@@ -47,6 +50,8 @@ export interface WebEnv {
   cookieSecure: boolean;
   logLevel: string;
   port: number;
+  /** Trusted proxy hops for the client address (rate-limit keys); see `KOINOS_TRUST_PROXY_HOPS`. */
+  trustProxyHops: number;
   modelsConfigPath: string;
   /** Daily ceilings and the per-run budget, in micro-USD (DN-12). */
   workspaceCeilingMicrousd: number;
@@ -78,6 +83,7 @@ export function parseEnv(source: Record<string, string | undefined>): WebEnv {
     cookieSecure: e.KOINOS_COOKIE_SECURE,
     logLevel: e.LOG_LEVEL,
     port: e.PORT,
+    trustProxyHops: e.KOINOS_TRUST_PROXY_HOPS,
     modelsConfigPath: e.KOINOS_MODELS_CONFIG,
     workspaceCeilingMicrousd: e.KOINOS_WORKSPACE_DAILY_CEILING_USD,
     globalCeilingMicrousd: e.KOINOS_GLOBAL_DAILY_CEILING_USD,

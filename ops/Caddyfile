@@ -1,3 +1,6 @@
+# TLS mode (12 section 1): Caddy terminates TLS on public 80/443 and obtains certificates itself.
+# Clients connect directly, so Caddy replaces any X-Forwarded-For they send with their real address;
+# set KOINOS_TRUST_PROXY_HOPS=1 so web keys its rate limits on that address.
 {$KOINOS_DOMAIN} {
 	@gw path /gateway/*
 	respond @gw 404
