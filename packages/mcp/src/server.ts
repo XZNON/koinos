@@ -6,6 +6,7 @@ import {
   EMPTY_CONNECTOR_REGISTRY,
   isKoinosError,
   markRunReady,
+  recordBridgeLateResult,
   type ConnectorRegistry,
   type Db,
   type RunAuth,
@@ -13,6 +14,9 @@ import {
 import { toolError } from './errors.js';
 import { RunRateLimiter, INPUT_MAX_BYTES } from './limits.js';
 import { TOOLS, toolsFor } from './tools/index.js';
+
+/** Tools whose `fenced` refusal is kept as `attempt.late_result` evidence (07 Calls). */
+const ATTEMPT_BOUND = ['checkpoint', 'report', 'request_input', 'delegate'];
 
 export interface McpDeps {
   db: Db;
@@ -93,6 +97,15 @@ export async function handleMcpRequest(
         structuredContent: result as Record<string, unknown>,
       };
     } catch (err) {
+      // INV-18: a fenced write from an attempt-bound tool changed nothing; keep it as evidence.
+      if (isKoinosError(err) && err.code === 'fenced' && ATTEMPT_BOUND.includes(name)) {
+        await recordBridgeLateResult(deps.db, {
+          runId: auth.runId,
+          callId: extra.requestId,
+          tool: name,
+          args: request.params.arguments ?? {},
+        }).catch(() => undefined);
+      }
       const out = toolError(err);
       emit(isKoinosError(err) ? err.code : 'error');
       return out;

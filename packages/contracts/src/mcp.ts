@@ -145,3 +145,21 @@ export type CheckpointInput = z.infer<typeof CheckpointInput>;
 
 export const CheckpointOutput = z.object({ saved_at: z.string() });
 export type CheckpointOutput = z.infer<typeof CheckpointOutput>;
+
+/** 07 `direct_task`: the room master stops or restarts a task of its room. */
+export const DirectTaskInput = z
+  .object({
+    task_id: z.string().uuid(),
+    action: z.enum(['stop', 'restart']),
+    attempt_no: z.number().int().positive().optional(),
+    direction: z.string().trim().min(1).max(2_000).optional(),
+  })
+  .strict();
+export type DirectTaskInput = z.infer<typeof DirectTaskInput>;
+
+export const DirectTaskOutput = z.object({
+  task_status: TaskStatus,
+  attempt_no: z.number().int(),
+  attempt_state: z.string(),
+});
+export type DirectTaskOutput = z.infer<typeof DirectTaskOutput>;

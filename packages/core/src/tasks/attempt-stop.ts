@@ -3,7 +3,7 @@ import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { endRunInTx } from '../runs/end.js';
 import { finishAttempt } from './attempt-end.js';
-import { lockTask } from './guard.js';
+import { lockTask, type TaskRow } from './guard.js';
 import { notifyTask, setStatus, type Who } from './lifecycle.js';
 
 const LIVE_PROCESS = ['starting', 'running', 'paused_provider'];
@@ -89,6 +89,29 @@ export async function requestAttemptStop(
     who,
     stopEvidence: `no_process token_revoked_at:${now.toISOString()}`,
   });
+}
+
+/**
+ * 05 Task `cancel` / `fail` side effect, in the command's transaction after the task became
+ * terminal: a live internal attempt is stopped (the confirmed stop, so it ends through
+ * `finishAttempt`), a live external one ends `cancelled` at once (its lease is moot, INV-21). With
+ * no live attempt nothing happens.
+ */
+export async function stopLiveAttemptOnClose(tx: Tx, task: TaskRow, who: Who): Promise<void> {
+  const attempt = await tx
+    .selectFrom('attempt')
+    .selectAll()
+    .where('task_id', '=', task.id)
+    .where('attempt_no', '=', task.current_attempt_no)
+    .where('state', '<>', 'ended')
+    .forUpdate()
+    .executeTakeFirst();
+  if (!attempt) return;
+  if (attempt.executor_kind === 'internal') {
+    await requestAttemptStop(tx, task.workspace_id, task.id, attempt.attempt_no, who);
+  } else {
+    await finishAttempt(tx, task, attempt, 'cancelled', { who });
+  }
 }
 
 /**

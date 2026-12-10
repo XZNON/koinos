@@ -121,15 +121,53 @@ async function viewerCan(
   };
 }
 
-export async function buildTaskDto(db: Reader, task: TaskRow, actor?: Actor): Promise<TaskDto> {
-  const [self] = await summaries(db, task.workspace_id, [task]);
-  if (!self) throw new KoinosError('internal', 'Task is missing');
+/**
+ * The task's attempts with their stop evidence, lease, checkpoint and late results. `lateResults`
+ * come from the task room's `attempt.late_result` events (INV-18): evidence only, never state.
+ */
+export async function attemptDtos(db: Reader, taskId: string): Promise<AttemptDto[]> {
   const attempts = await db
     .selectFrom('attempt')
     .selectAll()
-    .where('task_id', '=', task.id)
+    .where('task_id', '=', taskId)
     .orderBy('attempt_no')
     .execute();
+  const late = await db
+    .selectFrom('event')
+    .select(['payload', 'created_at'])
+    .where('subject_kind', '=', 'attempt')
+    .where('subject_id', '=', taskId)
+    .where('kind', '=', 'attempt.late_result')
+    .orderBy('seq')
+    .execute();
+  return attempts.map((a): AttemptDto => ({
+    attemptNo: a.attempt_no,
+    executorPrincipalId: a.executor_principal_id,
+    executorKind: a.executor_kind as 'internal' | 'external',
+    state: a.state as AttemptDto['state'],
+    outcome: (a.outcome as AttemptDto['outcome']) ?? null,
+    startedAt: a.started_at.toISOString(),
+    endedAt: a.ended_at?.toISOString() ?? null,
+    stopRequestedAt: a.stop_requested_at?.toISOString() ?? null,
+    stopConfirmedAt: a.stop_confirmed_at?.toISOString() ?? null,
+    stopEvidence: a.stop_evidence,
+    leaseExpiresAt: a.lease_expires_at?.toISOString() ?? null,
+    checkpoint: (a.checkpoint as Record<string, unknown> | null) ?? {},
+    lateResults: late
+      .filter((e) => (e.payload as { attemptNo?: number }).attemptNo === a.attempt_no)
+      .map((e) => {
+        const p = e.payload as { source: 'bridge' | 'supervisor'; tool?: string; text: string };
+        return { at: e.created_at.toISOString(), source: p.source, tool: p.tool ?? null, text: p.text };
+      }),
+  }));
+}
+
+export async function buildTaskDto(db: Reader, task: TaskRow, actor?: Actor): Promise<TaskDto> {
+  const [self] = await summaries(db, task.workspace_id, [task]);
+  if (!self) throw new KoinosError('internal', 'Task is missing');
+  const attempts = await attemptDtos(db, task.id);
+  const current = attempts.find((a) => a.attemptNo === task.current_attempt_no);
+  const nextStep = current?.checkpoint.next_step;
   const children = await db
     .selectFrom('task')
     .selectAll()
@@ -159,6 +197,7 @@ export async function buildTaskDto(db: Reader, task: TaskRow, actor?: Actor): Pr
       ? {
           kind: task.waiting_kind as 'input' | 'dependency',
           onPrincipalId: task.waiting_on_principal_id,
+          messageId: task.waiting_message_id,
         }
       : null,
     result: (task.result as Record<string, unknown> | null) ?? null,
@@ -167,15 +206,10 @@ export async function buildTaskDto(db: Reader, task: TaskRow, actor?: Actor): Pr
     jiraIssueKey: task.jira_issue_key,
     version: task.version,
     createdAt: task.created_at.toISOString(),
-    attempts: attempts.map((a): AttemptDto => ({
-      attemptNo: a.attempt_no,
-      executorPrincipalId: a.executor_principal_id,
-      executorKind: a.executor_kind as 'internal' | 'external',
-      state: a.state as AttemptDto['state'],
-      outcome: (a.outcome as AttemptDto['outcome']) ?? null,
-      startedAt: a.started_at.toISOString(),
-      endedAt: a.ended_at?.toISOString() ?? null,
-    })),
+    attempts,
+    checkpointSummary: typeof nextStep === 'string' ? nextStep : null,
+    escalated:
+      task.status === 'recovering' && task.restart_count > 0 && current?.outcome === 'failed',
     children: await summaries(db, task.workspace_id, children),
     dependencies: await summaries(db, task.workspace_id, deps),
     queuedFor: await queuedFor(db, task),
