@@ -11,7 +11,8 @@ export interface FaultArmer {
 
 /**
  * The armed "drop the next Jira reply" faults of this `web` process, keyed by the installation's
- * `cloudId` (DN-15). In memory only: a restart loses them. `filter` is the connector's `replyFilter`
+ * `cloudId` (DN-15). In memory only: a restart loses them, and consumption is single-process
+ * (ruling 7: there is one `web` process). `filter` is the connector's `replyFilter`
  * and consumes a fault synchronously, so two concurrent sends can never both drop.
  */
 export class FaultStore {
