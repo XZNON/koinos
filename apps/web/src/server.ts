@@ -3,7 +3,12 @@ import type { DbHandle } from '@koinos/db';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { envelope, registerErrorHandling } from './errors.js';
-import { EMPTY_CONNECTOR_REGISTRY, type ConnectorRegistry } from '@koinos/core';
+import {
+  EMPTY_CONNECTOR_REGISTRY,
+  FaultStore,
+  registerFaultEventHook,
+  type ConnectorRegistry,
+} from '@koinos/core';
 import { fetchMyself } from '@koinos/connectors';
 import type { GatewayPauseOptions, ModelsConfig } from '@koinos/gateway';
 import { createFitVerifier, type FitKeyResolver } from './auth/fit.js';
@@ -53,6 +58,10 @@ export interface ServerOptions {
   presence?: PresenceStore;
   /** Connectors by id, built at boot; the default is empty (C-4, D21). */
   connectors?: ConnectorRegistry;
+  /** `KOINOS_DEMO_MODE_ALLOWED` (INV-29); default false: every demo route is 404. */
+  demoModeAllowed?: boolean;
+  /** Armed demo faults; share the store with the Jira connector's `replyFilter` (DN-15). */
+  faults?: FaultStore;
 }
 
 // pino redacts these headers wherever a request is logged (12 §6).
@@ -96,6 +105,8 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
 
   const { db } = opts.handle;
   const presence = opts.presence ?? new PresenceStore();
+  const demoModeAllowed = opts.demoModeAllowed ?? false;
+  const faults = opts.faults ?? new FaultStore();
   const limiters = await createLimiters(app, opts.rateLimits ?? DEFAULT_RATE_LIMITS);
   const cache = opts.forge?.cache ?? createTokenCache();
   const forge = opts.forge
@@ -116,6 +127,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     publicOrigin: opts.publicOrigin,
     cookieSecure: opts.cookieSecure,
     limiters,
+    db,
+    demoModeAllowed,
+  });
+  // The audit names the admin who armed a dropped reply (S13 ruling 8).
+  const unregisterFaultHook = registerFaultEventHook(faults);
+  app.addHook('onClose', (_app, done) => {
+    unregisterFaultHook();
+    done();
   });
 
   app.addHook('onResponse', (req, reply, done) => {
@@ -162,6 +181,8 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
           connectors: opts.connectors ?? EMPTY_CONNECTOR_REGISTRY,
           tokenCache: cache,
           killSwitch: opts.spend?.killSwitch ?? false,
+          demoAllowed: demoModeAllowed,
+          faults,
         });
       }
       // Unknown API paths are 404 envelopes, never the SPA.

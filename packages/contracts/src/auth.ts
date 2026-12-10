@@ -29,6 +29,8 @@ export const SessionDto = z.object({
   /** Workspaces the signed-in account belongs to. */
   workspaces: z.array(WorkspaceDto),
   personaSwitchAvailable: z.boolean(),
+  /** Env on, real admin, workspace not a demo and without Houses: the Admin demo tab offers setup (S13 ruling 2). */
+  demoSetupAvailable: z.boolean(),
 });
 export type SessionDto = z.infer<typeof SessionDto>;
 

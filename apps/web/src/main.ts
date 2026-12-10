@@ -1,6 +1,7 @@
 import { createJiraConnector } from '@koinos/connectors';
 import {
   connectorRegistry,
+  FaultStore,
   loadAgentTemplates,
   setAgentTemplates,
   syncAgentDefinitions,
@@ -35,7 +36,9 @@ async function main(): Promise<void> {
   });
   // `web` is the only gateway process, so no reservation survives a restart (ruling 5 on #23).
   await clearStaleReservations(handle.db, new Date());
-  const registry = connectorRegistry([createJiraConnector()]);
+  // One store: the Jira connector consults it and `/demo/faults` arms it (DN-15).
+  const faults = new FaultStore();
+  const registry = connectorRegistry([createJiraConnector({ replyFilter: faults.filter })]);
   const cache = createTokenCache();
   const app = await buildServer({
     handle,
@@ -51,6 +54,8 @@ async function main(): Promise<void> {
     logLevel: env.logLevel,
     staticDir: staticDirIfBuilt(),
     connectors: registry,
+    demoModeAllowed: env.demoModeAllowed,
+    faults,
     ...(env.forgeAppId
       ? { forge: { appId: env.forgeAppId, keys: remoteKeyResolver(env.forgeJwksUrl), cache } }
       : {}),

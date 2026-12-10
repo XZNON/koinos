@@ -75,7 +75,7 @@ export const invitationRoutes: RouteRegistrar = (zodApp, deps) => {
         principalId: accepted.actor.principalId,
       });
       setSessionCookie(reply, deps, token);
-      return buildSessionDto(db, accepted.userAccountId, accepted.actor);
+      return buildSessionDto(db, accepted.userAccountId, accepted.actor, deps.demoAllowed);
     },
   );
 };
