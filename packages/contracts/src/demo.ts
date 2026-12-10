@@ -22,3 +22,7 @@ export type DemoFaultBody = z.infer<typeof DemoFaultBody>;
 /** `GET /demo/personas`. */
 export const PersonaListDto = z.array(PrincipalRef);
 export type PersonaListDto = z.infer<typeof PersonaListDto>;
+
+/** `201` of `POST /demo/setup`. */
+export const DemoSetupDto = z.object({ houseId: Uuid });
+export type DemoSetupDto = z.infer<typeof DemoSetupDto>;

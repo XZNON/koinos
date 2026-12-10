@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from './client.js';
 import { type InvokeRemote, createForgeClient } from './forge-client.js';
+import { createPersonaStore } from './persona-store.js';
 
 // The real module would reach for the Forge iframe bridge; the client takes `invokeRemote` injected.
 vi.mock('@forge/bridge', () => ({ invokeRemote: vi.fn() }));
@@ -109,5 +110,45 @@ describe('ApiClient (Forge invokeRemote)', () => {
     await client.session();
     await client.getRoom(ID).catch(() => undefined);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('ApiClient (Forge) persona header', () => {
+  const notFound = { error: { code: 'not_found', message: 'No' } };
+
+  it('INV-29 sends X-Koinos-Act-As only while a persona is set', async () => {
+    const calls: Parameters<InvokeRemote>[0][] = [];
+    const invoke: InvokeRemote = (input) => {
+      calls.push(input);
+      return Promise.resolve({ status: 200, body: session });
+    };
+    const store = createPersonaStore();
+    const client = createForgeClient(invoke, store);
+    await client.session();
+    store.set(ID);
+    await client.session();
+    expect(calls[0]).not.toHaveProperty('headers');
+    expect(calls[1]?.headers).toEqual({ 'X-Koinos-Act-As': ID });
+  });
+
+  it('INV-29 a 404 while a persona is set clears it', async () => {
+    const invoke: InvokeRemote = () => Promise.resolve({ status: 404, body: notFound });
+    const store = createPersonaStore();
+    store.set(ID);
+    await createForgeClient(invoke, store)
+      .session()
+      .catch(() => undefined);
+    expect(store.get()).toBeNull();
+  });
+
+  it('INV-29 a 404 with no persona leaves the store alone', async () => {
+    const invoke: InvokeRemote = () => Promise.resolve({ status: 404, body: notFound });
+    const store = createPersonaStore();
+    let notified = 0;
+    store.subscribe(() => (notified += 1));
+    await createForgeClient(invoke, store)
+      .session()
+      .catch(() => undefined);
+    expect(notified).toBe(0);
   });
 });

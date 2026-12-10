@@ -201,4 +201,18 @@ describe('sendCardView', () => {
     const view = sendCardView(action({ state: 'posted' }), { forge: true, updatedBy: 'Pia' });
     expect(view.lines[0]).toBe('Updated by Pia just now.');
   });
+
+  it('INV-29 INV-12 a persona viewer (all server flags false) sees no Approve, Confirm, Send again or Check again', () => {
+    const hidden = ['Approve', 'Confirm send', 'Confirm in Jira', 'Send again', 'Check again'];
+    const states: ActionDto[] = [
+      action(),
+      action({ approval: approval(), approvals: [approval()] }),
+      action({ state: 'unknown' }),
+    ];
+    for (const a of states) {
+      for (const forge of [false, true]) {
+        for (const label of labels(a, forge)) expect(hidden).not.toContain(label);
+      }
+    }
+  });
 });
