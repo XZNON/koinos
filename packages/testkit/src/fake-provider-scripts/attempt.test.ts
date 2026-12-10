@@ -61,6 +61,10 @@ describe('attempt script', () => {
     expect(JSON.stringify(attemptStep(body(p, [m, '{}'])))).toContain('koinos.reply');
   });
 
+  it('hold: stalls at once', () => {
+    expect(attemptStep(body('x [fake:hold]', []))).toEqual({ kind: 'stall' });
+  });
+
   it('repeats a step that hit the start race', () => {
     const b = body('Verify [fake:hang]', ["Unknown tool 'koinos.get'"]);
     expect(JSON.stringify(attemptStep(b))).toContain('koinos.get');

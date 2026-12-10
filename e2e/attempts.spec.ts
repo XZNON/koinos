@@ -142,3 +142,104 @@ test('attempts: stop is confirmed and never restarts by itself; a directed resta
   await expect(page.getByTestId('input-banner')).toHaveCount(0);
   await expect(page.getByTestId('attempt-row')).toHaveCount(1);
 });
+
+// Recovery: kill the agent process twice (one automatic restart, then escalation), the room master
+// restarts it with `direct_task` (attempt 3 reports), then a running reply chip is stopped. Needs a
+// second single-use invite and the worker container:
+//   KOINOS_E2E_ATTEMPTS_INVITE_URL2, KOINOS_E2E_WORKER_CONTAINER
+const inviteUrl2 = process.env.KOINOS_E2E_ATTEMPTS_INVITE_URL2 ?? '';
+const workerContainer = process.env.KOINOS_E2E_WORKER_CONTAINER ?? '';
+
+function killAgentProcess(): void {
+  execFileSync('docker', [
+    'exec',
+    workerContainer,
+    'sh',
+    '-c',
+    'for p in /proc/[0-9]*; do grep -qa "[o]pencode" $p/cmdline 2>/dev/null && kill -KILL ${p#/proc/}; done; true',
+  ]);
+}
+
+test('recovery: kill, automatic restart, escalation, master directed restart; then Stop on a reply chip', async ({
+  page,
+}) => {
+  test.skip(!inviteUrl2 || !workerContainer, 'the recovery e2e inputs are not set');
+  test.setTimeout(360_000);
+  const roomName = `Recovery Room ${run}`;
+  const agentName = `QA Agent R ${run}`;
+  const title = `Verify cart [fake:hang] ${run}`;
+
+  await page.goto(inviteUrl2);
+  await page.getByLabel('Display name').fill(`Admin R ${run}`);
+  await page.getByLabel(/Password/).fill(password);
+  await page.getByRole('button', { name: 'Create account and join' }).click();
+  await expect(page).toHaveURL(/\/home$/);
+  await page.goto('/admin?tab=houses');
+  await page.getByLabel('House name').fill(`Recovery House ${run}`);
+  await page.getByRole('button', { name: 'Create House' }).click();
+  await page
+    .getByTestId('admin-house')
+    .getByRole('link', { name: `Recovery House ${run}` })
+    .click();
+  await page.getByLabel('Room name').fill(roomName);
+  await page.getByRole('button', { name: 'Create room' }).click();
+  const roomLink = page
+    .getByTestId('house-room')
+    .getByRole('link', { name: roomName, exact: true });
+  await expect(roomLink).toBeVisible();
+  const roomHref = (await roomLink.getAttribute('href')) ?? '';
+  addAgent(roomName, agentName, 'verify');
+  const master = scalar(
+    `SELECT p.display_name FROM room r JOIN principal p ON p.id = r.master_agent_id WHERE r.name = '${roomName}'`,
+  );
+
+  await page.goto(`${roomHref}?panel=tasks`);
+  const panel = page.getByRole('complementary', { name: 'Tasks' });
+  await panel.getByLabel('Title').fill(title);
+  await panel.getByLabel('Brief').fill('Check the cart [fake:hang]');
+  await panel.getByLabel('Expected result').fill('A finding');
+  await panel.getByLabel('Kind').selectOption('verify');
+  await panel.getByLabel('Assignee').selectOption({ label: `${agentName} (Agent)` });
+  await panel.getByRole('button', { name: 'Create task' }).click();
+  await panel.getByRole('link', { name: title }).click();
+  const taskId = page.url().split('/tasks/')[1]?.split(/[/?#]/)[0] ?? '';
+
+  // Kill 1: attempt 1 fails with the exit as evidence, one automatic restart carries its checkpoint.
+  const row = (n: number) => page.getByTestId('attempt-row').filter({ hasText: `Attempt ${n}` });
+  await expect(row(1).getByTestId('attempt-state')).toHaveText('Running', { timeout: 90_000 });
+  await expect(row(1).getByText('Next: verify the form')).toBeVisible({ timeout: 90_000 });
+  killAgentProcess();
+  await expect(row(1).getByTestId('attempt-state')).toHaveText('Failed', { timeout: 60_000 });
+  await expect(row(2).getByTestId('attempt-state')).toHaveText('Running', { timeout: 90_000 });
+  await expect(row(2)).toContainText('Attempt 1 failed · restarting from checkpoint');
+  await expect(row(2).getByText('Next: verify the form')).toBeVisible();
+
+  // Kill 2: no third attempt by itself; the task needs a person's direction.
+  killAgentProcess();
+  await expect(page.getByTestId('recovering-banner')).toContainText('Needs your direction', {
+    timeout: 60_000,
+  });
+  await page.waitForTimeout(5_000);
+  await expect(page.getByTestId('attempt-row')).toHaveCount(2);
+
+  // The room master restarts it with direct_task: attempt 3 reports.
+  const say = async (text: string, agent: string): Promise<void> => {
+    await page.goto(roomHref);
+    await page.getByRole('button', { name: agent, exact: true }).click();
+    await page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+  };
+  await say(`Please restart the cart task [fake:direct=${taskId}]`, master);
+  await page.goto(`/tasks/${taskId}`);
+  await expect(page.getByTestId('task-status')).toContainText('Done', { timeout: 150_000 });
+  await expect(page.getByTestId('attempt-row')).toHaveCount(3);
+
+  // Stop on a running reply chip: the server allows it, the run stops, the chip fails with Retry.
+  await say('Hold on a moment [fake:hold]', master);
+  const chip = page.getByTestId('reply-chip').filter({ hasText: 'Answering…' });
+  await expect(chip).toBeVisible({ timeout: 90_000 });
+  await chip.getByRole('button', { name: 'Stop' }).click();
+  const stopped = page.getByTestId('reply-chip').filter({ hasText: 'Failed' });
+  await expect(stopped).toBeVisible({ timeout: 60_000 });
+  await expect(stopped.getByRole('button', { name: 'Retry' })).toBeVisible();
+});
