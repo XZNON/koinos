@@ -9,25 +9,53 @@ import {
 } from './rules.js';
 
 describe('viewerCanOf', () => {
-  const parties = { fromId: 'asha', toId: 'casey' };
+  const NOW = new Date('2026-12-10T10:00:00Z');
+  const parties = {
+    fromId: 'asha',
+    toId: 'casey',
+    offerExpiresAt: new Date('2026-12-11T10:00:00Z'),
+    expectedGeneration: 3,
+    currentGeneration: 3,
+  };
   const lease = (state: 'offered' | 'active' | 'returned') => ({
     kind: 'lease' as const,
     state,
     ...parties,
   });
   it('gives the recipient accept, decline and return, and the grantor cancel and revoke', () => {
-    expect(viewerCanOf(lease('offered'), 'casey')).toMatchObject({ accept: true, decline: true });
-    expect(viewerCanOf(lease('offered'), 'asha')).toMatchObject({ cancel: true, accept: false });
-    expect(viewerCanOf(lease('active'), 'casey')).toMatchObject({ return: true, accept: false });
-    expect(viewerCanOf(lease('active'), 'asha')).toMatchObject({ revoke: true, cancel: false });
-    expect(viewerCanOf(lease('returned'), 'asha')).toEqual(NO_HANDOFF_VIEWER_CAN);
-    expect(viewerCanOf(lease('offered'), 'ben')).toEqual(NO_HANDOFF_VIEWER_CAN);
-    expect(viewerCanOf(lease('offered'), undefined)).toEqual(NO_HANDOFF_VIEWER_CAN);
+    expect(viewerCanOf(lease('offered'), 'casey', NOW)).toMatchObject({
+      accept: true,
+      decline: true,
+    });
+    expect(viewerCanOf(lease('offered'), 'asha', NOW)).toMatchObject({
+      cancel: true,
+      accept: false,
+    });
+    expect(viewerCanOf(lease('active'), 'casey', NOW)).toMatchObject({
+      return: true,
+      accept: false,
+    });
+    expect(viewerCanOf(lease('active'), 'asha', NOW)).toMatchObject({
+      revoke: true,
+      cancel: false,
+    });
+    expect(viewerCanOf(lease('returned'), 'asha', NOW)).toEqual(NO_HANDOFF_VIEWER_CAN);
+    expect(viewerCanOf(lease('offered'), 'ben', NOW)).toEqual(NO_HANDOFF_VIEWER_CAN);
+    expect(viewerCanOf(lease('offered'), undefined, NOW)).toEqual(NO_HANDOFF_VIEWER_CAN);
+  });
+  it('refuses accept for an expired offer or a stale generation, as the command does (409)', () => {
+    const offered = lease('offered');
+    expect(viewerCanOf(offered, 'casey', new Date('2026-12-11T10:00:00Z')).accept).toBe(false);
+    expect(viewerCanOf(offered, 'casey', new Date('2026-12-11T09:59:59Z')).accept).toBe(true);
+    const stale = { ...offered, currentGeneration: 4 };
+    expect(viewerCanOf(stale, 'casey', NOW)).toMatchObject({ accept: false, decline: true });
+    const transfer = { ...offered, kind: 'transfer' as const, currentGeneration: 5 };
+    expect(viewerCanOf(transfer, 'casey', NOW).accept).toBe(false);
   });
   it('lets a transfer in pending_checkpoint be declined or cancelled, never accepted again', () => {
     const t = { kind: 'transfer' as const, state: 'pending_checkpoint' as const, ...parties };
-    expect(viewerCanOf(t, 'casey')).toMatchObject({ accept: false, decline: true });
-    expect(viewerCanOf(t, 'asha')).toMatchObject({ cancel: true, revoke: false });
+    expect(viewerCanOf(t, 'casey', NOW)).toMatchObject({ accept: false, decline: true });
+    expect(viewerCanOf(t, 'asha', NOW)).toMatchObject({ cancel: true, revoke: false });
   });
 });
 

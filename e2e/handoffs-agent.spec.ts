@@ -8,9 +8,13 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 //   `tsx --conditions=source packages/testkit/src/fake-provider-bin.ts` serving KOINOS_FAKE_PROVIDER_URL;
 //   KOINOS_E2E_HANDOFFS_INVITE_URL  a fresh `koinos invite-admin` link (single use);
 //   KOINOS_E2E_PG_CONTAINER and KOINOS_E2E_PG_DB  a `docker exec ... psql` target for seeding.
-// The agent answer goes through the real path (worker, gateway, fake provider). The running attempt is a
-// seeded `attempt` row (no worker runs it), so the settle after it ends is proved by the real-Postgres
-// tests; here the banner, its wording and "Cancel" are what the browser proves.
+// What is real: the room, the lease, the mention, and the server marking the reply request and its run
+// read-only (INV-10); the worker and the fake provider run, but locally the run process exits (no OpenCode
+// runner), so no answer is produced. What is seeded: the room master agent, the agent's answer message
+// (a row tied to that real read-only run), and the running attempt (an `attempt` row no worker runs).
+// What it proves in the browser: the Read-only label is drawn from the run's flag, the hint and the
+// banner wording, "Cancel running work" for the grantor, and Cancel lifting the freeze. It does not
+// prove an agent answering, nor the settle after an attempt ends (the real-Postgres tests do).
 const inviteUrl = process.env.KOINOS_E2E_HANDOFFS_INVITE_URL ?? '';
 const pgContainer = process.env.KOINOS_E2E_PG_CONTAINER ?? '';
 const pgDb = process.env.KOINOS_E2E_PG_DB ?? '';

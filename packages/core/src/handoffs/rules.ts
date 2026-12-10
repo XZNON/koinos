@@ -86,8 +86,19 @@ export function mayReceive(principal: { kind: string; status: string }): boolean
 
 /** What `viewerId` may do to a handoff in `state`: the same table the commands check (05). */
 export function viewerCanOf(
-  h: { kind: HandoffKind; state: HandoffState; fromId: string; toId: string },
+  h: {
+    kind: HandoffKind;
+    state: HandoffState;
+    fromId: string;
+    toId: string;
+    offerExpiresAt: Date;
+    /** The generation the offer saw. */
+    expectedGeneration: number;
+    /** The target's generation now: `control_generation` for a lease, `ownership_generation` for a transfer. */
+    currentGeneration: number;
+  },
   viewerId: string | undefined,
+  now: Date,
 ): HandoffViewerCan {
   if (!viewerId) return { ...NO_HANDOFF_VIEWER_CAN };
   const recipient = viewerId === h.toId;
@@ -95,7 +106,12 @@ export function viewerCanOf(
   const acceptEvent = h.kind === 'lease' ? 'accept' : 'accept_transfer';
   const ok = (e: HandoffEvent) => nextState(e, h.kind, h.state) !== null;
   return {
-    accept: recipient && ok(acceptEvent),
+    // The accept command refuses an expired offer (409 conflict) and a stale generation (409 stale_generation).
+    accept:
+      recipient &&
+      ok(acceptEvent) &&
+      now < h.offerExpiresAt &&
+      h.expectedGeneration === h.currentGeneration,
     decline: recipient && ok('decline'),
     cancel: grantor && ok('cancel'),
     return: recipient && ok('return'),

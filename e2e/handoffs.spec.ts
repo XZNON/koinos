@@ -19,8 +19,8 @@ test.skip(
 const run = Date.now().toString(36);
 const password = 'e2e-password-123';
 
-function psql(sql: string): void {
-  execFileSync(
+function psql(sql: string): string {
+  return execFileSync(
     'docker',
     [
       'exec',
@@ -31,13 +31,14 @@ function psql(sql: string): void {
       'postgres',
       '-d',
       pgDb,
+      '-tA',
       '-v',
       'ON_ERROR_STOP=1',
       '-c',
       sql,
     ],
     { encoding: 'utf8' },
-  );
+  ).trim();
 }
 
 async function newPage(browser: Browser): Promise<Page> {
@@ -98,6 +99,18 @@ test('lease then transfer: control bar, offer screen, Control changed, retired a
   await expect(asha.getByTestId('control-bar-text')).toHaveText('You lead');
   await asha.getByRole('button', { name: 'Offer control…' }).click();
   await asha.getByLabel('To').selectOption({ label: `Casey ${run}` });
+  await asha.getByLabel(/^Minutes/).fill('45');
+  // INV-22: control moves behind Asha's page (the generation is bumped), then she submits the stale form.
+  psql(`UPDATE room SET control_generation = control_generation + 1 WHERE id = '${roomId}'`);
+  await asha.getByRole('button', { name: 'Offer control', exact: true }).click();
+  await expect(asha.getByTestId('control-changed')).toContainText('Control changed');
+  // Nothing typed is lost, and the page reloaded the generation: the same form now goes through.
+  await expect(asha.getByLabel('To')).toHaveValue(/.+/);
+  await expect(asha.getByLabel(/^Minutes/)).toHaveValue('45');
+  await expect(asha.getByTestId('control-bar-text')).toHaveText('You lead');
+  await expect
+    .poll(() => psql(`SELECT count(*) FROM handoff WHERE room_id = '${roomId}'`))
+    .toBe('0');
   await asha.getByRole('button', { name: 'Offer control', exact: true }).click();
   await expect(asha.getByTestId('control-bar-text')).toContainText(`Offered to Casey ${run}`);
 

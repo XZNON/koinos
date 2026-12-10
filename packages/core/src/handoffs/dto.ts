@@ -30,13 +30,17 @@ export async function toHandoffDtos(
   const tasks = taskIds.length
     ? await db
         .selectFrom('task')
-        .select(['id', 'title', 'room_id'])
+        .select(['id', 'title', 'room_id', 'control_generation', 'ownership_generation'])
         .where('id', 'in', taskIds)
         .execute()
     : [];
   const roomIds = rows.flatMap((r) => (r.room_id ? [r.room_id] : []));
   const rooms = roomIds.length
-    ? await db.selectFrom('room').select(['id', 'name']).where('id', 'in', roomIds).execute()
+    ? await db
+        .selectFrom('room')
+        .select(['id', 'name', 'control_generation', 'ownership_generation'])
+        .where('id', 'in', roomIds)
+        .execute()
     : [];
   const taskById = new Map(tasks.map((t) => [t.id, t]));
   const roomById = new Map(rooms.map((r) => [r.id, r]));
@@ -48,6 +52,7 @@ export async function toHandoffDtos(
       : { kind: 'room' as const, id: r.room_id ?? '' };
     waiting.set(r.id, await checkpointState(db, target));
   }
+  const now = new Date();
   return rows.map((r): HandoffDto => {
     const from = refs.get(r.from_principal_id);
     const to = refs.get(r.to_principal_id);
@@ -78,8 +83,12 @@ export async function toHandoffDtos(
           state: HandoffState.parse(r.state),
           fromId: r.from_principal_id,
           toId: r.to_principal_id,
+          offerExpiresAt: r.offer_expires_at,
+          expectedGeneration: r.expected_generation,
+          currentGeneration: currentGeneration(r.kind, task ?? room),
         },
         viewerId,
+        now,
       ),
     };
   });
@@ -93,4 +102,13 @@ export async function toHandoffDto(
   const [dto] = await toHandoffDtos(db, [row], viewerId);
   if (!dto) throw new KoinosError('internal', 'Handoff is missing');
   return dto;
+}
+
+/** The generation an accept must match: control for a lease, ownership for a transfer. */
+function currentGeneration(
+  kind: string,
+  target: { control_generation: number; ownership_generation: number } | undefined,
+): number {
+  if (!target) return -1;
+  return kind === 'lease' ? target.control_generation : target.ownership_generation;
 }
