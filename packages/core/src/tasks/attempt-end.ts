@@ -1,8 +1,10 @@
-import type { Tx } from '@koinos/db';
+import type { DB, Tx } from '@koinos/db';
+import type { Selectable } from 'kysely';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
-import { ATTEMPT_END_HOOKS } from './attempt-end-hooks.js';
+import { ATTEMPT_END_HOOKS, type AttemptEndEvent } from './attempt-end-hooks.js';
 import { lockTask, type TaskRow } from './guard.js';
+import { recoverAfterFailure } from './recovery.js';
 import {
   notifyTask,
   openChildCount,
@@ -149,21 +151,120 @@ export async function endAttemptCompleted(
     throw new KoinosError('fenced', 'This attempt is no longer the current one');
   }
   if (task.kind === 'ask') throw new KoinosError('conflict', 'An ask task is answered by S10');
-  await tx
+  const who = { principalId: input.agentPrincipalId, realPrincipalId: input.agentPrincipalId };
+  return finishAttempt(tx, task, attempt, 'completed', { who, report: input.report });
+}
+
+export type AttemptRow = Selectable<DB['attempt']>;
+export type AttemptOutcome = AttemptEndEvent['outcome'];
+
+export interface FinishOptions {
+  who: Who;
+  /** Required for `completed`. */
+  report?: AttemptReport;
+  /** `exit:<code|signal> token_revoked_at:<ts>`, `no_process ...` or `worker_restart` (Q-03). */
+  stopEvidence?: string;
+}
+
+/**
+ * The only way an attempt reaches `ended` (05 Attempt, INV-18, INV-23): sets `outcome`, `ended_at`
+ * and, for `stopped`, `stop_confirmed_at` and `stop_evidence`; writes `attempt.ended`; runs
+ * `ATTEMPT_END_HOOKS` once (before any restart, #36 Q6); then moves the task per 05:
+ * `completed` records the report; `failed` recovers (restart once, then escalate); `stopped` waits
+ * in `recovering`; `fenced` and `released` make the task `unassigned` with a P1 to the owner (the
+ * S11 seam); `cancelled` leaves the task as the caller set it. A terminal task is never moved. An
+ * attempt that already ended changes nothing. Returns the task as it is afterwards.
+ */
+export async function finishAttempt(
+  tx: Tx,
+  task: TaskRow,
+  attempt: AttemptRow,
+  outcome: AttemptOutcome,
+  options: FinishOptions,
+): Promise<TaskRow> {
+  const now = new Date();
+  const ended = await tx
     .updateTable('attempt')
-    .set({ state: 'ended', outcome: 'completed', ended_at: new Date() })
+    .set({
+      state: 'ended',
+      outcome,
+      ended_at: now,
+      ...(outcome === 'stopped' ? { stop_confirmed_at: now } : {}),
+      ...(options.stopEvidence ? { stop_evidence: options.stopEvidence } : {}),
+    })
     .where('task_id', '=', task.id)
     .where('attempt_no', '=', attempt.attempt_no)
-    .execute();
-  const who = { principalId: input.agentPrincipalId, realPrincipalId: input.agentPrincipalId };
-  const done = await recordReport(tx, task, who, input.report, attempt.attempt_no);
+    .where('state', '<>', 'ended')
+    .returning('attempt_no')
+    .executeTakeFirst();
+  if (!ended) return task;
+  const { who } = options;
+  await appendEvent(tx, {
+    workspaceId: task.workspace_id,
+    roomId: task.room_id,
+    kind: 'attempt.ended',
+    subjectKind: 'attempt',
+    subjectId: task.id,
+    actorPrincipalId: who.principalId,
+    realPrincipalId: who.realPrincipalId,
+    payload: {
+      taskId: task.id,
+      attemptNo: attempt.attempt_no,
+      outcome,
+      ...(options.stopEvidence ? { stopEvidence: options.stopEvidence } : {}),
+    },
+  });
   for (const hook of ATTEMPT_END_HOOKS) {
     await hook(tx, {
       workspaceId: task.workspace_id,
       taskId: task.id,
       attemptNo: attempt.attempt_no,
-      outcome: 'completed',
+      outcome,
     });
   }
-  return done;
+  const open = task.status === 'active' || task.status === 'waiting';
+  switch (outcome) {
+    case 'completed': {
+      if (!options.report) throw new Error('A completed attempt needs its report');
+      return recordReport(tx, task, who, options.report, attempt.attempt_no);
+    }
+    case 'failed':
+      return open ? recoverAfterFailure(tx, task, attempt.attempt_no, who) : task;
+    case 'stopped': {
+      if (!open) return task;
+      const recovering = await setStatus(tx, task, 'recover', who, {
+        reason: 'stopped',
+        payload: { attemptNo: attempt.attempt_no },
+      });
+      await notifyTask(
+        tx,
+        recovering,
+        recovering.owner_principal_id,
+        1,
+        'task.stopped',
+        `task:${task.id}:stopped:${attempt.attempt_no}`,
+      );
+      return recovering;
+    }
+    case 'fenced':
+    case 'released': {
+      if (task.status !== 'active') return task;
+      const next = await setStatus(tx, task, 'release', who, {
+        reason: outcome,
+        payload: { attemptNo: attempt.attempt_no },
+        set: { assignee_principal_id: null },
+      });
+      await notifyTask(
+        tx,
+        next,
+        next.owner_principal_id,
+        1,
+        `task.${outcome}`,
+        `task:${task.id}:${outcome}:${attempt.attempt_no}`,
+      );
+      return next;
+    }
+    case 'cancelled':
+      return task;
+  }
 }

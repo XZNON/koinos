@@ -12,7 +12,7 @@ afterAll(async () => {
   await t.destroy();
 });
 
-const handler = runWatchdogHandler({ stop: () => Promise.resolve() });
+const handler = runWatchdogHandler({ stop: () => Promise.resolve(null) });
 const jobFor = (runId: string, creditedMs?: number) =>
   ({
     payload: { runId, ...(creditedMs !== undefined ? { creditedMs } : {}) },

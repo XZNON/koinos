@@ -1,6 +1,12 @@
-import { claimRun, endRun, type Supervisor, type SupervisorExit } from '@koinos/core';
+import {
+  claimRun,
+  confirmAttemptStop,
+  endRun,
+  type Supervisor,
+  type SupervisorExit,
+} from '@koinos/core';
 import type { RunError } from '@koinos/contracts';
-import type { Db } from '@koinos/db';
+import { withTx, type Db } from '@koinos/db';
 import type { JobHandler } from './index.js';
 import type { Slots } from '../supervisor/slots.js';
 import { taskPrompt, triggerPrompt } from '../supervisor/trigger-prompt.js';
@@ -96,12 +102,29 @@ export function runStartHandler(deps: RunStartDeps): JobHandler {
           modelRoute: claimed.modelRoute,
           triggerPrompt: prompt,
         });
+        // A person's stop (05 Attempt, Q-03): the exit of a stopping attempt's process confirms it.
+        if (exit.reason === 'revoked' || exit.reason === 'stopped') {
+          const stopping = await db
+            .selectFrom('run as r')
+            .innerJoin('attempt as a', (j) =>
+              j.onRef('a.task_id', '=', 'r.task_id').onRef('a.attempt_no', '=', 'r.attempt_no'),
+            )
+            .select('a.state')
+            .where('r.id', '=', runId)
+            .executeTakeFirst();
+          if (stopping?.state === 'stopping' || stopping?.state === 'unresolved') {
+            await withTx(db, (tx) => confirmAttemptStop(tx, runId, exit));
+            return;
+          }
+        }
         const ending = outcomeOf(exit);
         if (ending) {
           await endRun(db, {
             runId,
             outcome: ending.outcome,
             ...(ending.error ? { error: ending.error } : {}),
+            exit: { code: exit.code, signal: exit.signal },
+            ...(exit.tail ? { lateTail: exit.tail } : {}),
           });
         }
       } catch (err) {

@@ -7,6 +7,8 @@
 //   [fake:silent]   never contact the bridge, wait for a signal
 //   [fake:delegate=<json>]  call delegate with this input (snake_case), then reply
 //   [fake:report=<json>]    call report with this input and do not reply (attempt runs)
+//   [fake:say=<text>]       print an assistant text event with this text (OpenCode's JSON shape)
+//   [fake:checkpoint=<json>] call checkpoint with this input (snake_case) before the other steps
 //   [fake:dump-env] print the names of the environment variables (never values)
 const args = process.argv.slice(2);
 const model = (args[args.indexOf('--model') + 1] ?? '').replace(/^koinos\//, '');
@@ -50,6 +52,17 @@ async function main() {
   await rpc('tools/list', {}, 2);
   await rpc('tools/call', { name: 'get', arguments: { ref: 'context' } }, 3);
   emit({ type: 'step', name: 'context' });
+  const say = /\[fake:say=([^\]]*)\]/.exec(prompt);
+  if (say?.[1]) emit({ type: 'text', part: { type: 'text', text: say[1] } });
+  const checkpoint = /\[fake:checkpoint=(\{.*?\})\]/s.exec(prompt);
+  if (checkpoint?.[1]) {
+    const out = await rpc(
+      'tools/call',
+      { name: 'checkpoint', arguments: JSON.parse(checkpoint[1]) },
+      7,
+    );
+    emit({ type: 'step', name: 'checkpoint', result: out.result?.structuredContent });
+  }
   if (marker('hang')) {
     await new Promise(() => setInterval(() => {}, 1000));
   }

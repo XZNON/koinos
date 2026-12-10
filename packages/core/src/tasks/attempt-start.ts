@@ -12,9 +12,19 @@ export async function startInternalAttempt(
   tx: Tx,
   task: TaskRow,
   actorId: string,
+  options: { direction?: string } = {},
 ): Promise<number> {
   if (!task.assignee_principal_id) throw new Error('startInternalAttempt needs an assignee');
   const attemptNo = task.current_attempt_no + 1;
+  // 05 Task `restart`: the previous attempt's checkpoint is copied; a direction goes to `notes` (07).
+  const previous = await tx
+    .selectFrom('attempt')
+    .select('checkpoint')
+    .where('task_id', '=', task.id)
+    .where('attempt_no', '=', task.current_attempt_no)
+    .executeTakeFirst();
+  const checkpoint: Record<string, unknown> = { ...(previous?.checkpoint as object | undefined) };
+  if (options.direction) checkpoint.notes = options.direction;
   await tx
     .insertInto('attempt')
     .values({
@@ -23,6 +33,7 @@ export async function startInternalAttempt(
       workspace_id: task.workspace_id,
       executor_principal_id: task.assignee_principal_id,
       executor_kind: 'internal',
+      checkpoint: JSON.stringify(checkpoint),
     })
     .execute();
   await tx
@@ -43,3 +54,21 @@ export async function startInternalAttempt(
   await createAttemptRun(tx, { ...task, current_attempt_no: attemptNo }, attemptNo);
   return attemptNo;
 }
+
+/**
+ * The one check point for S8 (#36 Q5): while a handoff waits on this room or task, new attempts and
+ * new reply runs in the target do not start; runs on an already-live attempt continue. S7 asks it
+ * before an automatic restart; S8 fills it in. True until then.
+ */
+export async function canStartAttempt(
+  tx: Tx,
+  target: { kind: 'task' | 'room'; id: string },
+): Promise<boolean> {
+  for (const gate of START_GATES) if (!(await gate(tx, target))) return false;
+  return true;
+}
+
+export type StartGate = (tx: Tx, target: { kind: 'task' | 'room'; id: string }) => Promise<boolean>;
+
+/** Append-only registry (11, shared-file rules): S8 registers its pending-handoff gate here. */
+export const START_GATES: StartGate[] = [];

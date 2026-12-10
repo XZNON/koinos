@@ -9,3 +9,5 @@ The Koinos MCP bridge (07): `handleMcpRequest` serves one stateless Streamable H
 - Logs carry tool, principal, run, latency and outcome only.
 
 Tests: `packages/mcp/test/*.int.test.ts` (real Postgres, in-process web).
+
+- `checkpoint` (S7a): `tools/checkpoint.ts` over `bridgeCheckpoint`, fenced and merged; the `fenced` late result of a bridge write is S7b.

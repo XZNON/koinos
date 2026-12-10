@@ -16,7 +16,10 @@ export type TaskEvent =
   | 'accept_result'
   | 'request_revision'
   | 'cancel'
-  | 'fail';
+  | 'fail'
+  | 'recover'
+  | 'restart'
+  | 'release';
 
 const TERMINAL: readonly TaskStatus[] = ['done', 'cancelled', 'failed'];
 
@@ -36,6 +39,14 @@ const TRANSITIONS: Readonly<Record<string, TaskStatus>> = {
   'review:request_revision': 'active',
   'active:fail': 'failed',
   'recovering:fail': 'failed',
+  // S7a (05 Task): an attempt that ended failed or stopped, or went unresolved; a person's Stop while
+  // waiting (ruling 4 on #35); restart; reassign out of recovery (ruling 7); an external attempt
+  // that was fenced or released (S11 seam).
+  'active:recover': 'recovering',
+  'waiting:recover': 'recovering',
+  'recovering:restart': 'active',
+  'recovering:assign': 'offered',
+  'active:release': 'unassigned',
 };
 
 /** The status after `event`, or `conflict` carrying the current status (05, INV-23). */
