@@ -6,6 +6,8 @@ import { loadRoomFacts } from '../authz/load.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import type { HandoffRow } from './dto.js';
+import { getSystemPrincipalId } from '../places/workspaces.js';
+import { resumeFrozenWork } from './resume.js';
 import { lockTarget, type LockedTarget } from './target.js';
 
 export const notFound = (): KoinosError => new KoinosError('not_found', 'Not found');
@@ -62,7 +64,19 @@ export function targetRef(h: HandoffRow): { roomId?: string; taskId?: string } {
 export async function lockHandoff(
   tx: Tx,
   h: HandoffRow,
+  options: { lockRoomTasks?: boolean } = {},
 ): Promise<{ handoff: HandoffRow; target: LockedTarget }> {
+  // A room transfer that may settle here resumes its tasks' work; their rows come before the room (Q7).
+  if (options.lockRoomTasks && h.room_id) {
+    await tx
+      .selectFrom('task')
+      .select('id')
+      .where('room_id', '=', h.room_id)
+      .where('status', 'not in', ['done', 'cancelled', 'failed'])
+      .orderBy('id')
+      .forUpdate()
+      .execute();
+  }
   const target = await lockTarget(tx, h.workspace_id, targetRef(h));
   const handoff = await tx
     .selectFrom('handoff')
@@ -117,5 +131,13 @@ export async function closeHandoff(
       .where('state', 'in', ['created', 'seen'])
       .execute();
   }
+  // Leaving `pending_checkpoint` (settled, declined, cancelled, expired) lifts the freeze: start what it held.
+  if (h.state === 'pending_checkpoint') await resumeFrozenWork(tx, row, by);
   return row;
+}
+
+/** The system principal as the actor of a transition no person made (a hook, a timer); else the grantor. */
+export async function systemBy(tx: Tx, h: HandoffRow): Promise<By> {
+  const system = await getSystemPrincipalId(tx, h.workspace_id).catch(() => h.from_principal_id);
+  return { actorPrincipalId: system, realPrincipalId: system };
 }

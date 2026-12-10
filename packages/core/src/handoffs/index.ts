@@ -1,5 +1,6 @@
 // Control leases (S8a); transfers and the safe checkpoint arrive in S8b.
 import './access-loss.js';
+import './hooks.js';
 
 export {
   cancelHandoffCommand,

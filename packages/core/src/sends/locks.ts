@@ -28,9 +28,15 @@ export async function lockActionForWrite(
   actionId: string,
   workspaceId?: string,
 ): Promise<ActionRow | undefined> {
-  const roomId = await actionRoomId(tx, actionId, workspaceId);
-  if (!roomId) return undefined;
-  await lockRoom(tx, roomId);
+  let q = tx.selectFrom('action').select(['room_id', 'task_id']).where('id', '=', actionId);
+  if (workspaceId) q = q.where('workspace_id', '=', workspaceId);
+  const found = await q.executeTakeFirst();
+  if (!found) return undefined;
+  // Task first (04 Lock order): a transfer of the task or its room settles from a send outcome.
+  if (found.task_id) {
+    await tx.selectFrom('task').select('id').where('id', '=', found.task_id).forUpdate().execute();
+  }
+  await lockRoom(tx, found.room_id);
   return tx
     .selectFrom('action')
     .selectAll()

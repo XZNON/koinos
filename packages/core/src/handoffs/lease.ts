@@ -3,6 +3,7 @@ import { enqueue, type Db, type Tx } from '@koinos/db';
 import type { Actor } from '../authz/actor.js';
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
+import { acceptTransfer } from './transfer.js';
 import { toHandoffDto, type HandoffRow } from './dto.js';
 import { leaseExpiryOnAccept, nextState } from './rules.js';
 import { byActor, closeHandoff, hasDirectAccess, loadPartyHandoff, lockHandoff } from './shared.js';
@@ -71,8 +72,11 @@ export function acceptHandoffCommand(
     },
     async (tx) => {
       const seen = await loadPartyHandoff(tx, actor, handoffId);
-      const { handoff, target } = await lockHandoff(tx, seen);
+      const { handoff, target } = await lockHandoff(tx, seen, {
+        lockRoomTasks: seen.kind === 'transfer',
+      });
       await assertRecipient(tx, actor, handoff, target.roomId);
+      if (handoff.kind === 'transfer') return acceptTransfer(tx, actor, handoff, target, body);
       const now = new Date();
       const to = nextState('accept', handoff.kind as 'lease' | 'transfer', handoff.state as never);
       if (!to || now >= handoff.offer_expires_at || !handoff.lease_expires_at) {
