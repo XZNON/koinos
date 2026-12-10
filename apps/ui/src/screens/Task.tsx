@@ -1,0 +1,120 @@
+import type { PrincipalRef } from '@koinos/contracts';
+import { Link, useParams } from 'react-router';
+import { isNotFound } from '../api/client.js';
+import { useTask } from '../api/tasks.js';
+import { JiraIssueCard } from '../jira/JiraIssueCard.js';
+import { attribute } from '../lib/attribution.js';
+import {
+  AssignForm,
+  DependencyList,
+  JiraLinkForm,
+  ReportForm,
+  ReviewActions,
+  SimpleAction,
+} from '../tasks/TaskForms.js';
+import { queuedLine, statusLabel, taskActions, waitingBanner } from '../tasks/task-view.js';
+import { NotFound } from './NotFound.js';
+
+function Person({ p }: { p: PrincipalRef }) {
+  const who = attribute(p);
+  return (
+    <>
+      {who.name}
+      {who.labels.map((l) => (
+        <span key={l} className="ml-1 rounded bg-gray-100 px-1 text-xs">
+          {l}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** The Task page (10 §2): status, people, expected result, result, Jira card and the viewer's actions. */
+export function Task() {
+  const { taskId } = useParams();
+  const task = useTask(taskId ?? '');
+  if (!taskId || isNotFound(task.error)) return <NotFound />;
+  if (task.isError) return <p className="p-6 text-sm text-red-700">Could not load this task.</p>;
+  if (!task.data) return <p className="p-6 text-sm text-gray-500">Loading…</p>;
+  const t = task.data;
+  const actions = taskActions(t);
+  const banner = waitingBanner(t);
+  const result = t.result as { summary?: string; details?: string | null } | null;
+
+  return (
+    <article className="mx-auto flex max-w-3xl flex-col gap-4 p-6 text-sm">
+      <header>
+        <h1 className="text-lg font-semibold">{t.title}</h1>
+        <p data-testid="task-status" className="text-gray-700">
+          {statusLabel(t.status, t.waiting)} · {t.kind}
+        </p>
+        <Link className="text-xs underline" to={`/rooms/${t.roomId}?panel=tasks`}>
+          Back to the room
+        </Link>
+      </header>
+
+      {t.queuedFor && (
+        <p role="status" data-testid="queued-for" className="rounded bg-yellow-100 p-2">
+          {queuedLine(t.queuedFor)}
+        </p>
+      )}
+      {banner && (
+        <p role="status" className="rounded bg-yellow-100 p-2">
+          {banner}
+        </p>
+      )}
+
+      <dl className="grid grid-cols-[8rem_1fr] gap-1">
+        <dt className="text-gray-500">Owner</dt>
+        <dd>
+          <Person p={t.owner} />
+        </dd>
+        <dt className="text-gray-500">Assignee</dt>
+        <dd>{t.assignee ? <Person p={t.assignee} /> : 'Nobody yet'}</dd>
+        <dt className="text-gray-500">Brief</dt>
+        <dd className="whitespace-pre-wrap">{t.brief}</dd>
+        <dt className="text-gray-500">Expected result</dt>
+        <dd className="whitespace-pre-wrap">{t.expectedResult}</dd>
+        {t.team && (
+          <>
+            <dt className="text-gray-500">Team</dt>
+            <dd>{t.team}</dd>
+          </>
+        )}
+      </dl>
+
+      {result?.summary && (
+        <section aria-label="Result" className="rounded border border-gray-200 p-3">
+          <h2 className="font-medium">
+            Result{t.outcome && t.outcome !== 'none' ? `: ${t.outcome}` : ''}
+          </h2>
+          <p className="whitespace-pre-wrap">{result.summary}</p>
+          {result.details && <p className="whitespace-pre-wrap text-gray-700">{result.details}</p>}
+        </section>
+      )}
+
+      {t.jiraIssueKey && <JiraIssueCard issueKey={t.jiraIssueKey} />}
+
+      <DependencyList task={t} manage={actions.links} />
+
+      <section aria-label="Actions" className="flex flex-col gap-3">
+        {actions.assign && <AssignForm task={t} />}
+        {(actions.accept || actions.decline) && (
+          <div className="flex gap-2">
+            {actions.accept && <SimpleAction task={t} action="accept" label="Accept" />}
+            {actions.decline && <SimpleAction task={t} action="decline" label="Decline" />}
+          </div>
+        )}
+        {actions.report && <ReportForm task={t} />}
+        {actions.acceptResult && <ReviewActions task={t} />}
+        {actions.links && <JiraLinkForm task={t} />}
+        {(actions.cancel || actions.fail) && (
+          <div className="flex gap-2">
+            {actions.cancel && <SimpleAction task={t} action="cancel" label="Cancel task" />}
+            {actions.fail && <SimpleAction task={t} action="fail" label="Mark failed" />}
+          </div>
+        )}
+      </section>
+    </article>
+  );
+}

@@ -1,4 +1,5 @@
 import type { EventDto } from '@koinos/contracts';
+import { attribute } from '../../lib/attribution.js';
 
 /** How one event kind reads inline in a room: a short line and, when it has one, where it leads. */
 export interface EventLine {
@@ -42,6 +43,21 @@ export const EVENT_RENDERERS: Readonly<Record<string, EventRenderer>> = {
     return {
       text: `A send ${to ? (ACTION_STATES[to] ?? `moved to ${to}`) : 'changed'}`,
       to: `/actions/${event.subjectId}`,
+    };
+  },
+  // A report's result card (ruling 10 on #24): who reported, labelled as an agent, and the finding.
+  'task.reported': (event) => {
+    const who = attribute(event.actor);
+    // Same labels as a chat message: an external agent reads "Agent, External".
+    const labels = event.actor.kind === 'external_agent' ? ['Agent', ...who.labels] : who.labels;
+    const author = labels.length > 0 ? `${who.name} (${labels.join(', ')})` : who.name;
+    const outcome = text(event, 'outcome');
+    const summary = text(event, 'summary');
+    return {
+      text:
+        `${author} reported on "${text(event, 'title') ?? 'a task'}"` +
+        `${outcome && outcome !== 'none' ? `: ${outcome}` : ''}${summary ? `. ${summary}` : ''}`,
+      to: `/tasks/${event.subjectId}`,
     };
   },
   'approval.created': (event) => ({
