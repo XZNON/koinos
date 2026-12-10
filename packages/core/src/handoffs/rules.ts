@@ -1,4 +1,9 @@
-import type { HandoffKind, HandoffState } from '@koinos/contracts';
+import {
+  NO_HANDOFF_VIEWER_CAN,
+  type HandoffKind,
+  type HandoffState,
+  type HandoffViewerCan,
+} from '@koinos/contracts';
 
 /** The states in which a handoff is open: at most one per target (`handoff_one_open_per_target_uq`). */
 export const OPEN_STATES: readonly HandoffState[] = ['offered', 'active', 'pending_checkpoint'];
@@ -77,4 +82,39 @@ export function leaseExpiryOnAccept(
 /** Who may receive control or ownership (Q9): an active person; an agent never. */
 export function mayReceive(principal: { kind: string; status: string }): boolean {
   return principal.kind === 'user' && principal.status === 'active';
+}
+
+/** What `viewerId` may do to a handoff in `state`: the same table the commands check (05). */
+export function viewerCanOf(
+  h: {
+    kind: HandoffKind;
+    state: HandoffState;
+    fromId: string;
+    toId: string;
+    offerExpiresAt: Date;
+    /** The generation the offer saw. */
+    expectedGeneration: number;
+    /** The target's generation now: `control_generation` for a lease, `ownership_generation` for a transfer. */
+    currentGeneration: number;
+  },
+  viewerId: string | undefined,
+  now: Date,
+): HandoffViewerCan {
+  if (!viewerId) return { ...NO_HANDOFF_VIEWER_CAN };
+  const recipient = viewerId === h.toId;
+  const grantor = viewerId === h.fromId;
+  const acceptEvent = h.kind === 'lease' ? 'accept' : 'accept_transfer';
+  const ok = (e: HandoffEvent) => nextState(e, h.kind, h.state) !== null;
+  return {
+    // The accept command refuses an expired offer (409 conflict) and a stale generation (409 stale_generation).
+    accept:
+      recipient &&
+      ok(acceptEvent) &&
+      now < h.offerExpiresAt &&
+      h.expectedGeneration === h.currentGeneration,
+    decline: recipient && ok('decline'),
+    cancel: grantor && ok('cancel'),
+    return: recipient && ok('return'),
+    revoke: grantor && ok('revoke'),
+  };
 }

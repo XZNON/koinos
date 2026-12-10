@@ -22,6 +22,27 @@ export const HandoffWaitingFor = z.object({
 });
 export type HandoffWaitingFor = z.infer<typeof HandoffWaitingFor>;
 
+/**
+ * What the viewer may do to this handoff now (the same rule the commands use, 05). Command responses
+ * carry all false: they have no viewer context, so clients reload.
+ */
+export const HandoffViewerCan = z.object({
+  accept: z.boolean(),
+  decline: z.boolean(),
+  cancel: z.boolean(),
+  return: z.boolean(),
+  revoke: z.boolean(),
+});
+export type HandoffViewerCan = z.infer<typeof HandoffViewerCan>;
+
+export const NO_HANDOFF_VIEWER_CAN: HandoffViewerCan = {
+  accept: false,
+  decline: false,
+  cancel: false,
+  return: false,
+  revoke: false,
+};
+
 export const HandoffDto = z.object({
   id: Uuid,
   kind: HandoffKind,
@@ -31,11 +52,14 @@ export const HandoffDto = z.object({
   from: PrincipalRef,
   to: PrincipalRef,
   state: HandoffState,
+  /** The generation the offer saw (`control_generation` for a lease, `ownership_generation` for a transfer); accept sends it back. */
+  expectedGeneration: z.number().int().nonnegative(),
   offerExpiresAt: IsoTimestamp,
   leaseExpiresAt: IsoTimestamp.optional(),
   decidedAt: IsoTimestamp.optional(),
   /** Only while the state is `pending_checkpoint`. */
   waitingFor: HandoffWaitingFor.optional(),
+  viewerCan: HandoffViewerCan.default(NO_HANDOFF_VIEWER_CAN),
 });
 export type HandoffDto = z.infer<typeof HandoffDto>;
 

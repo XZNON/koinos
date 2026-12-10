@@ -33,6 +33,7 @@ const none = {
   review: false,
   cancel: false,
   fail: false,
+  offerControl: false,
   stop: false,
   restart: false,
   answer: false,

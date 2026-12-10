@@ -36,6 +36,13 @@ export const RoomDto = z.object({
   judgmentsEnabled: z.boolean(),
   lastSeq: z.number().int().nonnegative(),
   openHandoff: HandoffDto.optional(),
+  /**
+   * The server's answer for this viewer: `offerControl` is the lead of a non-Home room with no open
+   * handoff; `control` is the effective controller (others' agent turns are read-only, INV-10).
+   */
+  viewerCan: z
+    .object({ offerControl: z.boolean(), control: z.boolean() })
+    .default({ offerControl: false, control: false }),
 });
 export type RoomDto = z.infer<typeof RoomDto>;
 

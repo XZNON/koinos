@@ -81,6 +81,8 @@ export const TaskViewerCan = z.object({
   review: z.boolean(),
   cancel: z.boolean(),
   fail: z.boolean(),
+  /** The task owner, with no open handoff on the task. */
+  offerControl: z.boolean().default(false),
   /** Stop the current internal attempt (06 `POST /tasks/:id/stop`); never on an external one (ruling 5 on #35). */
   stop: z.boolean(),
   /** Restart a `recovering` task with no live attempt (06 `POST /tasks/:id/restart`, INV-19). */
