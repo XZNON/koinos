@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 import { accountLink, control, install, journeyEnv, type Site } from './journey/setup.js';
 
@@ -47,6 +48,27 @@ test.afterAll(async () => {
 const go = async (url: string): Promise<void> => {
   await page.goto(url);
   await page.waitForTimeout(2500);
+};
+
+/**
+ * A task that does not finish (for example "Recovering") leaves its evidence in the test output: the task
+ * with its attempts as the API returns them, and the worker log tail when KOINOS_JOURNEY_COMPOSE names
+ * the compose command (the CI stack job and the local runs set it). Never prints env values.
+ */
+const dumpEvidence = async (taskId: string): Promise<void> => {
+  const task = await page.request.get(`/api/v1/tasks/${taskId}`);
+  console.log(`EVIDENCE task ${taskId}: ${(await task.text()).slice(0, 4000)}`);
+  const compose = process.env.KOINOS_JOURNEY_COMPOSE;
+  if (compose) {
+    try {
+      console.log(
+        'EVIDENCE worker log tail:\n' +
+          execSync(`${compose} logs --no-color --tail 120 worker`, { encoding: 'utf8' }),
+      );
+    } catch {
+      console.log('EVIDENCE worker log tail: unavailable');
+    }
+  }
 };
 
 const roomId = async (name: string): Promise<string> => {
@@ -146,8 +168,17 @@ test('2 tasks: CKO-1 on a task, an unsuitable agent leaves it queued for the lea
   await expect(page.getByText('CKO-1').first()).toBeVisible();
   await expect(page.getByRole('link', { name: /Open in Jira/ })).toBeVisible();
 
-  await newTask(`Wire the form ${run} [fake:j-work]`, 'work', 'Frontend specialist (Agent)');
-  await expect(page.getByTestId('task-status')).toContainText('Done', { timeout: 120_000 });
+  const workTask = await newTask(
+    `Wire the form ${run} [fake:j-work]`,
+    'work',
+    'Frontend specialist (Agent)',
+  );
+  try {
+    await expect(page.getByTestId('task-status')).toContainText('Done', { timeout: 120_000 });
+  } catch (err) {
+    await dumpEvidence(workTask);
+    throw err;
+  }
 });
 
 test('3 mentions: Asha and then Ben mention the room master; both answers attach', async () => {

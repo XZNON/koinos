@@ -99,7 +99,9 @@ jobs:
         env:
           KOINOS_E2E_URL: http://localhost:3000
           KOINOS_JOURNEY_FORGE_URL: http://127.0.0.1:4020
-        run: pnpm test:e2e:journey
+        run: |
+          export KOINOS_JOURNEY_COMPOSE="$COMPOSE -f ops/compose.journey.yaml"
+          pnpm test:e2e:journey
       - if: failure()
         run: $COMPOSE -f ops/compose.journey.yaml logs --no-color --tail 200 web worker fakeprovider fakeforge
       - if: always()
