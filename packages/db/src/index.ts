@@ -4,6 +4,7 @@ export {
   DEFAULT_LOCK_SECONDS,
   claim,
   complete,
+  deferClaimed,
   enqueue,
   fail,
   type EnqueueInput,

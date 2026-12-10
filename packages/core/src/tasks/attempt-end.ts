@@ -227,7 +227,12 @@ export async function finishAttempt(
     });
   }
   const open = task.status === 'active' || task.status === 'waiting';
-  switch (outcome) {
+  // S11 ruling 2: an external attempt never leaves the task `recovering` (no internal restart can
+  // take it); any end other than a report or a cancel hands the task back to its owner.
+  const external = attempt.executor_kind === 'external';
+  const effective: AttemptOutcome =
+    external && (outcome === 'failed' || outcome === 'stopped') ? 'released' : outcome;
+  switch (effective) {
     case 'completed': {
       if (!options.report) throw new Error('A completed attempt needs its report');
       return recordReport(tx, task, who, options.report, attempt.attempt_no);
@@ -252,9 +257,9 @@ export async function finishAttempt(
     }
     case 'fenced':
     case 'released': {
-      if (task.status !== 'active') return task;
+      if (!open) return task;
       const next = await setStatus(tx, task, 'release', who, {
-        reason: outcome,
+        reason: effective,
         payload: { attemptNo: attempt.attempt_no },
         set: { assignee_principal_id: null },
       });
@@ -263,8 +268,8 @@ export async function finishAttempt(
         next,
         next.owner_principal_id,
         1,
-        `task.${outcome}`,
-        `task:${task.id}:${outcome}:${attempt.attempt_no}`,
+        `task.${effective}`,
+        `task:${task.id}:${effective}:${attempt.attempt_no}`,
       );
       return next;
     }

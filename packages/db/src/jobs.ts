@@ -122,6 +122,27 @@ export async function complete(db: Db, claim: JobClaim): Promise<boolean> {
 }
 
 /**
+ * Puts the current claim back to `queued` at `runAt` without counting it as an attempt (a handler
+ * that finds its work not yet due). Guarded on the claim like `complete`, so a stale holder changes
+ * nothing; the loop's `complete` after it then no-ops. Returns false for a stale claimer.
+ */
+export async function deferClaimed(db: Db, claim: JobClaim, runAt: Date): Promise<boolean> {
+  const res = await db
+    .updateTable('job')
+    .set({
+      state: 'queued',
+      locked_until: null,
+      run_at: runAt,
+      attempts: sql<number>`attempts - 1`,
+    })
+    .where('id', '=', claim.id)
+    .where('state', '=', 'claimed')
+    .where('attempts', '=', claim.attempts)
+    .executeTakeFirst();
+  return Number(res.numUpdatedRows) > 0;
+}
+
+/**
  * Records a failure of the current claim: back to `queued` (after `retryDelaySeconds`), or `dead`
  * when `attempts` reached `max_attempts`. Returns false, changing nothing, for a stale claimer.
  */

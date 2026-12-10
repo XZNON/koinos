@@ -1,10 +1,20 @@
 import { PatGetInput, PatReplyInput } from '@koinos/contracts';
 import { patGet, patReply, type Db, type PatAuth } from '@koinos/core';
+import {
+  claimTaskTool,
+  patCheckpointTool,
+  patReportTool,
+  patRequestInputTool,
+  releaseTaskTool,
+  renewLeaseTool,
+} from './attempts.js';
 
 export interface PatToolContext {
   db: Db;
   auth: PatAuth;
   args: unknown;
+  /** The call time; lease code compares against it, never SQL now() (INV-21). */
+  now: Date;
 }
 
 export interface PatTool {
@@ -49,4 +59,13 @@ const replyTool: PatTool = {
 };
 
 /** Append-only registry of the PAT tools (07 Tool availability): S11b and S11c add theirs. */
-export const PAT_TOOLS: readonly PatTool[] = [getTool, replyTool];
+export const PAT_TOOLS: readonly PatTool[] = [
+  getTool,
+  replyTool,
+  claimTaskTool,
+  renewLeaseTool,
+  releaseTaskTool,
+  patCheckpointTool,
+  patReportTool,
+  patRequestInputTool,
+];

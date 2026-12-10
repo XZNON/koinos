@@ -47,6 +47,9 @@ const TRANSITIONS: Readonly<Record<string, TaskStatus>> = {
   'recovering:restart': 'active',
   'recovering:assign': 'offered',
   'active:release': 'unassigned',
+  // S11 ruling 2: an external attempt that lapsed or was released while the task waited (open
+  // children, asks or an input request stay as they are; a later claim parks it again).
+  'waiting:release': 'unassigned',
 };
 
 /** The status after `event`, or `conflict` carrying the current status (05, INV-23). */
