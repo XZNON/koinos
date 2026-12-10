@@ -12,3 +12,4 @@ export {
 export { sendRoom, type SendRoom, type SendRoomOptions } from './send-room.js';
 export { forgeInstallationPair, type ForgeInstallationFixture } from './forge-installation-pair.js';
 export { houseWith, twoWorkspaces, type HouseFixture, type TwoWorkspaces } from './places.js';
+export { taskRoom, type TaskRoom } from './task-room.js';

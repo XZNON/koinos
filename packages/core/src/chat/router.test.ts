@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KoinosError } from '../errors.js';
-import { route, type RouterMessage, type RouterRoom } from './router.js';
+import { route, routeTaskLifecycle, type RouterMessage, type RouterRoom } from './router.js';
 
 const PERSON = 'person-1';
 const MASTER = 'master-1';
@@ -118,5 +118,26 @@ describe('route', () => {
     expect(route(...input)).toEqual(route(...input));
     expect(JSON.stringify(input)).toBe(before);
     expect(route.length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('routeTaskLifecycle (R4)', () => {
+  const events = ['offer', 'accept', 'dependency_done', 'request_revision'] as const;
+  it('INV-09 an internal agent assignee is activated, never read-only', () => {
+    for (const e of events) {
+      expect(routeTaskLifecycle(e, { id: AGENT, kind: 'agent' })).toEqual([
+        { agentId: AGENT, readOnly: false },
+      ]);
+    }
+  });
+  it('INV-09 a person, an external agent or no assignee activates nobody', () => {
+    for (const e of events) {
+      expect(routeTaskLifecycle(e, { id: PERSON, kind: 'user' })).toEqual([]);
+      expect(routeTaskLifecycle(e, { id: AGENT, kind: 'external_agent' })).toEqual([]);
+      expect(routeTaskLifecycle(e, null)).toEqual([]);
+    }
+  });
+  it('R1 to R3 are unchanged: an unaddressed shared-room message still activates nobody', () => {
+    expect(route(msg(), sharedRoom())).toEqual([]);
   });
 });

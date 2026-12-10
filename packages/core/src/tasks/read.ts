@@ -1,0 +1,202 @@
+import {
+  TaskKind,
+  TaskStatus,
+  type AttemptDto,
+  type QueuedFor,
+  type TaskDto,
+  type TaskSummaryDto,
+} from '@koinos/contracts';
+import type { Db, Tx } from '@koinos/db';
+import { sql } from 'kysely';
+import type { Actor } from '../authz/actor.js';
+import { KoinosError } from '../errors.js';
+import { authorizeRoom } from '../places/rooms.js';
+import { principalRefs } from '../places/principals.js';
+import type { TaskRow } from './guard.js';
+
+type Reader = Db | Tx;
+
+export async function summaries(
+  db: Reader,
+  workspaceId: string,
+  rows: readonly TaskRow[],
+): Promise<TaskSummaryDto[]> {
+  const refs = await principalRefs(
+    db,
+    workspaceId,
+    rows.flatMap((r) => [
+      r.owner_principal_id,
+      ...(r.assignee_principal_id ? [r.assignee_principal_id] : []),
+    ]),
+  );
+  return rows.map((r) => {
+    const owner = refs.get(r.owner_principal_id);
+    if (!owner) throw new KoinosError('internal', 'Task owner is missing');
+    return {
+      id: r.id,
+      roomId: r.room_id,
+      title: r.title,
+      kind: TaskKind.parse(r.kind),
+      status: TaskStatus.parse(r.status),
+      owner,
+      assignee: r.assignee_principal_id ? (refs.get(r.assignee_principal_id) ?? null) : null,
+      reviewerId: r.reviewer_principal_id,
+      parentTaskId: r.parent_task_id,
+      updatedAt: r.updated_at.toISOString(),
+    };
+  });
+}
+
+/** "Queued for <lead>" (ruling 5 on #24): derived from the last unsuitable status event, no column. */
+async function queuedFor(db: Reader, task: TaskRow): Promise<QueuedFor | null> {
+  if (task.status !== 'unassigned') return null;
+  const last = await db
+    .selectFrom('event')
+    .select('payload')
+    .where('room_id', '=', task.room_id)
+    .where('subject_id', '=', task.id)
+    .where('kind', '=', 'task.status_changed')
+    .orderBy('seq', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  const p = last?.payload as
+    { reason?: string; agentId?: string; kind?: string; team?: string | null } | undefined;
+  if (p?.reason !== 'unsuitable' || !p.agentId) return null;
+  const room = await db
+    .selectFrom('room')
+    .select('lead_principal_id')
+    .where('id', '=', task.room_id)
+    .executeTakeFirst();
+  const who = room?.lead_principal_id ?? task.owner_principal_id;
+  const refs = await principalRefs(db, task.workspace_id, [who, p.agentId]);
+  const agent = refs.get(p.agentId);
+  if (!agent) return null;
+  return {
+    principal: refs.get(who) ?? null,
+    agent,
+    kind: TaskKind.parse(p.kind ?? task.kind),
+    team: p.team ?? null,
+  };
+}
+
+export async function buildTaskDto(db: Reader, task: TaskRow): Promise<TaskDto> {
+  const [self] = await summaries(db, task.workspace_id, [task]);
+  if (!self) throw new KoinosError('internal', 'Task is missing');
+  const attempts = await db
+    .selectFrom('attempt')
+    .selectAll()
+    .where('task_id', '=', task.id)
+    .orderBy('attempt_no')
+    .execute();
+  const children = await db
+    .selectFrom('task')
+    .selectAll()
+    .where('parent_task_id', '=', task.id)
+    .orderBy('created_at')
+    .execute();
+  const deps = await db
+    .selectFrom('task_dependency as d')
+    .innerJoin('task as t', 't.id', 'd.depends_on_task_id')
+    .selectAll('t')
+    .where('d.task_id', '=', task.id)
+    .orderBy('t.created_at')
+    .execute();
+  return {
+    ...self,
+    requestedInRoomId: task.requested_in_room_id,
+    outputRoomId: task.output_room_id,
+    depth: task.depth,
+    team: task.team,
+    brief: task.brief,
+    expectedResult: task.expected_result,
+    completionRequires: task.completion_requires,
+    controlGeneration: task.control_generation,
+    currentAttemptNo: task.current_attempt_no,
+    restartCount: task.restart_count,
+    waiting: task.waiting_kind
+      ? {
+          kind: task.waiting_kind as 'input' | 'dependency',
+          onPrincipalId: task.waiting_on_principal_id,
+        }
+      : null,
+    result: (task.result as Record<string, unknown> | null) ?? null,
+    outcome: (task.outcome as 'pass' | 'fail' | 'none' | null) ?? null,
+    stale: task.stale,
+    jiraIssueKey: task.jira_issue_key,
+    version: task.version,
+    createdAt: task.created_at.toISOString(),
+    attempts: attempts.map((a): AttemptDto => ({
+      attemptNo: a.attempt_no,
+      executorPrincipalId: a.executor_principal_id,
+      executorKind: a.executor_kind as 'internal' | 'external',
+      state: a.state as AttemptDto['state'],
+      outcome: (a.outcome as AttemptDto['outcome']) ?? null,
+      startedAt: a.started_at.toISOString(),
+      endedAt: a.ended_at?.toISOString() ?? null,
+    })),
+    children: await summaries(db, task.workspace_id, children),
+    dependencies: await summaries(db, task.workspace_id, deps),
+    queuedFor: await queuedFor(db, task),
+  };
+}
+
+/** `GET /tasks/:id`: readable through its room; an `ask_only` member or a stranger gets 404 (INV-04). */
+export async function getTask(db: Db, actor: Actor, taskId: string): Promise<TaskDto> {
+  const task = await db
+    .selectFrom('task')
+    .selectAll()
+    .where('id', '=', taskId)
+    .where('workspace_id', '=', actor.workspaceId)
+    .executeTakeFirst();
+  if (!task) throw new KoinosError('not_found', 'Not found');
+  await authorizeRoom(db, actor, task.room_id, 'room.read');
+  return buildTaskDto(db, task);
+}
+
+/** `GET /rooms/:id/tasks`: the board, newest first. */
+export async function listTasks(
+  db: Db,
+  actor: Actor,
+  roomId: string,
+  status?: string,
+): Promise<TaskSummaryDto[]> {
+  await authorizeRoom(db, actor, roomId, 'room.read');
+  let q = db.selectFrom('task').selectAll().where('room_id', '=', roomId);
+  if (status) q = q.where('status', '=', status);
+  const rows = await q.orderBy('created_at', 'desc').orderBy('id', 'desc').execute();
+  return summaries(db, actor.workspaceId, rows);
+}
+
+/** `GET /home` `myTasks`: open tasks where the actor is owner, assignee or reviewer, in rooms they may read. */
+export async function listMyTasks(db: Db, actor: Actor): Promise<TaskSummaryDto[]> {
+  const rows = await db
+    .selectFrom('task')
+    .selectAll()
+    .where('workspace_id', '=', actor.workspaceId)
+    .where('status', 'not in', ['done', 'cancelled', 'failed'])
+    .where((eb) =>
+      eb.or([
+        eb('owner_principal_id', '=', actor.principalId),
+        eb('assignee_principal_id', '=', actor.principalId),
+        eb('reviewer_principal_id', '=', actor.principalId),
+      ]),
+    )
+    .orderBy('updated_at', 'desc')
+    .limit(50)
+    .execute();
+  const readable: TaskRow[] = [];
+  const checked = new Map<string, boolean>();
+  for (const r of rows) {
+    let ok = checked.get(r.room_id);
+    if (ok === undefined) {
+      ok = await authorizeRoom(db, actor, r.room_id, 'room.read').then(
+        () => true,
+        () => false,
+      );
+      checked.set(r.room_id, ok);
+    }
+    if (ok) readable.push(r);
+  }
+  void sql;
+  return summaries(db, actor.workspaceId, readable);
+}

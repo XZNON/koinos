@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { replyRunGrant } from './grant.js';
+import { attemptRunGrant, replyRunGrant } from './grant.js';
 
 const ALL = [
   'get',
@@ -43,5 +43,20 @@ describe('replyRunGrant', () => {
     const grant = replyRunGrant({ ...base, definitionGrant: ['get', 'reply'] });
     expect(grant.sort()).toEqual(['get', 'reply']);
     expect(replyRunGrant({ ...base, definitionGrant: [] })).toEqual([]);
+  });
+});
+
+describe('INV-07 attemptRunGrant', () => {
+  const def = ['get', 'reply', 'report', 'checkpoint', 'request_input', 'delegate', 'direct_task'];
+  it('is a subset of the task grant when set, and of the definition grant always', () => {
+    expect(attemptRunGrant(def, ['get', 'report', 'propose_send'], true).sort()).toEqual([
+      'get',
+      'report',
+    ]);
+    expect(attemptRunGrant(['get'], ['get', 'delegate'], false)).toEqual(['get']);
+  });
+  it('a null task grant is the definition grant; direct_task only for the room master', () => {
+    expect(attemptRunGrant(def, null, false)).not.toContain('direct_task');
+    expect(attemptRunGrant(def, null, true)).toContain('direct_task');
   });
 });

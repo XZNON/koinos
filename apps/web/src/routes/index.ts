@@ -16,6 +16,7 @@ import { homeRoutes } from './home.js';
 import { notificationRoutes } from './notifications.js';
 import { principalRoutes } from './principals.js';
 import { roomRoutes } from './rooms.js';
+import { taskRoutes } from './tasks.js';
 import type { RouteRegistrar } from './types.js';
 
 export const API_ROUTES: readonly RouteRegistrar[] = [
@@ -36,6 +37,7 @@ export const API_ROUTES: readonly RouteRegistrar[] = [
   homeRoutes,
   artifactRoutes,
   actionRoutes,
+  taskRoutes,
 ];
 
 export type { RouteDeps, RouteRegistrar } from './types.js';

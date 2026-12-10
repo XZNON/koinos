@@ -124,6 +124,7 @@ CREATE TABLE task (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT N
   waiting_kind text CHECK (waiting_kind IN ('input','dependency')), waiting_on_principal_id uuid, waiting_message_id uuid,
   current_attempt_no int NOT NULL DEFAULT 0, restart_count int NOT NULL DEFAULT 0, ask_count int NOT NULL DEFAULT 0 CHECK (ask_count <= 3),
   result jsonb, outcome text CHECK (outcome IN ('pass','fail','none')), stale boolean NOT NULL DEFAULT false, jira_issue_key text,
+  tool_grant text[], -- INV-07 child grant; NULL = the assignee definition's grant (S5)
   version int NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (workspace_id, room_id) REFERENCES room (workspace_id, id), FOREIGN KEY (workspace_id, output_room_id) REFERENCES room (workspace_id, id),
   FOREIGN KEY (workspace_id, owner_principal_id) REFERENCES principal (workspace_id, id), CHECK ((status = 'waiting') = (waiting_kind IS NOT NULL)),
