@@ -35,7 +35,7 @@ const DELEGATE = (agentId: string, taskId: string): string =>
 const QA = `const r = await tools.koinos.report({ summary: 'The submit button is hidden on mobile.', outcome: 'fail', evidence_refs: [], cited_decision_revision_ids: [] }); return JSON.stringify(r);`;
 const WORK = `const r = await tools.koinos.report({ summary: 'Done as described.', outcome: 'pass', evidence_refs: [], cited_decision_revision_ids: [] }); return JSON.stringify(r);`;
 const DRAFT = (artifactId: string): string =>
-  `const r = await tools.koinos.save_draft({ artifact_id: '${artifactId}', base_rev_no: 1, body: 'Checkout retries failed payment calls at most 3 times.', based_on_decision_revision_ids: [], cites_publication_ids: [] }); return JSON.stringify(r);`;
+  `const r = await tools.koinos.save_draft({ artifact_id: '${artifactId}', base_rev_no: 1, body: 'Checkout retries failed payment calls at most 3 times, conflicting with the plan.', based_on_decision_revision_ids: [], cites_publication_ids: [] }); return JSON.stringify(r);`;
 
 const text = (m: ChatMessage): string =>
   typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? '');

@@ -265,7 +265,9 @@ test('6 hold: the agent revises the draft; Ben places an editing hold; the card 
   await say(`@Frontend master revise the draft [fake:j-draft=${artifact}]`);
   await go(draftUrl);
   await expect(
-    page.getByText('Checkout retries failed payment calls at most 3 times.'),
+    page.getByText(
+      'Checkout retries failed payment calls at most 3 times, conflicting with the plan.',
+    ),
   ).toBeVisible({ timeout: 120_000 });
 
   await asPersona('Ben · Simulated');
@@ -289,4 +291,8 @@ test('7 decision: Ben approves the retry rule v2; the draft is Stale with a stal
   await go(draftUrl);
   await expect(page.getByTestId('stale-badge')).toBeVisible();
   await expect(page.getByTestId('hold-row').filter({ hasText: /stale/i })).toBeVisible();
+  // The judgment ran through the fake System One (the fallback route): the advisory names the decision.
+  await expect(page.getByTestId('advisory-note')).toContainText('May conflict with', {
+    timeout: 60_000,
+  });
 });
