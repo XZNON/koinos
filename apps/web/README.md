@@ -42,3 +42,4 @@ Decisions and holds (S9a): `routes/decisions.ts` (`GET /rooms/:id/decisions`, `P
 ## Demo mode (S13a)
 
 `KOINOS_DEMO_MODE_ALLOWED=true` enables `GET /demo/personas`, `POST /demo/act-as` and `POST /demo/faults`; with it off, or with `workspace.demo_mode` false, they answer 404. Auth step 3 re-checks the persona on every request: a cookie session takes it from `auth_session.acting_principal_id` (the `X-Koinos-Act-As` header is ignored there; a failed re-check answers 404, resets the session to the real person and writes `demo.persona_reset`); a FIT request names it in `X-Koinos-Act-As`. `Actor.realPrincipalId` stays the signed-in person. `main.ts` passes one `FaultStore` to both the Jira connector and the routes.
+Releases (S10a): `routes/publications.ts` (`GET|POST /rooms/:id/publications`, `POST /publications/:id/release|reject|withdraw`; the list returns `{ items }`) and `routes/clearance.ts` (`POST /holds/:id/grant-clearance`). Role-gated: no `controlGeneration`.

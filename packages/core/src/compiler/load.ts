@@ -3,7 +3,12 @@ import { sql } from 'kysely';
 import { houseGrantHolders, roomReaders } from '../authz/audience.js';
 import { KoinosError } from '../errors.js';
 import { attemptRunGrant, replyRunGrant } from '../tools/grant.js';
-import type { CompileSnapshot, DecisionHead, HistoryMessage } from './types.js';
+import type {
+  CompileSnapshot,
+  DecisionHead,
+  HistoryMessage,
+  ReleasedPublication,
+} from './types.js';
 
 export const HISTORY_LIMIT = 60;
 export const ABOUT_ROOM_HISTORY_LIMIT = 20;
@@ -94,6 +99,8 @@ export async function loadSnapshot(
     .selectFrom('message')
     .select(['id', 'author_principal_id', 'body'])
     .where('room_id', '=', room.id)
+    // A release message is compiled through section 5 while its publication is `released`.
+    .where('publication_id', 'is', null)
     .where('id', '<>', triggerMessageId ?? crypto.randomUUID())
     .orderBy('seq', 'desc')
     .limit(HISTORY_LIMIT)
@@ -110,6 +117,7 @@ export async function loadSnapshot(
         .selectFrom('message')
         .select(['id', 'author_principal_id', 'body'])
         .where('room_id', '=', trigger.about_room_id)
+        .where('publication_id', 'is', null)
         .orderBy('seq', 'desc')
         .limit(ABOUT_ROOM_HISTORY_LIMIT)
         .execute();
@@ -157,6 +165,27 @@ export async function loadSnapshot(
       // Real readers (I-1): a house-scope decision is readable by its room's readers and House grant holders.
       readers: decisionReaders.get(h.id) ?? new Set<string>(),
     }));
+
+  // Section 5: only `released` answers addressed to this room. Pending, source_updated, superseded,
+  // rejected and withdrawn rows, and answers to other rooms, are never candidates (INV-05). A release
+  // record covers the audience, so the I-1 reader set is not the gate.
+  const released = await tx
+    .selectFrom('publication as p')
+    .innerJoin('room as sr', 'sr.id', 'p.source_room_id')
+    .select(['p.id', 'p.body', 'sr.name'])
+    .where('p.workspace_id', '=', run.workspace_id)
+    .where('p.audience_room_id', '=', room.id)
+    .where('p.state', '=', 'released')
+    .orderBy('p.released_at', 'desc')
+    .orderBy('p.id', 'desc')
+    .execute();
+  const publications: ReleasedPublication[] = released.map((p) => ({
+    id: p.id,
+    sourceRoomName: p.name,
+    body: p.body,
+    readers: new Set<string>(),
+    releaseCoversAudience: true,
+  }));
 
   // Section 4: the question this task waited on and the answer that woke it (wake event payload).
   let inputExchange: CompileSnapshot['inputExchange'];
@@ -237,6 +266,7 @@ export async function loadSnapshot(
         : {}),
       ...(inputExchange ? { inputExchange } : {}),
       decisions,
+      publications,
       history,
     },
     toolGrant,

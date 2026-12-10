@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CommandKey, IsoTimestamp, PrincipalRef, Uuid, listOf } from './common.js';
 import { EventDto, EventKind } from './events.js';
-import { ReplyRequestState } from './states.js';
+import { PublicationState, ReplyRequestState } from './states.js';
 
 /** Most agents one message can address (router rule R2). */
 export const MAX_ADDRESSED_AGENTS = 3;
@@ -30,6 +30,16 @@ export const MessageDto = z.object({
   /** Home messages only: the room the message is about (the "about room" picker). */
   aboutRoomId: Uuid.nullable().default(null),
   publicationId: Uuid.nullable(),
+  /** A message that carries a released answer (10 §3): the label comes from here. */
+  release: z
+    .object({
+      publicationId: Uuid,
+      sourceRoomName: z.string(),
+      releasedBy: PrincipalRef.nullable(),
+      state: PublicationState,
+    })
+    .nullable()
+    .default(null),
   createdAt: IsoTimestamp,
 });
 export type MessageDto = z.infer<typeof MessageDto>;
@@ -78,7 +88,7 @@ export type ReplyRequestActionBody = z.infer<typeof ReplyRequestActionBody>;
 
 /** One manifest source a viewer may read (`GET /messages/:id/provenance`). `reason` is the compiler section. */
 export const ProvenanceSourceDto = z.object({
-  kind: z.enum(['agent_definition', 'message', 'decision_revision']),
+  kind: z.enum(['agent_definition', 'message', 'decision_revision', 'publication']),
   id: Uuid,
   revision: z.number().int().nonnegative(),
   reason: z.string(),
@@ -90,6 +100,8 @@ export const ProvenanceDto = z.object({
   sources: z.array(ProvenanceSourceDto),
   /** Manifest sources the viewer may not read (INV-04): counted, never named. */
   hiddenCount: z.number().int().nonnegative(),
+  /** Reads the run attempted that were `not_found` (10 §3): a count, never an ID or title (INV-04). */
+  deniedReadCount: z.number().int().nonnegative().default(0),
 });
 export type ProvenanceDto = z.infer<typeof ProvenanceDto>;
 

@@ -3,6 +3,7 @@ import {
   MESSAGES_DEFAULT_LIMIT,
   MESSAGES_MAX_LIMIT,
   PrincipalKind,
+  PublicationState,
   RoomKind,
   type MessageDto,
   type MessagesQuery,
@@ -48,7 +49,23 @@ async function toDtos(
         ).map((r) => r.id)
       : [],
   );
+  // A released answer carries its label (10 §3): source room name, releasing owner and state.
+  const pubIds = rows.flatMap((r) => (r.publication_id ? [r.publication_id] : []));
+  const pubs = pubIds.length
+    ? await db
+        .selectFrom('publication as p')
+        .innerJoin('room as sr', 'sr.id', 'p.source_room_id')
+        .select(['p.id', 'p.state', 'p.released_by', 'sr.name'])
+        .where('p.id', 'in', pubIds)
+        .execute()
+    : [];
+  const releasers = await principalRefs(
+    db,
+    workspaceId,
+    pubs.flatMap((p) => (p.released_by ? [p.released_by] : [])),
+  );
   return rows.map((r) => {
+    const pub = pubs.find((p) => p.id === r.publication_id);
     const author = refs.get(r.author_principal_id);
     if (!author) throw new KoinosError('internal', 'Message author is missing');
     return {
@@ -65,6 +82,14 @@ async function toDtos(
       readOnly: r.run_id !== null && readOnlyRuns.has(r.run_id),
       aboutRoomId: r.about_room_id,
       publicationId: r.publication_id,
+      release: pub
+        ? {
+            publicationId: pub.id,
+            sourceRoomName: pub.name,
+            releasedBy: pub.released_by ? (releasers.get(pub.released_by) ?? null) : null,
+            state: PublicationState.parse(pub.state),
+          }
+        : null,
       createdAt: r.created_at.toISOString(),
     };
   });

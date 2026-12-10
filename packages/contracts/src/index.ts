@@ -23,5 +23,6 @@ export * from './tasks.js';
 export * from './handoffs.js';
 export * from './decisions.js';
 export * from './holds.js';
+export * from './releases.js';
 export * from './systemone.js';
 export * from './demo.js';

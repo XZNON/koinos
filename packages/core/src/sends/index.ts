@@ -38,4 +38,5 @@ export {
   overrideStaleCommand,
   overrideStaleTx,
 } from './holds/commands.js';
+export { grantClearanceCommand, grantClearanceTx } from './holds/grant.js';
 export { bridgeSaveDraft, bridgeProposeSend } from './bridge.js';

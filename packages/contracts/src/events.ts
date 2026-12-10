@@ -85,6 +85,12 @@ export const EVENT_KINDS = [
   'publication.source_updated',
   'demo.persona_reset',
   'action.fault_injected',
+  'publication.created',
+  'publication.rejected',
+  'publication.released',
+  'publication.superseded',
+  'publication.withdrawn',
+  'publication.clearance_granted',
 ] as const;
 
 export const EventKind = z.enum(EVENT_KINDS);
