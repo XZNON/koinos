@@ -86,6 +86,7 @@ describe('05 task transition table', () => {
     'recovering:restart',
     'recovering:assign',
     'active:release',
+    'waiting:release',
   ]);
   const events: TaskEvent[] = [
     'assign',
