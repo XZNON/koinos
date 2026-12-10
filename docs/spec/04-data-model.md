@@ -7,7 +7,7 @@ PostgreSQL 18. SQL migrations under `packages/db/migrations/` ([02](02-stack.md)
 
 ## Lock order
 
-Every transaction that locks rows takes them in one order: task, room, decision, action, approval. `appendEvent` locks the room, so any path that writes an event locks the room before the action. Helpers in `core/sends/locks.ts`: `lockRoom`, `lockActionForWrite` and `lockActionOrThrow` (room, then action; used by claim, holds, outcome, reconcile, send again, cancel and approve). Saves, proposes and holds lock the room, then `decision FOR SHARE`, then the action. Approving a decision locks the tasks and rooms the watcher will touch, then `decision FOR UPDATE`, re-reads that scope and retries the command if it grew (`ScopeGrew`, at most 5 times, also on `40P01`).
+Every transaction that locks rows takes them in one order: task, room, decision, publication, action, approval. `appendEvent` locks the room, so any path that writes an event locks the room before the action. Helpers in `core/sends/locks.ts`: `lockRoom`, `lockActionForWrite` and `lockActionOrThrow` (room, then action; used by claim, holds, outcome, reconcile, send again, cancel and approve). Saves, proposes and holds lock the room, then `decision FOR SHARE`, then `publication FOR SHARE` over the effective cites (clearance placement), then the action. Any path that needs two rooms locks them in sorted ID order (`lockRooms`). `grant_clearance` locks the action's room and the publication's source room that way (the source-room event needs that lock, and release takes it before the publication), then the decisions (`FOR SHARE`), `publication FOR UPDATE`, the action and the hold. `release` and `reject` read the publication unlocked, lock the source and audience rooms in sorted ID order, the cited decisions `FOR SHARE` and the publication `FOR UPDATE`, then re-read every guard; `withdraw` locks both rooms, then the publication. Approving a decision locks the tasks and rooms the watcher will touch, then `decision FOR UPDATE`, re-reads that scope and retries the command if it grew (`ScopeGrew`, at most 5 times, also on `40P01`).
 
 ## Identity and access
 ```sql
@@ -158,6 +158,7 @@ CREATE TABLE run (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NU
     CHECK (state IN ('queued','starting','running','paused_provider','completed','failed','stopped')),
   token_hash bytea UNIQUE, token_revoked_at timestamptz, budget_microusd bigint NOT NULL,
   spent_microusd bigint NOT NULL DEFAULT 0, reserved_microusd bigint NOT NULL DEFAULT 0 CHECK (reserved_microusd >= 0), -- reserved: in-flight gateway calls (ruling 4 on #23)
+  denied_read_count int NOT NULL DEFAULT 0, -- reads by `get` that were not_found; shown as a count only (10 §3, INV-04)
   error text, created_at timestamptz NOT NULL DEFAULT now(), started_at timestamptz, ended_at timestamptz,
   FOREIGN KEY (task_id, attempt_no) REFERENCES attempt (task_id, attempt_no), FOREIGN KEY (workspace_id, audience_room_id) REFERENCES room (workspace_id, id),
   CHECK ((reply_request_id IS NULL) <> (task_id IS NULL)), CHECK ((task_id IS NULL) = (attempt_no IS NULL)),

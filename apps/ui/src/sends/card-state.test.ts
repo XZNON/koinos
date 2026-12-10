@@ -58,6 +58,7 @@ const staleHold: ActionDto['holds'][number] = {
   state: 'active',
   placedBy: { id: id(9), kind: 'system', displayName: 'Koinos', simulated: false, actsFor: null },
   publicationId: null,
+  publication: null,
   decisionRevision: null,
   clearMode: null,
   clearedBy: null,

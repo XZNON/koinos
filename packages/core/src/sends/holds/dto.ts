@@ -56,14 +56,27 @@ export async function holdDtos(
         .where('r.id', 'in', revIds)
         .execute()
     : [];
+  const pubIds = [...new Set(rows.flatMap((h) => (h.publication_id ? [h.publication_id] : [])))];
+  const pubs = pubIds.length
+    ? await db
+        .selectFrom('publication as p')
+        .innerJoin('room as r', 'r.id', 'p.source_room_id')
+        .select(['p.id', 'p.source_room_id', 'r.name'])
+        .where('p.id', 'in', pubIds)
+        .execute()
+    : [];
   const roles = await rolesByRoom(db, actor, [
-    ...new Set([...actions.values()].map((a) => a.roomId)),
+    ...new Set([
+      ...[...actions.values()].map((a) => a.roomId),
+      ...pubs.map((p) => p.source_room_id),
+    ]),
   ]);
   return rows.map((h) => {
     const placer = refs.get(h.placed_by);
     if (!placer) throw new KoinosError('internal', 'Hold placer is missing');
     const rev = revs.find((r) => r.id === h.decision_revision_id);
     const act = actions.get(h.action_id);
+    const pub = pubs.find((p) => p.id === h.publication_id);
     const mine = act ? (roles.get(act.roomId) ?? []) : [];
     const can = (mode: 'mark_ready' | 'backup_clear' | 'stale_override'): boolean =>
       clearVerdict({
@@ -83,6 +96,9 @@ export async function holdDtos(
       state: HoldState.parse(h.state),
       placedBy: placer,
       publicationId: h.publication_id,
+      publication: pub
+        ? { id: pub.id, sourceRoomId: pub.source_room_id, sourceRoomName: pub.name }
+        : null,
       decisionRevision: rev
         ? {
             id: rev.id,
@@ -101,7 +117,12 @@ export async function holdDtos(
         canMarkReady: can('mark_ready'),
         canBackupClear: can('backup_clear'),
         canOverrideStale: can('stale_override'),
-        canGrantClearance: false,
+        canGrantClearance:
+          h.kind === 'clearance' &&
+          h.state === 'active' &&
+          (act?.proposed ?? false) &&
+          pub !== undefined &&
+          (roles.get(pub.source_room_id) ?? []).includes('disclosure_owner'),
       },
     };
   });

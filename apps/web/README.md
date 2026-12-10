@@ -38,3 +38,5 @@ Spend (S4a): `/gateway/v1/chat/completions` reserves against `spend_day` and the
 Routes of S6a: `artifacts.ts` (`/rooms/:id/artifacts`, `/artifacts/*`) and `actions.ts` (`/actions/*`: get, approve, cancel; confirm arrives with S6b).
 
 Decisions and holds (S9a): `routes/decisions.ts` (`GET /rooms/:id/decisions`, `POST /rooms/:id/decisions`, `GET /decisions/:id`, `POST /decision-revisions/:id/approve|reject|withdraw`) and `routes/holds.ts` (`POST /actions/:id/holds`, `POST /holds/:id/mark-ready|backup-clear|override-stale`). All are role-gated: no `controlGeneration`, no real principal needed.
+
+Releases (S10a): `routes/publications.ts` (`GET|POST /rooms/:id/publications`, `POST /publications/:id/release|reject|withdraw`; the list returns `{ items }`) and `routes/clearance.ts` (`POST /holds/:id/grant-clearance`). Role-gated: no `controlGeneration`.

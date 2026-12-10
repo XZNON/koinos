@@ -27,6 +27,9 @@ export const SUBJECT_CHECKS: Record<string, SubjectCheck> = {
   task: (db, actor, subject) => checkSendsSubject(db, actor, subject, 'task'),
   // S8: a handoff is visible to its grantor and recipient while they can still read the room (INV-26).
   handoff: checkHandoffSubject,
+  // S10: a publication is readable by `direct` members of its source room, and, once released, by
+  // readers of its audience room (INV-26). Anything else is not_found.
+  publication: checkPublicationSubject,
 };
 
 async function checkSendsSubject(
@@ -66,6 +69,36 @@ async function checkHandoffSubject(
     throw new KoinosError('not_found', 'Not found');
   }
   await authorizeRoom(db, actor, roomId, 'room.read');
+}
+
+async function checkPublicationSubject(
+  db: Db,
+  actor: Actor,
+  subject: NotificationSubject,
+): Promise<void> {
+  const row = await db
+    .selectFrom('publication')
+    .select(['source_room_id', 'audience_room_id', 'state'])
+    .where('id', '=', subject.subjectId)
+    .where('workspace_id', '=', actor.workspaceId)
+    .executeTakeFirst();
+  if (!row) throw new KoinosError('not_found', 'Not found');
+  const direct = await db
+    .selectFrom('room_member')
+    .select('principal_id')
+    .where('room_id', '=', row.source_room_id)
+    .where('principal_id', '=', actor.principalId)
+    .where('access', '=', 'direct')
+    .executeTakeFirst();
+  if (direct) {
+    // Still a member of the source room: it must also still be readable (INV-26).
+    await authorizeRoom(db, actor, row.source_room_id, 'room.read');
+    return;
+  }
+  if (row.state !== 'released' && row.state !== 'source_updated') {
+    throw new KoinosError('not_found', 'Not found');
+  }
+  await authorizeRoom(db, actor, row.audience_room_id, 'room.read');
 }
 
 /** Denies by default: no registered check and no room is `not_found` (INV-26). */

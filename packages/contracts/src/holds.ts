@@ -6,7 +6,7 @@ export const HoldViewer = z.object({
   canMarkReady: z.boolean(),
   canBackupClear: z.boolean(),
   canOverrideStale: z.boolean(),
-  /** False until S10 adds clearance grants. */
+  /** The actor is `disclosure_owner` of the publication's source room (05 Hold). */
   canGrantClearance: z.boolean(),
 });
 export type HoldViewer = z.infer<typeof HoldViewer>;
@@ -19,6 +19,11 @@ export const HoldDto = z.object({
   state: HoldState,
   placedBy: PrincipalRef,
   publicationId: Uuid.nullable(),
+  /** A clearance hold: the publication's source room (10 §4.4). */
+  publication: z
+    .object({ id: Uuid, sourceRoomId: Uuid, sourceRoomName: z.string() })
+    .nullable()
+    .default(null),
   decisionRevision: z
     .object({
       id: Uuid,
