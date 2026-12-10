@@ -6,6 +6,7 @@ import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { runAccessLossHooks } from './access-loss-hooks.js';
+import { lockHandoffTasks } from './handoff-locks.js';
 import { principalRefs } from './principals.js';
 
 export const SET_MEMBER_ROUTE_ID = 'PUT /rooms/:id/members/:principalId';
@@ -36,6 +37,8 @@ export function setMemberCommand(
     },
     async (tx) => {
       await authorize(tx);
+      // Tasks before rooms (Q7): the access-loss hook may end a handoff of this person.
+      await lockHandoffTasks(tx, actor.workspaceId, principalId);
       const room = await tx
         .selectFrom('room')
         .select(['house_id', 'lead_principal_id'])
@@ -155,6 +158,7 @@ export function removeMemberCommand(
     },
     async (tx) => {
       await authorize(tx);
+      await lockHandoffTasks(tx, actor.workspaceId, principalId);
       const room = await tx
         .selectFrom('room')
         .select('lead_principal_id')

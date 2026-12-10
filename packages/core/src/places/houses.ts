@@ -7,7 +7,7 @@ import {
   type PrincipalRef,
   type SetGrantBody,
 } from '@koinos/contracts';
-import type { Db, Tx } from '@koinos/db';
+import type { Db } from '@koinos/db';
 import { sql } from 'kysely';
 import type { Actor } from '../authz/actor.js';
 import { check } from '../authz/check.js';
@@ -16,40 +16,10 @@ import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { runAccessLossHooks } from './access-loss-hooks.js';
+import { lockHandoffTasks } from './handoff-locks.js';
 import { removeRowsSideEffects } from './members.js';
 import { principalRefs } from './principals.js';
 import { listRooms } from './rooms.js';
-
-/**
- * Locks the tasks that carry an open handoff of the principal, in ID order, before any room row of
- * the same transaction (lock order task, room, Q7). The access-loss hook of `core/handoffs` then
- * finds them already held.
- */
-async function lockHandoffTasks(tx: Tx, workspaceId: string, principalId: string): Promise<void> {
-  await tx
-    .selectFrom('task')
-    .select('id')
-    .where('workspace_id', '=', workspaceId)
-    .where(
-      'id',
-      'in',
-      tx
-        .selectFrom('handoff')
-        .select('task_id')
-        .where('workspace_id', '=', workspaceId)
-        .where('task_id', 'is not', null)
-        .where('state', 'in', ['offered', 'active', 'pending_checkpoint'])
-        .where((eb) =>
-          eb.or([
-            eb('from_principal_id', '=', principalId),
-            eb('to_principal_id', '=', principalId),
-          ]),
-        ) as never,
-    )
-    .orderBy('id')
-    .forUpdate()
-    .execute();
-}
 
 export const CREATE_HOUSE_ROUTE_ID = 'POST /houses';
 export const SET_GRANT_ROUTE_ID = 'PUT /houses/:id/grants/:principalId';
