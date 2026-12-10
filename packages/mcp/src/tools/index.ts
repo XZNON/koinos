@@ -6,6 +6,7 @@ import { directTaskTool } from './direct-task.js';
 import { proposeSendTool } from './propose-send.js';
 import { delegateTool, reportTool } from './delegate.js';
 import { replyTool } from './reply.js';
+import { requestInputTool } from './request-input.js';
 import { saveDraftTool } from './save-draft.js';
 
 export interface ToolContext {
@@ -34,6 +35,7 @@ export const TOOLS: readonly Tool[] = [
   saveDraftTool,
   proposeSendTool,
   directTaskTool,
+  requestInputTool,
 ];
 
 /** `tools/list` for a run: the implemented tools ∩ the run's tool grant (07). */

@@ -4,10 +4,12 @@ import { decisionsSection } from './decisions.js';
 import { directionSection } from './direction.js';
 import { frameSection } from './frame.js';
 import { historySection } from './history.js';
+import { taskStateSection } from './task-state.js';
 
 export const SECTIONS: readonly Section[] = [
   directionSection,
   frameSection,
   decisionsSection,
+  taskStateSection,
   historySection,
 ];

@@ -9,7 +9,7 @@ import { principalRefs } from '../places/principals.js';
 import { authorizeRoom } from '../places/rooms.js';
 import { startNextForPair } from '../runs/create.js';
 import { endRunInTx } from '../runs/end.js';
-import type { Activation } from './router.js';
+import type { AgentActivation } from './router.js';
 
 export type ReplyRequestRow = Selectable<DB['reply_request']>;
 
@@ -137,7 +137,7 @@ export async function createReplyRequests(
   input: {
     roomId: string;
     messageId: string;
-    activations: readonly Activation[];
+    activations: readonly AgentActivation[];
     askCount?: number;
   },
 ): Promise<ReplyRequestDto[]> {
