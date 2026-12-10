@@ -90,7 +90,16 @@ describe('readiness and tool list', () => {
         .executeTakeFirstOrThrow()
     ).tool_grant;
     expect(names).toEqual(
-      ['get', 'reply', 'delegate', 'report', 'save_draft', 'propose_send', 'direct_task']
+      [
+        'get',
+        'reply',
+        'delegate',
+        'report',
+        'save_draft',
+        'propose_send',
+        'direct_task',
+        'propose_decision',
+      ]
         .filter((n) => grant.includes(n))
         .sort(),
     );
