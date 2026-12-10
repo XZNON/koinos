@@ -58,11 +58,11 @@ async function main(): Promise<void> {
   await sweepDispatching(handle.db, processStartedAt);
 
   let stopping = false;
-  let loop: JobLoop | undefined;
+  const running: { loop?: JobLoop } = {};
   const stop = async (): Promise<void> => {
     if (stopping) return;
     stopping = true;
-    await loop?.stop();
+    await running.loop?.stop();
     await app.close();
     await handle.destroy();
     process.exit(0);
@@ -71,7 +71,7 @@ async function main(): Promise<void> {
   process.on('SIGTERM', () => void stop());
 
   await app.listen({ host: '0.0.0.0', port: env.port });
-  loop = startJobLoop({
+  running.loop = startJobLoop({
     deps: { db: handle.db, registry, cache },
     handlers: WEB_HANDLERS,
     onError: (err) =>

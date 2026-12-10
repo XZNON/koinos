@@ -12,6 +12,10 @@ const PAGE = 100;
 const MAX_PAGES = 50;
 const WINDOW_MS = 5 * 60 * 1000;
 
+const accountIdOf = (author: unknown): string => {
+  const id = (author as { accountId?: unknown } | null | undefined)?.accountId;
+  return typeof id === 'string' ? id : '';
+};
 const obj = (v: unknown): Record<string, unknown> | undefined =>
   typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : undefined;
 
@@ -75,7 +79,7 @@ export async function reconcileComment(
       if (!marker || typeof c?.id !== 'string') continue;
       matches.push({
         commentId: c.id,
-        authorAccountId: String(obj(c.author)?.accountId ?? ''),
+        authorAccountId: accountIdOf(c.author),
         created,
         bodyMatches: fingerprintAdf(c.body) === req.bodyFingerprint,
       });

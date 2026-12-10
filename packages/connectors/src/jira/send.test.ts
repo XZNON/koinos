@@ -17,15 +17,14 @@ afterEach(async () => {
   await jira.close();
 });
 
-const auth = (over: Partial<ConnectorAuth> = {}, url = jira.url): ConnectorAuth =>
-  ({
-    kind: 'forge_user',
-    installationId: 'inst',
-    apiBaseUrl: url,
-    accountId: 'pub-1',
-    token: TOKEN,
-    ...over,
-  }) as ConnectorAuth;
+const auth = (over: Partial<ConnectorAuth> = {}, url = jira.url): ConnectorAuth => ({
+  kind: 'forge_user',
+  installationId: 'inst',
+  apiBaseUrl: url,
+  accountId: 'pub-1',
+  token: TOKEN,
+  ...over,
+});
 const request = (over: Partial<SendRequest> = {}): SendRequest => ({
   actionId: ACTION,
   operation: 'comment.create',

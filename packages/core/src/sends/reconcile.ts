@@ -213,7 +213,7 @@ export async function checkAgainCommand(
       principalId: actor.principalId,
       commandKey: body.commandKey,
       routeId: CHECK_AGAIN_ROUTE_ID,
-      authorize: async () => undefined,
+      authorize: () => Promise.resolve(),
       params: { id: actionId },
       body,
     },
