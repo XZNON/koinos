@@ -1,9 +1,11 @@
-import type { Db, RunAuth } from '@koinos/core';
+import type { ConnectorRegistry, Db, RunAuth } from '@koinos/core';
 import type { CallId } from '../receipts.js';
 import { getTool } from './get.js';
 import { checkpointTool } from './checkpoint.js';
+import { proposeSendTool } from './propose-send.js';
 import { delegateTool, reportTool } from './delegate.js';
 import { replyTool } from './reply.js';
+import { saveDraftTool } from './save-draft.js';
 
 export interface ToolContext {
   db: Db;
@@ -11,6 +13,7 @@ export interface ToolContext {
   args: unknown;
   /** JSON-RPC `id` of the `tools/call`; the idempotency sequence (INV-24). */
   callId: CallId;
+  connectors: ConnectorRegistry;
 }
 
 export interface Tool {
@@ -27,6 +30,8 @@ export const TOOLS: readonly Tool[] = [
   delegateTool,
   reportTool,
   checkpointTool,
+  saveDraftTool,
+  proposeSendTool,
 ];
 
 /** `tools/list` for a run: the implemented tools ∩ the run's tool grant (07). */

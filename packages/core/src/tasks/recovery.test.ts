@@ -1,6 +1,5 @@
 import { RunError, CheckpointInput, CHECKPOINT_MAX_BYTES } from '@koinos/contracts';
 import { describe, expect, it } from 'vitest';
-import { nextUtc0005, wallClockElapsedMs } from '../runs/wall-clock.js';
 import { attemptEffectOf, recoveryDecision } from './recovery.js';
 
 describe('INV-20 attemptEffectOf matches 05 Run outcomes', () => {
@@ -31,31 +30,6 @@ describe('INV-20 recoveryDecision', () => {
     expect(recoveryDecision(1, 'failed')).toBe('escalate');
     expect(recoveryDecision(0, 'stopped')).toBe('wait');
     expect(recoveryDecision(0, 'unresolved')).toBe('blocked');
-  });
-});
-
-describe('wall clock', () => {
-  const t0 = new Date('2026-12-10T10:00:00Z');
-  const at = (s: number) => new Date(t0.getTime() + s * 1000);
-  it('excludes paused_provider intervals', () => {
-    const events = [
-      { kind: 'run.paused_provider' as const, at: at(10) },
-      { kind: 'run.running' as const, at: at(40) },
-    ];
-    expect(wallClockElapsedMs(t0, at(100), events)).toBe(70_000);
-  });
-  it('an open pause runs to now', () => {
-    expect(wallClockElapsedMs(t0, at(100), [{ kind: 'run.paused_provider', at: at(60) }])).toBe(
-      60_000,
-    );
-  });
-  it('nextUtc0005 crosses the day boundary', () => {
-    expect(nextUtc0005(new Date('2026-12-31T23:59:00Z')).toISOString()).toBe(
-      '2027-01-01T00:05:00.000Z',
-    );
-    expect(nextUtc0005(new Date('2026-12-10T00:01:00Z')).toISOString()).toBe(
-      '2026-12-11T00:05:00.000Z',
-    );
   });
 });
 

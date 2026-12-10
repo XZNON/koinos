@@ -1,14 +1,13 @@
 import type { RunError } from '@koinos/contracts';
-import { withTx, type DB, type Db, type Tx } from '@koinos/db';
+import { enqueue, withTx, type DB, type Db, type Tx } from '@koinos/db';
 import type { Selectable } from 'kysely';
-import { emitReplyRequestEvent } from '../chat/reply-requests.js';
+import { emitReplyRequestEvent, refreshQueuedPositions } from '../chat/reply-requests.js';
 import { appendEvent } from '../feed/append.js';
 import { finishAttempt, parkOnOpenWork } from '../tasks/attempt-end.js';
 import { lockTask } from '../tasks/guard.js';
 import { notifyTask, openChildCount, openDependencyCount } from '../tasks/lifecycle.js';
 import { attemptEffectOf } from '../tasks/recovery.js';
 import { createAttemptRun, startNextForAttempt, startNextForPair } from './create.js';
-import { nextUtc0005 } from './wall-clock.js';
 
 export interface EndRunInput {
   runId: string;
@@ -21,6 +20,16 @@ export interface EndRunInput {
   exit?: { code: number | null; signal: string | null };
   /** The supervisor's in-memory tail of the run's last assistant text (ruling 16 on #35). */
   lateTail?: string;
+  /**
+   * A failed run of a reply request: put the request back to `queued` and start it again at this time
+   * (a daily ceiling resumes the next UTC day, DN-12) instead of failing it.
+   */
+  requeueAt?: Date;
+}
+
+/** The next UTC day at 00:05 (08 §5). */
+export function nextUtcResume(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 5));
 }
 
 /** Longest late-result text kept (08 §3 step 5). */
@@ -109,8 +118,10 @@ export async function endRunInTx(tx: Tx, input: EndRunInput): Promise<boolean> {
     await applyAttemptEffect(tx, run, attemptTask, attempt, outcome, error, input, now);
   }
   if (!run.reply_request_id) return true;
-  let state: 'answered' | 'declined' | 'failed' = 'failed';
-  if (outcome === 'completed') {
+  let state: 'answered' | 'declined' | 'failed' | 'queued' = 'failed';
+  let declineReason: string | null = null;
+  if (input.outcome === 'failed' && input.requeueAt) state = 'queued';
+  if (input.outcome === 'completed') {
     const reply = await tx
       .selectFrom('message')
       .select('id')
@@ -118,17 +129,36 @@ export async function endRunInTx(tx: Tx, input: EndRunInput): Promise<boolean> {
       .limit(1)
       .executeTakeFirst();
     state = reply ? 'answered' : 'declined';
+    if (!reply) declineReason = 'The agent finished without a reply.';
   }
   const request = await tx
     .updateTable('reply_request')
-    .set({ state })
+    .set({
+      state,
+      decline_reason: declineReason,
+      resume_at: state === 'queued' ? (input.requeueAt ?? null) : null,
+    })
     .where('id', '=', run.reply_request_id)
     .where('state', 'in', ['queued', 'running'])
     .returningAll()
     .executeTakeFirst();
+  if (request && state === 'queued' && input.requeueAt) {
+    await enqueue(tx, {
+      lane: 'worker',
+      kind: 'reply_request.resume',
+      workspaceId: request.workspace_id,
+      payload: { replyRequestId: request.id },
+      dedupeKey: `reply_request.resume:${request.id}:${input.requeueAt.toISOString()}`,
+      runAt: input.requeueAt,
+    });
+  }
   if (request) {
     await emitReplyRequestEvent(tx, request, run.agent_principal_id, run.agent_principal_id);
     await startNextForPair(tx, request.room_id, request.agent_principal_id);
+    // A run that never started took its request out of the queue (superseded), or a request put back behind others: positions change.
+    if ((run.state === 'queued' && state !== 'queued') || (state === 'queued' && input.requeueAt)) {
+      await refreshQueuedPositions(tx, request.room_id, request.agent_principal_id);
+    }
   }
   return true;
 }
@@ -225,7 +255,8 @@ async function applyAttemptEffect(
     } else if ((effect === 'retry_60s' || effect === 'retry_next_day') && current && live) {
       const fresh = await lockTask(tx, run.workspace_id, task.id);
       if (fresh.status === 'active') {
-        const runAt = effect === 'retry_60s' ? new Date(now.getTime() + 60_000) : nextUtc0005(now);
+        const runAt =
+          effect === 'retry_60s' ? new Date(now.getTime() + 60_000) : nextUtcResume(now);
         await createAttemptRun(tx, fresh, attemptNo, { runAt });
         if (effect === 'retry_next_day') {
           await notifyTask(

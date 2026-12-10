@@ -5,7 +5,7 @@ import { compile } from '../compiler/compile.js';
 import { loadSnapshot } from '../compiler/load.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
-import { emitReplyRequestEvent } from '../chat/reply-requests.js';
+import { emitReplyRequestEvent, refreshQueuedPositions } from '../chat/reply-requests.js';
 import { endRunInTx } from './end.js';
 import { mintRunToken } from './token.js';
 
@@ -142,6 +142,7 @@ async function claimInTx(tx: Tx, runId: string, options: ClaimOptions): Promise<
       .returningAll()
       .executeTakeFirstOrThrow();
     await emitReplyRequestEvent(tx, running, run.agent_principal_id, run.agent_principal_id);
+    await refreshQueuedPositions(tx, running.room_id, running.agent_principal_id);
   }
   await appendEvent(tx, {
     workspaceId: run.workspace_id,

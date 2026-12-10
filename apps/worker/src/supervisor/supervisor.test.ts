@@ -2,58 +2,71 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Slots } from './slots.js';
 import type { Spawner } from './spawner.js';
 import { RunSupervisor } from './supervisor.js';
 
-describe('08 §3 wall clock is pause-aware', () => {
-  it('does not stop a run that spent its time in paused_provider', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'koinos-sup-'));
-    try {
-      let finish: (e: { code: number | null; signal: string | null }) => void = () => {};
-      const exit = new Promise<{ code: number | null; signal: string | null }>((res) => {
-        finish = res;
-      });
-      const stdout = new Readable({ read() {} });
-      const signals: string[] = [];
-      const spawner: Spawner = () => ({
-        pid: 1,
-        stdout,
-        exit,
-        signal: (s) => {
-          signals.push(s);
-        },
-      });
-      const supervisor = new RunSupervisor({
-        command: ['x'],
-        mcpUrl: 'http://x',
-        gatewayUrl: 'http://x',
-        runsRoot: root,
-        slots: new Slots(1),
-        limits: () => ({ contextWindow: 1000, maxOutputTokens: 100 }),
-        status: () => Promise.resolve({ state: 'paused_provider', tokenRevoked: false }),
-        wallClockMs: 200,
-        startTimeoutMs: 10_000,
-        pollMs: 20,
-        spawner,
-        isolate: false,
-        log: () => {},
-      });
-      const running = supervisor.run({
-        runId: crypto.randomUUID(),
-        token: 'kt_x',
+let root: string;
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'koinos-sup-'));
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+  });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  rmSync(root, { recursive: true, force: true });
+});
+
+/** A process that exits when it is signalled. */
+const spawner: Spawner = () => {
+  let done!: (v: { code: number | null; signal: string | null }) => void;
+  const exit = new Promise<{ code: number | null; signal: string | null }>((r) => (done = r));
+  return {
+    pid: 1,
+    stdout: Readable.from([]),
+    exit,
+    signal: () => done({ code: null, signal: 'SIGTERM' }),
+  };
+};
+
+describe('RunSupervisor wall clock', () => {
+  it('wall clock excludes paused_provider: a run paused for 300 s of a 600 s budget is not stopped at 600 s', async () => {
+    let state = 'running';
+    const supervisor = new RunSupervisor({
+      command: ['x'],
+      mcpUrl: 'http://x',
+      gatewayUrl: 'http://x',
+      runsRoot: root,
+      slots: new Slots(1),
+      limits: () => ({ contextWindow: 1000, maxOutputTokens: 100 }),
+      status: () => Promise.resolve({ state, tokenRevoked: false }),
+      wallClockMs: 600_000,
+      pollMs: 10_000,
+      isolate: false,
+      spawner,
+    });
+    let reason: string | undefined;
+    const run = supervisor
+      .run({
+        runId: 'r1',
+        token: 't',
         context: 'c',
-        modelRoute: 'm',
+        modelRoute: 'turns.default',
         triggerPrompt: 'p',
-      });
-      await new Promise((res) => setTimeout(res, 700));
-      expect(signals).toEqual([]);
-      finish({ code: 0, signal: null });
-      stdout.push(null);
-      expect((await running).reason).toBeUndefined();
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
+      })
+      .then((exit) => (reason = exit.reason ?? 'ended'));
+    while (supervisor.liveRuns === 0) await new Promise((r) => setImmediate(r));
+    await vi.advanceTimersByTimeAsync(150_000);
+    state = 'paused_provider';
+    await vi.advanceTimersByTimeAsync(300_000);
+    state = 'running';
+    // 650 s of wall time but only 350 s of run time.
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(reason).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(330_000);
+    await run;
+    expect(reason).toBe('wall_clock');
   });
 });

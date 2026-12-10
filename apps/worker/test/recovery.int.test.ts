@@ -262,8 +262,7 @@ describe('review fixes: watchdog stop order and the unresolved path', () => {
     await markRunReady(t.db, run.id);
     return { id, runId: run.id };
   }
-  const watchdog = (stop: () => Promise<Exit | null>) =>
-    runWatchdogHandler({ stop, wallClockSeconds: 0 });
+  const watchdog = (stop: () => Promise<Exit | null>) => runWatchdogHandler({ stop });
   const job = (runId: string) => ({ payload: { runId } }) as never;
 
   it('wall clock: no observed exit leaves the attempt unresolved with the token revoked, no restart', async () => {

@@ -7,7 +7,7 @@ import { createAttemptRun } from '../runs/create.js';
 import { endRunInTx, type EndRunInput } from '../runs/end.js';
 import { markRunReady } from '../runs/ready.js';
 import { authenticateRunToken } from '../runs/token.js';
-import { nextUtc0005 } from '../runs/wall-clock.js';
+import { nextUtcResume } from '../runs/end.js';
 import { ATTEMPT_END_HOOKS } from './attempt-end-hooks.js';
 import { endAttemptCompleted, finishAttempt } from './attempt-end.js';
 import { confirmAttemptStop, markAttemptUnresolved, requestAttemptStop } from './attempt-stop.js';
@@ -177,7 +177,7 @@ describe('INV-20 attemptEffectOf at endRunInTx: one automatic restart, then esca
       .select('run_at')
       .where('dedupe_key', '=', `run.start:${next?.id}`)
       .executeTakeFirstOrThrow();
-    expect(job.run_at.toISOString()).toBe(nextUtc0005(new Date()).toISOString());
+    expect(job.run_at.toISOString()).toBe(nextUtcResume(new Date()).toISOString());
     const n = await t.db
       .selectFrom('notification')
       .select('priority')

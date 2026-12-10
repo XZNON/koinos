@@ -40,6 +40,7 @@ export const EVENT_KINDS = [
   'reply_request.cancelled',
   'run.starting',
   'run.running',
+  'run.paused_provider',
   'run.completed',
   'run.failed',
   'run.stopped',

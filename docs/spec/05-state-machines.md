@@ -72,7 +72,7 @@ Each transition is one database transaction that also writes its `event` row, no
 | running, paused_provider | error, wall-clock or budget limit, provider pause limit, spend ceiling | — | **failed** | Token revoked; reply request → failed (visible retry); attempt effect per Run outcomes (Attempt) |
 | starting, running, paused_provider | stop confirmed | — | **stopped** | Token revoked |
 
-Reply request: `queued → running → answered | declined | failed`; `queued → cancelled` by the requester. One `running` per agent per room; the next `queued` starts in arrival order.
+Reply request: `queued → running → answered | declined | failed`; `queued → cancelled` by the requester. A run stopped by a daily spend ceiling sends its request back to `queued` with `resume_at` at 00:05 UTC the next day (DN-12); it starts again then, once. One `running` per agent per room; the next `queued` starts in arrival order.
 
 **Acting-for principal** (`run.acting_for_principal_id`, set when the run is created, never changed). Every run-token call must pass `check` for both the agent and this person, and reads are further limited to sources compilable for `run.audience_room_id` (INV-05, [07](07-mcp-tools.md) Bearers).
 

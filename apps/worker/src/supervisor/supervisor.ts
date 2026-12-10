@@ -143,8 +143,9 @@ export class RunSupervisor implements Supervisor {
   private watch(runId: string, entry: { proc: SpawnedProcess; reason?: SupervisorExit['reason'] }) {
     const o = this.options;
     const started = Date.now();
-    let lastTick = started;
-    let pausedMs = 0;
+    let last = started;
+    /** Time the run was not `paused_provider`; a pause does not count against the wall clock (08 §5). */
+    let active = 0;
     let contacted = false;
     let cancelled = false;
     let stopping = false;
@@ -160,14 +161,13 @@ export class RunSupervisor implements Supervisor {
       if (cancelled || stopping) return;
       const status = await o.status(runId).catch(() => null);
       if (cancelled) return;
-      // 08 §3: time in `paused_provider` does not count against the wall clock.
-      const now = Date.now();
-      if (status?.state === 'paused_provider') pausedMs += now - lastTick;
-      lastTick = now;
-      const elapsed = now - started;
+      const at = Date.now();
+      if (status?.state !== 'paused_provider') active += at - last;
+      last = at;
+      const elapsed = at - started;
       if (status && status.state !== 'starting') contacted = true;
       if (status?.tokenRevoked) return stop('revoked');
-      if (elapsed - pausedMs >= o.wallClockMs) return stop('wall_clock');
+      if (active >= o.wallClockMs) return stop('wall_clock');
       if (!contacted && elapsed >= (o.startTimeoutMs ?? START_TIMEOUT_MS))
         return stop('start_timeout');
     };
