@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attemptStep, modeOf } from './attempt.js';
+import { attemptStep, modeOf, resetAttemptScript } from './attempt.js';
 
 const tools = [
   {
@@ -26,11 +26,25 @@ describe('attempt script', () => {
     expect(modeOf([{ role: 'user', content: 'plain' }])).toBe('none');
   });
 
+  it('a later attempt of a task that stalled once reports', () => {
+    resetAttemptScript();
+    const p = 'Verify [fake:hang] again';
+    attemptStep(body(p, 2));
+    expect(modeOf(body(p, 0).messages)).toBe('report');
+    expect(JSON.stringify(attemptStep(body(p, 2)))).toContain('koinos.report');
+  });
+
   it('hang: get, checkpoint, then stall', () => {
     const p = 'Verify [fake:hang]';
     expect(attemptStep(body(p, 0))).toMatchObject({ kind: 'tool' });
     expect(JSON.stringify(attemptStep(body(p, 1)))).toContain('koinos.checkpoint');
     expect(attemptStep(body(p, 2))).toEqual({ kind: 'stall' });
+  });
+
+  it('repeats a step that hit the start race', () => {
+    const b = body('Verify [fake:hang]', 0);
+    b.messages.push({ role: 'tool', content: "Unknown tool 'koinos.get'" });
+    expect(JSON.stringify(attemptStep(b))).toContain('koinos.get');
   });
 
   it('report: get, checkpoint, report, then text', () => {
