@@ -1,4 +1,4 @@
-import type { Tx } from '@koinos/db';
+import { enqueue, withTx, type Db, type Tx } from '@koinos/db';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { endRunInTx } from '../runs/end.js';
@@ -41,8 +41,10 @@ export async function requestAttemptStop(
   }
   const now = new Date();
   // Lock order (04): run before task. The task is already held, so a run another transaction
-  // holds is skipped, never waited for: the holder is a claim (it then finds the attempt stopping
-  // and supersedes the run) or an end (it revokes the token itself). Waiting would deadlock.
+  // holds is skipped, never waited for (waiting would deadlock with a claim or an end). A skipped
+  // queued run is superseded by its claim, which finds the attempt stopping. A skipped live run
+  // may be held by an ordinary write (a send or checkpoint) that does not end it, so the
+  // `attempt.revoke_runs` job below revokes it once the holder is done.
   const runs = await tx
     .selectFrom('run')
     .select(['id', 'state'])
@@ -63,6 +65,23 @@ export async function requestAttemptStop(
         .returning('id')
         .execute()
     : [];
+  const allLive = await tx
+    .selectFrom('run')
+    .select('id')
+    .where('task_id', '=', taskId)
+    .where('attempt_no', '=', attemptNo)
+    .where('state', 'in', LIVE_PROCESS)
+    .where('token_revoked_at', 'is', null)
+    .execute();
+  if (allLive.some((r) => !liveIds.includes(r.id))) {
+    await enqueue(tx, {
+      lane: 'worker',
+      kind: 'attempt.revoke_runs',
+      workspaceId,
+      payload: { task_id: taskId, attempt_no: attemptNo },
+      dedupeKey: `attempt.revoke_runs:${taskId}:${attemptNo}`,
+    });
+  }
   await tx
     .updateTable('attempt')
     .set({ state: 'stopping', stop_requested_at: now })
@@ -95,6 +114,53 @@ export async function requestAttemptStop(
   await finishAttempt(tx, fresh, { ...attempt, state: 'stopping' }, 'stopped', {
     who,
     stopEvidence: `no_process token_revoked_at:${now.toISOString()}`,
+  });
+}
+
+/**
+ * The `attempt.revoke_runs` job (INV-20, INV-30): revokes the token of every live run of an attempt
+ * that is `stopping`, `unresolved` or ended, so the supervisor stops its process. It locks the runs
+ * (sorted) and then the task, the 04 order, and waits for any holder. Idempotent: a revoked run is
+ * not touched again. Returns the number of tokens revoked.
+ */
+export async function revokeAttemptRuns(
+  db: Db,
+  taskId: string,
+  attemptNo: number,
+): Promise<number> {
+  return withTx(db, async (tx) => {
+    const runs = await tx
+      .selectFrom('run')
+      .select(['id', 'workspace_id'])
+      .where('task_id', '=', taskId)
+      .where('attempt_no', '=', attemptNo)
+      .where('state', 'in', LIVE_PROCESS)
+      .where('token_revoked_at', 'is', null)
+      .orderBy('id')
+      .forUpdate()
+      .execute();
+    const first = runs[0];
+    if (!first) return 0;
+    await lockTask(tx, first.workspace_id, taskId);
+    const attempt = await tx
+      .selectFrom('attempt')
+      .select('state')
+      .where('task_id', '=', taskId)
+      .where('attempt_no', '=', attemptNo)
+      .executeTakeFirst();
+    if (attempt?.state === 'starting' || attempt?.state === 'running') return 0;
+    const revoked = await tx
+      .updateTable('run')
+      .set({ token_revoked_at: new Date() })
+      .where(
+        'id',
+        'in',
+        runs.map((r) => r.id),
+      )
+      .where('token_revoked_at', 'is', null)
+      .returning('id')
+      .execute();
+    return revoked.length;
   });
 }
 

@@ -2,6 +2,7 @@ import type { JobKind } from '@koinos/contracts';
 import type { Db, JobRow } from '@koinos/db';
 import type { SystemOneClient } from '@koinos/core';
 import { attemptLeaseExpiryHandler } from './attempt-lease-expiry.js';
+import { attemptRevokeRunsHandler } from './attempt-revoke-runs.js';
 import { handoffExpiryHandler } from './handoff-expiry.js';
 import { handoffResumeHandler } from './handoff-resume.js';
 import { judgmentEvaluateHandler } from './judgment-evaluate.js';
@@ -25,6 +26,7 @@ export const handlers: Partial<Record<JobKind, JobHandler>> = {
   'handoff.expiry': handoffExpiryHandler,
   'handoff.resume': handoffResumeHandler,
   'attempt.lease_expiry': attemptLeaseExpiryHandler,
+  'attempt.revoke_runs': attemptRevokeRunsHandler,
 };
 
 /** What the run handlers need; `main.ts` and the tests build it. */

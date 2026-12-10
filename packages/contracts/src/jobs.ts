@@ -10,6 +10,7 @@ export const JOB_LANE_OF_KIND = {
   'run.watchdog': 'worker',
   'reply_request.resume': 'worker',
   'attempt.lease_expiry': 'worker',
+  'attempt.revoke_runs': 'worker',
   'handoff.expiry': 'worker',
   'handoff.resume': 'worker',
   'judgment.evaluate': 'worker',

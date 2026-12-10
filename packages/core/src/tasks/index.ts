@@ -15,7 +15,12 @@ export { restartTaskCommand, restartTaskInTx, stopTaskCommand } from './stop-res
 export { bridgeDirectTask } from './direct-task.js';
 export { recordBridgeLateResult } from './late-result.js';
 export { canStartAttempt } from './attempt-start.js';
-export { confirmAttemptStop, markAttemptUnresolved, requestAttemptStop } from './attempt-stop.js';
+export {
+  confirmAttemptStop,
+  markAttemptUnresolved,
+  requestAttemptStop,
+  revokeAttemptRuns,
+} from './attempt-stop.js';
 export {
   attemptEffectOf,
   hasLiveAttempt,
