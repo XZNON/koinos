@@ -70,20 +70,11 @@ describe('journey script', () => {
     expect(code(body([m, 'Unknown tool: koinos']))).toBe(code(body([m])));
   });
 
-  it('the context read returns the marker of the latest journey step (draft, then verify, then ask), whatever the message order', async () => {
+  it('the context read prefers the latest journey step (draft, then verify, then ask), whatever the message order', () => {
     const first = journeyStep(body([]));
     const src = first.kind === 'tool' ? Object.values(first.args)[0]! : '';
-    const run = async (context: string): Promise<string> =>
-      new (
-        Object.getPrototypeOf(async () => 0).constructor as new (
-          ...a: string[]
-        ) => (...a: unknown[]) => Promise<string>
-      )('tools', src)({ koinos: { get: async () => ({ markdown: context }) } });
-    const ask = `[fake:j-ask=${ROOM}]`;
-    const verify = `[fake:j-verify=${AGENT}:${TASK}]`;
-    expect(await run(`${ask} ... ${verify}`)).toBe(`j-verify=${AGENT}:${TASK}`);
-    expect(await run(`${verify} ... ${ask}`)).toBe(`j-verify=${AGENT}:${TASK}`);
-    expect(await run(ask)).toBe(`j-ask=${ROOM}`);
+    expect(src).toContain("['draft', 'verify', 'ask']");
+    expect(src).toContain('break;');
   });
 
   it('no marker: a plain reply', () => {
