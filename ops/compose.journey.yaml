@@ -1,0 +1,26 @@
+# Journey overlay (S14b, CI and local only; never on the VM). Layer it on the stack of the `stack` job:
+#   KOINOS_DOMAIN=localhost docker compose -f ops/compose.yaml -f ops/compose.local.yaml \
+#     -f ops/compose.fake-provider.yaml -f ops/compose.tunnel.yaml -f ops/compose.journey.yaml up -d --build
+# Adds a fake Forge (JWKS, fake Jira, FIT minter) on `edge` only, switches the fake provider to the
+# journey script, enables demo mode and sets the public origin to the Caddy edge the browser uses.
+services:
+  fakeforge:
+    build: { context: .., dockerfile: ops/web.Dockerfile }
+    working_dir: /app
+    command:
+      ['node_modules/.bin/tsx', '--conditions=source', 'packages/testkit/src/fake-forge-bin.ts']
+    environment:
+      PORT: '4020'
+    ports: ['127.0.0.1:4020:4020']
+    networks: [edge]
+  fakeprovider:
+    environment:
+      MODE: journey
+  web:
+    environment:
+      KOINOS_PUBLIC_URL: http://localhost:3000
+      KOINOS_DEMO_MODE_ALLOWED: 'true'
+      KOINOS_TRUST_PROXY_HOPS: '1'
+      FORGE_APP_ID: 11111111-2222-4333-8444-555555555555
+      FORGE_JWKS_URL: http://fakeforge:4020/.well-known/jwks.json
+    depends_on: { fakeforge: { condition: service_started } }
