@@ -205,3 +205,4 @@ export {
   type SystemOneFailure,
   type SystemOneResult,
 } from './judgments/index.js';
+export * from './demo/index.js';

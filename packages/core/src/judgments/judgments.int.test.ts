@@ -653,6 +653,45 @@ describe('judgments', () => {
     expect(await evaluateJudgment(t.db, new FakeClient(), p)).toBe('cached');
   });
 
+  it('approval re-check skips a task the watcher marked stale, and still covers a fresh one', async () => {
+    const mk = async (title: string) =>
+      (
+        await createTaskCommand(t.db, r.lead.actor, r.frontendId, {
+          commandKey: key(),
+          controlGeneration: 0,
+          kind: 'work',
+          title,
+          brief: 'Plan the stale rule',
+          expectedResult: 'Done',
+          completionRequires: ['work'],
+          dependsOn: [],
+        })
+      ).body;
+    const staleTask = await mk('Owns a stale draft');
+    const freshTask = await mk('Unrelated');
+    const v1 = await decide(r.backendId, 'stale-rule', 'Stale rule one', 0, 'house');
+    await createArtifactCommand(t.db, r.lead.actor, r.frontendId, {
+      commandKey: key(),
+      controlGeneration: 0,
+      title: 'Draft on v1',
+      body: 'text',
+      taskId: staleTask.id,
+      basedOnDecisionRevisionIds: [v1.id],
+      citesPublicationIds: [],
+    });
+    const v2 = await decide(r.backendId, 'stale-rule', 'Stale rule two', 1, 'house');
+    const marked = await t.db
+      .selectFrom('task')
+      .select('stale')
+      .where('id', '=', staleTask.id)
+      .executeTakeFirstOrThrow();
+    expect(marked.stale).toBe(true);
+    const rcFor = async (id: string) =>
+      (await jobsFor(id)).filter((j) => (j.dedupe_key ?? '').endsWith(`:rc:${v2.id}`)).length;
+    expect(await rcFor(staleTask.id)).toBe(0);
+    expect(await rcFor(freshTask.id)).toBe(1);
+  });
+
   it('approval re-check: a first approval and a later one each enqueue for open tasks', async () => {
     const task = (
       await createTaskCommand(t.db, r.lead.actor, r.frontendId, {

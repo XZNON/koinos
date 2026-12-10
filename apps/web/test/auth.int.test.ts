@@ -52,6 +52,7 @@ describe('auth routes', () => {
       homeRoomId: me.homeRoomId,
       isAdmin: true,
       personaSwitchAvailable: false,
+      demoSetupAvailable: false,
       actor: { id: me.principalId, kind: 'user' },
       realPrincipal: { id: me.principalId },
       workspace: { id: me.workspaceId, origin: 'standalone' },
