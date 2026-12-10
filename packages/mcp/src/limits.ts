@@ -1,6 +1,8 @@
 /** 07 limits: 60 calls a minute per run token, inputs up to 64 KB. */
 export const CALLS_PER_MINUTE = 60;
 export const INPUT_MAX_BYTES = 64 * 1024;
+/** 07 limits: 120 calls a minute per personal access token. */
+export const PAT_CALLS_PER_MINUTE = 120;
 
 /** A sliding one-minute window per run; in memory, one web process (02). */
 export class RunRateLimiter {

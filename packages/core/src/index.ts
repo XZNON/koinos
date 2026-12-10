@@ -206,3 +206,6 @@ export {
   type SystemOneResult,
 } from './judgments/index.js';
 export * from './demo/index.js';
+export { mintPat, hashPat, authenticatePat, PAT_PREFIX, type PatAuth } from './pat/token.js';
+export { createPat, listPats, revokePat } from './pat/commands.js';
+export { patGet, patReply } from './pat/bridge.js';
