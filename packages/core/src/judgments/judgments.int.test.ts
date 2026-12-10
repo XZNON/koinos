@@ -582,4 +582,51 @@ describe('judgments', () => {
     expect(second.status).toBe(204);
     expect((await dismissed()).length).toBe(count);
   });
+
+  it.each(['provider_unavailable', 'kill_switch', 'spend_ceiling_reached'] as const)(
+    'a transient %s is not cached: the next trigger evaluates again; a redelivery of a decided one is one call',
+    async (error) => {
+      const d = await newDraft();
+      const p = payloadOf('conflict_warning', 'artifact_revision', d.revisionId);
+      const down = new FakeClient(undefined, { error });
+      await evaluateJudgment(t.db, down, p);
+      expect(down.calls).toHaveLength(1);
+      const up = new FakeClient();
+      expect(await evaluateJudgment(t.db, up, p)).toBe('decided');
+      expect(up.calls).toHaveLength(1);
+      expect(await rowsFor(d.revisionId)).toHaveLength(1);
+      expect(await evaluateJudgment(t.db, up, p)).toBe('cached');
+      expect(up.calls).toHaveLength(1);
+    },
+  );
+
+  it('an abstention from a null answer is cached', async () => {
+    const d = await newDraft();
+    const p = payloadOf('conflict_warning', 'artifact_revision', d.revisionId);
+    const nulls = new FakeClient(() => ({ label: null, p: null }));
+    expect(await evaluateJudgment(t.db, nulls, p)).toBe('abstained');
+    expect(await evaluateJudgment(t.db, new FakeClient(), p)).toBe('cached');
+  });
+
+  it('approval re-check: a first approval and a later one each enqueue for open tasks', async () => {
+    const task = (
+      await createTaskCommand(t.db, r.lead.actor, r.frontendId, {
+        commandKey: key(),
+        controlGeneration: 0,
+        kind: 'work',
+        title: 'Cache purge',
+        brief: 'Plan the purge',
+        expectedResult: 'Done',
+        completionRequires: ['work'],
+        dependsOn: [],
+      })
+    ).body;
+    const rc = async () =>
+      (await jobsFor(task.id)).filter((j) => /:rc:/.test(j.dedupe_key ?? '')).length;
+    expect(await rc()).toBe(0);
+    await decide(r.backendId, 'purge-rule', 'Purge nightly', 0, 'house');
+    expect(await rc()).toBe(1);
+    await decide(r.backendId, 'purge-rule', 'Purge weekly', 1, 'house');
+    expect(await rc()).toBe(2);
+  });
 });

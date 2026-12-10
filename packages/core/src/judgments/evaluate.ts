@@ -21,6 +21,9 @@ import { MAX_SUBJECT_CHARS, truncate } from './untrusted.js';
 /** Test seam (INV-23): runs after `judgment.decided` was appended and before the record commits. */
 export const testHooks: { afterEvent?: (() => Promise<void>) | undefined } = {};
 
+/** Marks an outcome that is not cached: a later trigger evaluates the same digest again. */
+const TRANSIENT = JSON.stringify({ transient: true });
+
 export type EvaluateOutcome =
   | 'ineligible'
   | 'no_candidates'
@@ -95,21 +98,45 @@ export async function evaluateJudgment(
       .onConflict((oc) => oc.columns(['op', 'op_version', 'input_digest']).doNothing())
       .returning('id')
       .executeTakeFirst();
-    if (!row) return null;
+    let id = row?.id;
+    if (!id) {
+      // Only a decided row or an abstention from a null answer is a cache hit (ruling on #55). A
+      // transient outcome (budget, provider down, failure) is evaluated again on a later trigger.
+      const prior = await tx
+        .selectFrom('judgment')
+        .select(['id', 'state', 'output'])
+        .where('op', '=', def.op)
+        .where('op_version', '=', def.version)
+        .where('input_digest', '=', digest)
+        .forUpdate()
+        .executeTakeFirst();
+      const transient =
+        prior !== undefined &&
+        prior.state !== 'requested' &&
+        prior.state !== 'decided' &&
+        (prior.output as { transient?: boolean } | null)?.transient === true;
+      if (!prior || !transient) return null;
+      await tx
+        .updateTable('judgment')
+        .set({ state: 'requested', output: null, created_at: sql`now()` })
+        .where('id', '=', prior.id)
+        .execute();
+      id = prior.id;
+    }
     const used = await sql<{ n: string }>`SELECT count(*) AS n FROM judgment
-      WHERE room_id = ${subject.roomId} AND id <> ${row.id} AND state <> 'skipped_budget'
+      WHERE room_id = ${subject.roomId} AND id <> ${id} AND state <> 'skipped_budget'
         AND created_at >= (date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')`.execute(
       tx,
     );
     if (Number(used.rows[0]?.n ?? 0) >= ROOM_DAILY_JUDGMENT_CAP) {
       await tx
         .updateTable('judgment')
-        .set({ state: 'skipped_budget' })
-        .where('id', '=', row.id)
+        .set({ state: 'skipped_budget', output: TRANSIENT })
+        .where('id', '=', id)
         .execute();
-      return { id: row.id, capped: true };
+      return { id, capped: true };
     }
-    return { id: row.id, capped: false };
+    return { id, capped: false };
   });
   if (!claimed) return 'cached';
   if (claimed.capped) return 'skipped_budget';
@@ -207,7 +234,7 @@ async function settle(
 ): Promise<void> {
   await db
     .updateTable('judgment')
-    .set(set)
+    .set({ ...set, output: TRANSIENT })
     .where('id', '=', id)
     .where('state', '=', 'requested')
     .execute();
