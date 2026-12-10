@@ -2,7 +2,9 @@ import { withTx } from '@koinos/db';
 import { createTestDb, type TestDb } from '@koinos/db/testing';
 import { taskRoom, type TaskRoom } from '@koinos/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { bridgeReply } from '../runs/bridge.js';
 import { claimRun } from '../runs/claim.js';
+import { authenticateRunToken } from '../runs/token.js';
 import { markRunReady } from '../runs/ready.js';
 import { startInternalAttempt } from './attempt-start.js';
 import { endAttemptCompleted } from './attempt-end.js';
@@ -98,6 +100,35 @@ describe('attempt-run claim', () => {
       .where('id', '=', run?.id ?? '')
       .executeTakeFirstOrThrow();
     expect(after).toMatchObject({ state: 'failed', error: 'superseded', token_hash: null });
+  });
+});
+
+describe('INV-22 attempt runs compare the task generation', () => {
+  async function claimed() {
+    const task = await create({ assigneeId: r.devAgentId });
+    const [run] = await runOf(task.id);
+    const c = await claimRun(t.db, run?.id ?? '');
+    if (c.status !== 'claimed') throw new Error(c.status);
+    const auth = await authenticateRunToken(t.db, c.token);
+    if (!auth) throw new Error('auth');
+    return { task, auth };
+  }
+  it('a room bump does not stale an attempt run, a task bump does', async () => {
+    const { task, auth } = await claimed();
+    await t.db
+      .updateTable('room')
+      .set({ control_generation: 5 })
+      .where('id', '=', r.roomId)
+      .execute();
+    await expect(bridgeReply(t.db, auth, { body: 'ok' }, 1)).resolves.toBeDefined();
+    await t.db
+      .updateTable('task')
+      .set({ control_generation: 1 })
+      .where('id', '=', task.id)
+      .execute();
+    await expect(bridgeReply(t.db, auth, { body: 'again' }, 2)).rejects.toMatchObject({
+      code: 'stale_generation',
+    });
   });
 });
 
