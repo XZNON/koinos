@@ -292,13 +292,46 @@ export async function openChildCount(tx: Db | Tx, taskId: string): Promise<numbe
   return rows.length;
 }
 
+/**
+ * Asks `taskId` made that are still open (ruling 7 on #45): not cancelled or failed, and with no
+ * publication beyond `pending`. The asker keeps waiting for them (08 �3 step 6).
+ */
+export async function openAskCount(tx: Db | Tx, taskId: string): Promise<number> {
+  const rows = await tx
+    .selectFrom('task as a')
+    .select('a.id')
+    .where('a.asked_from_task_id', '=', taskId)
+    .where('a.status', 'not in', ['cancelled', 'failed'])
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom('publication as p')
+            .select('p.id')
+            .whereRef('p.task_id', '=', 'a.id')
+            .where('p.state', '<>', 'pending'),
+        ),
+      ),
+    )
+    .execute();
+  return rows.length;
+}
+
+/** Whether a waiting task has anything left to wait for: dependencies, children or asks. */
+export async function hasOpenWork(tx: Db | Tx, taskId: string): Promise<boolean> {
+  return (
+    (await openDependencyCount(tx, taskId)) +
+      (await openChildCount(tx, taskId)) +
+      (await openAskCount(tx, taskId)) >
+    0
+  );
+}
+
 /** Wakes a task waiting on dependencies or children once none is open (R4, ruling 7d). */
 async function wakeIfClear(tx: Tx, workspaceId: string, taskId: string, who: Who): Promise<void> {
   const task = await lockTask(tx, workspaceId, taskId);
   if (task.status !== 'waiting' || task.waiting_kind !== 'dependency') return;
-  if ((await openDependencyCount(tx, task.id)) > 0 || (await openChildCount(tx, task.id)) > 0) {
-    return;
-  }
+  if (await hasOpenWork(tx, task.id)) return;
   const active = await setStatus(tx, task, 'wake', who, { reason: 'dependency_done' });
   await activate(tx, active, 'dependency_done', who);
 }

@@ -36,6 +36,11 @@ export const reportTool: Tool = {
       details: { type: 'string' },
       evidence_refs: { type: 'array', items: { type: 'string' } },
       cited_decision_revision_ids: { type: 'array', items: { type: 'string', format: 'uuid' } },
+      answer: {
+        type: 'string',
+        maxLength: 20000,
+        description: 'Required for an ask task: the answer for release',
+      },
     },
     required: ['summary'],
   },

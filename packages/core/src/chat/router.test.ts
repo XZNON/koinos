@@ -179,7 +179,7 @@ describe('route', () => {
 });
 
 describe('routeTaskLifecycle (R4)', () => {
-  const events = ['offer', 'accept', 'dependency_done', 'request_revision'] as const;
+  const events = ['offer', 'accept', 'dependency_done', 'request_revision', 'ask_decided'] as const;
   it('INV-09 an internal agent assignee is activated, never read-only', () => {
     for (const e of events) {
       expect(routeTaskLifecycle(e, { id: AGENT, kind: 'agent' })).toEqual([
@@ -193,6 +193,12 @@ describe('routeTaskLifecycle (R4)', () => {
       expect(routeTaskLifecycle(e, { id: AGENT, kind: 'external_agent' })).toEqual([]);
       expect(routeTaskLifecycle(e, null)).toEqual([]);
     }
+  });
+  it('INV-09 R4 ask_decided activates the asker agent; an agent-authored message activates nobody (INV-08)', () => {
+    expect(routeTaskLifecycle('ask_decided', { id: AGENT, kind: 'agent' })).toEqual([
+      { agentId: AGENT, readOnly: false },
+    ]);
+    expect(route(msg({ authorKind: 'agent', addressedIds: [AGENT] }), sharedRoom())).toEqual([]);
   });
   it('R1 to R3 are unchanged: an unaddressed shared-room message still activates nobody', () => {
     expect(route(msg(), sharedRoom())).toEqual([]);

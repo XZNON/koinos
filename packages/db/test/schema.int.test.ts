@@ -20,7 +20,12 @@ async function insertTask(
   workspaceId: string,
   roomId: string,
   ownerId: string,
-  extra: { kind?: 'work' | 'ask'; assigneeId?: string; askCount?: number } = {},
+  extra: {
+    kind?: 'work' | 'ask';
+    assigneeId?: string;
+    askCount?: number;
+    askedFromTaskId?: string | null;
+  } = {},
 ): Promise<string> {
   const row = await t.db
     .insertInto('task')
@@ -37,6 +42,7 @@ async function insertTask(
       owner_principal_id: ownerId,
       assignee_principal_id: extra.assigneeId ?? null,
       ask_count: extra.askCount ?? 0,
+      asked_from_task_id: extra.askedFromTaskId ?? null,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -148,8 +154,13 @@ describe('tasks and attempts', () => {
     const agent = await insertPrincipal(t.db, m.workspaceId, { kind: 'agent' });
     const asker = await insertPrincipal(t.db, m.workspaceId, { kind: 'agent' });
     // The pair is (created_by, assignee_principal_id); created_by is the owner here.
+    const from = await insertTask(m.workspaceId, m.roomId, m.principalId);
     const ask = (assigneeId: string) =>
-      insertTask(m.workspaceId, m.roomId, m.principalId, { kind: 'ask', assigneeId });
+      insertTask(m.workspaceId, m.roomId, m.principalId, {
+        kind: 'ask',
+        assigneeId,
+        askedFromTaskId: from,
+      });
     await ask(agent);
     await expect(ask(agent)).rejects.toMatchObject(
       pgError(UNIQUE, 'task_one_open_ask_per_pair_uq'),
@@ -159,6 +170,13 @@ describe('tasks and attempts', () => {
     await expect(
       insertTask(m.workspaceId, m.roomId, m.principalId, { askCount: 4 }),
     ).rejects.toMatchObject(pgError(CHECK));
+    // S10b: an ask has exactly one asker link, and no other kind has one.
+    await expect(
+      insertTask(m.workspaceId, m.roomId, m.principalId, { kind: 'ask' }),
+    ).rejects.toMatchObject(pgError(CHECK, 'task_ask_link_ck'));
+    await expect(
+      insertTask(m.workspaceId, m.roomId, m.principalId, { askedFromTaskId: from }),
+    ).rejects.toMatchObject(pgError(CHECK, 'task_ask_link_ck'));
   });
 });
 

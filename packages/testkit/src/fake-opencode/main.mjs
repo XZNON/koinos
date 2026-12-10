@@ -6,6 +6,7 @@
 //   [fake:hang]     contact the bridge, then wait for a signal
 //   [fake:silent]   never contact the bridge, wait for a signal
 //   [fake:delegate=<json>]  call delegate with this input (snake_case), then reply
+//   [fake:ask=<json>]       call ask with this input (snake_case) before the reply
 //   [fake:report=<json>]    call report with this input and do not reply (attempt runs)
 //   [fake:say=<text>]       print an assistant text event with this text (OpenCode's JSON shape)
 //   [fake:checkpoint=<json>] call checkpoint with this input (snake_case) before the other steps
@@ -103,6 +104,11 @@ async function main() {
       5,
     );
     emit({ type: 'step', name: 'delegate', result: out.result?.structuredContent });
+  }
+  const ask = /\[fake:ask=(\{.*?\})\]/s.exec(prompt);
+  if (ask?.[1]) {
+    const out = await rpc('tools/call', { name: 'ask', arguments: JSON.parse(ask[1]) }, 7);
+    emit({ type: 'step', name: 'ask', result: out.result?.structuredContent });
   }
   // A delegating prompt may carry the child's report marker inside its JSON; it is not ours.
   const report = delegate ? null : /\[fake:report=(\{.*?\})\]/s.exec(prompt);

@@ -120,6 +120,14 @@ export const TaskDto = TaskSummaryDto.extend({
   children: z.array(TaskSummaryDto),
   dependencies: z.array(TaskSummaryDto),
   queuedFor: QueuedFor.nullable(),
+  /** Asks this task made (ruling 8 on #45): the room and waiting/released/rejected only, never "pending release". */
+  openAsks: z.array(
+    z.object({
+      roomId: Uuid,
+      roomName: z.string(),
+      state: z.enum(['waiting', 'released', 'rejected']),
+    }),
+  ),
   viewerCan: TaskViewerCan,
 });
 export type TaskDto = z.infer<typeof TaskDto>;

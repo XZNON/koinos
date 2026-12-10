@@ -12,7 +12,7 @@ import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { authorizeRoom } from '../places/rooms.js';
-import { onPublicationDecided } from './asker-wake.js';
+import { lockAsker, onPublicationDecided } from './asker-wake.js';
 import { lockForPublication } from './locks.js';
 import { getPublicationDto, type PublicationRow } from './read.js';
 import { nextPublicationState, releaseVerdict } from './rules.js';
@@ -91,6 +91,7 @@ export async function releaseTx(
   publicationId: string,
   body: Pick<ReleaseBody, 'body'>,
 ): Promise<PublicationDto> {
+  await lockAsker(tx, actor.workspaceId, publicationId);
   const pub = await lockForPublication(tx, actor.workspaceId, publicationId, { decisions: true });
   const outdated =
     pub.cited_decision_revision_ids.length > 0
@@ -124,6 +125,23 @@ export async function releaseTx(
     .set({ state: 'released', released_by: actor.principalId, released_at: sql`now()` })
     .where('id', '=', pub.id)
     .execute();
+  // Ruling 6 on #45: an answer to a reply-request asker is a reply in the original message's thread;
+  // for a task asker it is a top-level message.
+  const thread = pub.task_id
+    ? await tx
+        .selectFrom('task as a')
+        .innerJoin('reply_request as q', 'q.id', 'a.asked_from_reply_request_id')
+        .select('q.message_id')
+        .where('a.id', '=', pub.task_id)
+        .executeTakeFirst()
+    : undefined;
+  const threadRoot = thread
+    ? await tx
+        .selectFrom('message')
+        .select(['id', 'thread_root_id'])
+        .where('id', '=', thread.message_id)
+        .executeTakeFirst()
+    : undefined;
   const messageId = crypto.randomUUID();
   const posted = await appendEvent(tx, {
     workspaceId: actor.workspaceId,
@@ -147,6 +165,9 @@ export async function releaseTx(
       body: pub.body,
       addressed_ids: [],
       publication_id: pub.id,
+      ...(threadRoot
+        ? { reply_to_id: threadRoot.id, thread_root_id: threadRoot.thread_root_id ?? threadRoot.id }
+        : {}),
     })
     .execute();
   for (const roomId of bothRooms(pub)) {
@@ -196,12 +217,13 @@ export async function releaseTx(
   return getPublicationDto(tx, actor, pub.id);
 }
 
-/** Rejects a pending answer (05): the source room's event only; the asker is woken by S10b. */
+/** Rejects a pending answer (05): the source room's event only; the asker is woken (R4). */
 export async function rejectTx(
   tx: Tx,
   actor: Actor,
   publicationId: string,
 ): Promise<PublicationDto> {
+  await lockAsker(tx, actor.workspaceId, publicationId);
   const pub = await lockForPublication(tx, actor.workspaceId, publicationId, { decisions: false });
   if (!(await isOwner(tx, actor, pub))) {
     throw new KoinosError('forbidden', "Only the source room's disclosure owner can reject");

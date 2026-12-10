@@ -16,7 +16,7 @@ import { RunRateLimiter, INPUT_MAX_BYTES } from './limits.js';
 import { TOOLS, toolsFor } from './tools/index.js';
 
 /** Tools whose `fenced` refusal is kept as `attempt.late_result` evidence (07 Calls). */
-const ATTEMPT_BOUND = ['checkpoint', 'report', 'request_input', 'delegate'];
+const ATTEMPT_BOUND = ['checkpoint', 'report', 'request_input', 'delegate', 'ask'];
 
 export interface McpDeps {
   db: Db;

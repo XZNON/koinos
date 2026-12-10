@@ -118,7 +118,7 @@ CREATE TABLE notification (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uu
 
 ## Tasks, attempts and runs
 ```sql
--- Unit of delegated work (D16, D18). kind 'ask' is an agent-to-agent question; Q-06 limits are enforced by CHECKs and the index.
+-- Unit of delegated work (D16, D18). kind 'ask' is an agent-to-agent question; Q-06 limits are enforced by CHECKs and the index. An ask task carries exactly one of asked_from_task_id / asked_from_reply_request_id (task_ask_link_ck, S10b); never parent_task_id.
 CREATE TABLE task (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NULL, room_id uuid NOT NULL,
   requested_in_room_id uuid NOT NULL, output_room_id uuid NOT NULL, parent_task_id uuid REFERENCES task,
   depth int NOT NULL DEFAULT 0 CHECK (depth BETWEEN 0 AND 2), kind text NOT NULL CHECK (kind IN ('work','verify','ask')),
@@ -129,12 +129,14 @@ CREATE TABLE task (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT N
     CHECK (status IN ('offered','unassigned','active','waiting','recovering','review','done','cancelled','failed')),
   waiting_kind text CHECK (waiting_kind IN ('input','dependency')), waiting_on_principal_id uuid, waiting_message_id uuid,
   current_attempt_no int NOT NULL DEFAULT 0, restart_count int NOT NULL DEFAULT 0, ask_count int NOT NULL DEFAULT 0 CHECK (ask_count <= 3),
+  asked_from_task_id uuid REFERENCES task, asked_from_reply_request_id uuid REFERENCES reply_request,
   result jsonb, outcome text CHECK (outcome IN ('pass','fail','none')), stale boolean NOT NULL DEFAULT false, jira_issue_key text,
   tool_grant text[], -- INV-07 child grant; NULL = the assignee definition's grant (S5)
   version int NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (workspace_id, room_id) REFERENCES room (workspace_id, id), FOREIGN KEY (workspace_id, output_room_id) REFERENCES room (workspace_id, id),
   FOREIGN KEY (workspace_id, owner_principal_id) REFERENCES principal (workspace_id, id), CHECK ((status = 'waiting') = (waiting_kind IS NOT NULL)),
-  CHECK (completion_requires <@ ARRAY['work','artifact_approval','external_receipt']));
+  CHECK (completion_requires <@ ARRAY['work','artifact_approval','external_receipt']),
+  CONSTRAINT task_ask_link_ck CHECK ((kind = 'ask') = (num_nonnulls(asked_from_task_id, asked_from_reply_request_id) = 1)));
 CREATE UNIQUE INDEX task_one_open_ask_per_pair_uq ON task (created_by, assignee_principal_id) WHERE kind = 'ask' AND status NOT IN ('done','cancelled','failed');
 CREATE TABLE task_dependency (task_id uuid NOT NULL REFERENCES task, depends_on_task_id uuid NOT NULL REFERENCES task, PRIMARY KEY (task_id, depends_on_task_id), CHECK (task_id <> depends_on_task_id));
 -- Numbered try at a task (D18). An external executor holds a work lease (D23). At most one live attempt per task.
@@ -254,6 +256,9 @@ CREATE TABLE judgment (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid N
 ALTER TABLE judgment ADD COLUMN room_id uuid REFERENCES room, ADD COLUMN dismissed_at timestamptz, ADD COLUMN dismissed_by uuid;
 CREATE INDEX judgment_room_day_idx ON judgment (room_id, created_at);
 CREATE INDEX judgment_subject_idx ON judgment (subject_kind, subject_id);
+-- S11a (migration 0009, additive): one external_agent per person and case-insensitive name; the index behind GET /tokens.
+CREATE UNIQUE INDEX principal_external_agent_name_uq ON principal (workspace_id, acts_for_principal_id, lower(display_name)) WHERE kind = 'external_agent';
+CREATE INDEX personal_access_token_user_idx ON personal_access_token (workspace_id, user_principal_id);
 -- Daily spend ceilings: scope 'ws:<uuid>' per workspace and 'global' per installation. A reservation cannot pass the ceiling:
 -- the reserve is a conditional UPDATE (reserved + spent + estimate <= ceiling), not a CHECK, because a settled call may cost
 -- more than its estimate; the next reservation is then refused (ruling 3 on #23).
