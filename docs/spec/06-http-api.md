@@ -102,6 +102,7 @@ Tokens travel only in bodies, never in paths or query strings (log hygiene, V1-5
 | GET | /rooms/:id/events | either | `?after&limit&kind` | Feed (Conventions); also the audit trail with actor and real principal | `not_found` | 09, 14 |
 | GET | /rooms/:id/messages | either | `?before&limit&threadRootId` | `MessageDto[]` | `not_found` | 09 |
 | POST | /rooms/:id/messages | either | `PostMessageBody {commandKey, body, replyToId?, threadRootId?, addressedIds[≤3]}` | 201 `{message: MessageDto, replyRequests: ReplyRequestDto[]}`; router runs in the same transaction ([08](08-runtime.md) §1) | `not_found`, `forbidden` (`ask_only`), `validation_failed` (>3 agents, agent not in room) | 09, 10 |
+<!-- ReplyRequestDto also carries (S4b): queuePosition (1-based while queued, else null), declineReason (declined only), pausedProvider (run paused_provider), modelAccessOff (failed by the kill switch), resumeAt (queued after a daily ceiling, DN-12). -->
 | POST | /reply-requests/:id/cancel | either | `{commandKey}` | `ReplyRequestDto` → `cancelled` | `forbidden` (requester), `conflict` (not `queued`) | 11 |
 | POST | /reply-requests/:id/retry | either | `{commandKey}` | 201 new `ReplyRequestDto` for the same message and agent | `conflict` (not `failed`) | 11 |
 | POST | /runs/:id/stop | either | `{commandKey}` | 202 `RunDto`; token revoked now, run `stopped` after confirmed stop (Q-03) | `forbidden` (requester, room controller, task controller or owner) | 20 |
@@ -181,7 +182,7 @@ Tokens travel only in bodies, never in paths or query strings (log hygiene, V1-5
 
 | Method | Path | Auth | Body | Response | Errors | V1 |
 | --- | --- | --- | --- | --- | --- | --- |
-| GET | /ops/summary | either | `?days=7` | `{spend: [{day, scope, ceiling, spent, reserved}] (own workspace and global totals only), jobs: {lane, queued, oldestQueuedAgeS, dead}, runs: {failedLast24h, pausedProvider, byError}, killSwitch}` | `forbidden` (workspace admin) | 53 |
+| GET | /ops/summary | either | `?days=7` | `{spend: [{day, ceiling, spent, reserved}] (own workspace only, micro-USD), globalSpend: {state: ok|reached} (never an amount), jobs: [{lane, queued, oldestQueuedAgeS, dead}] (one entry per lane, own workspace), runs: {failedLast24h, pausedProvider, byError}, killSwitch}` | `forbidden` (workspace admin) | 53 |
 | GET | /healthz | public | — | `{ok}`, process up, no I/O; not under `/api/v1` | — | 51 |
 | GET | /readyz | public | — | `{ok}` when `SELECT 1` succeeds and applied migrations equal the image's ([12](12-ops.md) §1); else 503 | — | 51 |
 

@@ -98,7 +98,10 @@ describe('POST /gateway/v1/chat/completions', () => {
 
   it('a provider failure before the first byte → 503 provider_unavailable', async () => {
     const failing = await startFakeProvider({ failStatus: 500 });
-    const app = await startWebApp(t, { models: fakeModels(failing) });
+    const app = await startWebApp(t, {
+      models: fakeModels(failing),
+      gateway: { pauseMaxSeconds: 0 },
+    });
     try {
       const run = await claimedRun(t.db);
       const res = await fetch(`${app.url}/gateway/v1/chat/completions`, {

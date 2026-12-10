@@ -170,3 +170,16 @@ export * from './tasks/index.js';
 export { routeTaskLifecycle, type TaskLifecycleEvent } from './chat/router.js';
 export { attemptRunGrant } from './tools/grant.js';
 export { createAttemptRun } from './runs/create.js';
+export { opsSummary, jobLaneStats, runStats, type JobLaneStat } from './ops/summary.js';
+export {
+  listDeadJobs,
+  retryDeadJob,
+  spendRowsForDay,
+  unknownActionCount,
+  type DeadJob,
+  type SpendRow,
+} from './ops/jobs.js';
+export { pausedMillis } from './runs/paused-time.js';
+export { resumeReplyRequest } from './chat/resume.js';
+export { nextUtcResume } from './runs/end.js';
+export type { GatewayRunOutcomes } from './runs/gateway-outcomes.js';

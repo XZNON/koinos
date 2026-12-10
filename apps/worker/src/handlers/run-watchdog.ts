@@ -1,4 +1,5 @@
-import { endRun } from '@koinos/core';
+import { endRun, pausedMillis } from '@koinos/core';
+import { enqueue } from '@koinos/db';
 import type { JobHandler } from './index.js';
 
 export interface RunWatchdogDeps {
@@ -16,14 +17,29 @@ const LIVE = ['starting', 'running', 'paused_provider'];
  */
 export function runWatchdogHandler(deps: RunWatchdogDeps): JobHandler {
   return async ({ db, job }) => {
-    const runId = (job.payload as { runId?: string } | null)?.runId;
+    const payload = job.payload as { runId?: string; creditedMs?: number } | null;
+    const runId = payload?.runId;
     if (!runId) return;
     const run = await db
       .selectFrom('run')
-      .select('state')
+      .select(['state', 'workspace_id'])
       .where('id', '=', runId)
       .executeTakeFirst();
     if (!run || !LIVE.includes(run.state)) return;
+    // Time spent `paused_provider` does not count (08 §5): reschedule by the pause not yet credited.
+    const paused = await pausedMillis(db, runId);
+    const credited = payload?.creditedMs ?? 0;
+    if (paused > credited) {
+      await enqueue(db, {
+        lane: 'worker',
+        kind: 'run.watchdog',
+        workspaceId: run.workspace_id,
+        payload: { runId, creditedMs: paused },
+        dedupeKey: `run.watchdog:${runId}:${paused}`,
+        runAt: new Date(Date.now() + (paused - credited)),
+      });
+      return;
+    }
     await endRun(db, { runId, outcome: 'failed', error: 'wall_clock' });
     await deps.stop(runId);
   };

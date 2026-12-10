@@ -2,7 +2,9 @@ import { Readable } from 'node:stream';
 import { authenticateRunToken, gatewayRunOutcomes, KoinosError, runModelRoute } from '@koinos/core';
 import type { Db } from '@koinos/db';
 import {
+  Breakers,
   GatewayError,
+  type GatewayPauseOptions,
   runChatCall,
   type Ceilings,
   type ModelsConfig,
@@ -26,10 +28,13 @@ export function gatewayRoutes(
     ceilings: Ceilings;
     killSwitch: boolean;
     fetchImpl?: typeof fetch;
+    pause?: GatewayPauseOptions;
     now?: () => Date;
   },
 ): void {
-  const outcomes = gatewayRunOutcomes(deps.db);
+  const outcomes = gatewayRunOutcomes(deps.db, deps.now);
+  // One breaker set per process (02): a provider that failed five times in a row fails fast for 30 s.
+  const breakers = new Breakers();
   app.post('/gateway/v1/chat/completions', async (req, reply) => {
     const header = /^Bearer (\S+)$/.exec(req.headers.authorization ?? '');
     const auth = header?.[1] ? await authenticateRunToken(deps.db, header[1]) : null;
@@ -47,7 +52,10 @@ export function gatewayRoutes(
     let upstream: UpstreamResponse;
     const abort = new AbortController();
     reply.raw.on('close', () => {
-      if (!reply.raw.writableEnded) abort.abort();
+      if (reply.raw.writableEnded) return;
+      abort.abort();
+      // A client that went away must not leave its socket open (also while a pause holds the request).
+      req.raw.socket.destroy();
     });
     try {
       upstream = await runChatCall(
@@ -57,6 +65,8 @@ export function gatewayRoutes(
           outcomes,
           killSwitch: deps.killSwitch,
           ceilings: deps.ceilings,
+          breakers,
+          pause: deps.pause,
           fetchImpl: deps.fetchImpl,
           ...(deps.now ? { now: deps.now } : {}),
           log: (entry, message) => {

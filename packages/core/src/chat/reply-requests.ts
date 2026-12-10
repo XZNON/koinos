@@ -1,6 +1,6 @@
 import { ReplyRequestState, type ReplyRequestDto } from '@koinos/contracts';
 import type { Db, DB, Tx } from '@koinos/db';
-import type { Selectable } from 'kysely';
+import { sql, type Selectable } from 'kysely';
 import type { Actor } from '../authz/actor.js';
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
@@ -26,10 +26,51 @@ export async function replyRequestDtos(
     workspaceId,
     rows.map((r) => r.agent_principal_id),
   );
+  const extra = new Map<string, { position: number | null; paused: boolean; off: boolean }>();
+  for (const r of rows) {
+    let position: number | null = null;
+    if (r.state === 'queued') {
+      const ahead = await db
+        .selectFrom('reply_request')
+        .select((eb) => eb.fn.countAll<string>().as('n'))
+        .where('room_id', '=', r.room_id)
+        .where('agent_principal_id', '=', r.agent_principal_id)
+        .where('state', '=', 'queued')
+        // Compared in SQL: a JS Date has lost the row's microseconds.
+        .where(
+          sql<boolean>`(created_at, id) <= (SELECT created_at, id FROM reply_request WHERE id = ${r.id})`,
+        )
+        .executeTakeFirstOrThrow();
+      position = Number(ahead.n);
+    }
+    const paused =
+      r.state === 'running' &&
+      (await db
+        .selectFrom('run')
+        .select('id')
+        .where('reply_request_id', '=', r.id)
+        .where('state', '=', 'paused_provider')
+        .executeTakeFirst()) !== undefined;
+    const off =
+      r.state === 'failed' &&
+      (await db
+        .selectFrom('run')
+        .select('id')
+        .where('reply_request_id', '=', r.id)
+        .where('error', '=', 'kill_switch')
+        .executeTakeFirst()) !== undefined;
+    extra.set(r.id, { position, paused, off });
+  }
   return rows.map((r) => {
     const agent = refs.get(r.agent_principal_id);
     if (!agent) throw new KoinosError('internal', 'Reply request agent is missing');
+    const more = extra.get(r.id);
     return {
+      queuePosition: more?.position ?? null,
+      declineReason: r.state === 'declined' ? r.decline_reason : null,
+      pausedProvider: more?.paused ?? false,
+      modelAccessOff: more?.off ?? false,
+      resumeAt: r.state === 'queued' && r.resume_at ? r.resume_at.toISOString() : null,
       id: r.id,
       roomId: r.room_id,
       messageId: r.message_id,
@@ -61,6 +102,29 @@ export async function emitReplyRequestEvent(
     realPrincipalId,
     payload: { replyRequest: dto },
   });
+}
+
+/**
+ * A request that leaves the queue moves the others up: their events are written again, in the
+ * same transaction, so each chip carries its current `queuePosition`.
+ */
+export async function refreshQueuedPositions(
+  tx: Tx,
+  roomId: string,
+  agentPrincipalId: string,
+): Promise<void> {
+  const queued = await tx
+    .selectFrom('reply_request')
+    .selectAll()
+    .where('room_id', '=', roomId)
+    .where('agent_principal_id', '=', agentPrincipalId)
+    .where('state', '=', 'queued')
+    .orderBy('created_at')
+    .orderBy('id')
+    .execute();
+  for (const row of queued) {
+    await emitReplyRequestEvent(tx, row, row.agent_principal_id, row.agent_principal_id);
+  }
 }
 
 /**
@@ -160,6 +224,7 @@ export function cancelReplyRequestCommand(
       if (queuedRun)
         await endRunInTx(tx, { runId: queuedRun.id, outcome: 'failed', error: 'superseded' });
       await emitReplyRequestEvent(tx, cancelled, actor.principalId, actor.realPrincipalId);
+      await refreshQueuedPositions(tx, row.room_id, row.agent_principal_id);
       await startNextForPair(tx, row.room_id, row.agent_principal_id);
       const [dto] = await replyRequestDtos(tx, actor.workspaceId, [cancelled]);
       if (!dto) throw new KoinosError('internal', 'Reply request was not stored');

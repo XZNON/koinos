@@ -31,3 +31,11 @@ export {
 } from './spend.js';
 export { usdToMicrousd, callCostMicrousd } from './money.js';
 export { estimateMicrousd, promptChars } from './estimate.js';
+export { Breakers, BREAKER_OPEN_MS, BREAKER_THRESHOLD } from './breaker.js';
+export {
+  BACKOFF_SECONDS,
+  DEFAULT_PAUSE_MAX_SECONDS,
+  withPause,
+  type GatewayPauseOptions,
+  type PauseOptions,
+} from './pause.js';

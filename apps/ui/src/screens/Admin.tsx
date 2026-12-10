@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { HouseGrants } from '../admin/HouseGrants.js';
 import { InviteForm } from '../admin/InviteForm.js';
+import { OpsTab } from '../admin/OpsTab.js';
 import { OnceLinkDialog } from '../admin/OnceLinkDialog.js';
 import { closeLink, noLink, showLink, type OnceLinkState } from '../admin/once-link.js';
 import {
@@ -191,14 +192,16 @@ function HousesTab() {
 const TABS = [
   { id: 'people', title: 'People' },
   { id: 'houses', title: 'Houses' },
+  { id: 'ops', title: 'Ops' },
 ] as const;
 
-/** Admin (10 §2): tabs `people` and `houses`; `ops` (S4) and `demo` (S13) add theirs later. */
+/** Admin (10 §2): tabs `people`, `houses` and `ops` (S4);  `demo` (S13) add theirs later. */
 export function Admin() {
   const session = useSession();
   const [params] = useSearchParams();
   if (session.data && !session.data.isAdmin) return <NotFound />;
-  const tab = params.get('tab') === 'houses' ? 'houses' : 'people';
+  const wanted = params.get('tab');
+  const tab = wanted === 'houses' || wanted === 'ops' ? wanted : 'people';
   return (
     <section className="p-4">
       <h1 className="mb-3 text-lg font-semibold">Admin</h1>
@@ -215,7 +218,9 @@ export function Admin() {
           </Link>
         ))}
       </div>
-      {tab === 'people' ? <PeopleTab /> : <HousesTab />}
+      {tab === 'people' && <PeopleTab />}
+      {tab === 'houses' && <HousesTab />}
+      {tab === 'ops' && <OpsTab />}
     </section>
   );
 }

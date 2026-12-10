@@ -20,6 +20,10 @@ export interface FakeProviderOptions {
   failStatus?: number;
   /** Called when a request arrives, before it is answered (tests read the database here). */
   onRequest?: () => void | Promise<void>;
+  /** Answer the first requests with these statuses, one each, then answer normally. */
+  failStatuses?: number[];
+  /** Cut the connection after this many streamed chunks (a failure after streaming began). */
+  breakAfterChunks?: number;
   /** Leave out the final usage chunk. */
   omitUsage?: boolean;
   /** Wait this long between streamed chunks. */
@@ -52,6 +56,7 @@ export async function startFakeProvider(options: FakeProviderOptions = {}): Prom
   const answers = options.answers ?? ['Here is the answer.'];
   const requests: FakeProviderRequest[] = [];
   let turn = 0;
+  const failStatuses = [...(options.failStatuses ?? [])];
   const server: Server = createServer((req, res) => {
     void (async () => {
       const body = await readJson(req);
@@ -64,8 +69,11 @@ export async function startFakeProvider(options: FakeProviderOptions = {}): Prom
         hasTemperature: 'temperature' in body,
       });
       await options.onRequest?.();
-      if (options.failStatus) {
-        res.writeHead(options.failStatus, { 'content-type': 'application/json' });
+      const scripted = failStatuses.shift();
+      if (options.failStatus || scripted) {
+        res.writeHead((options.failStatus ?? scripted) as number, {
+          'content-type': 'application/json',
+        });
         res.end('{"error":"scripted failure"}');
         return;
       }
@@ -76,8 +84,15 @@ export async function startFakeProvider(options: FakeProviderOptions = {}): Prom
       });
       const chunk = (delta: object, extra: object = {}): string =>
         `data: ${JSON.stringify({ id: 'fake', object: 'chat.completion.chunk', choices: [{ index: 0, delta, finish_reason: null }], ...extra })}\n\n`;
+      let sent = 0;
       for (const word of text.split(/(?<= )/)) {
         res.write(chunk({ content: word }));
+        if (options.breakAfterChunks !== undefined && ++sent >= options.breakAfterChunks) {
+          // Let the chunk reach the client before the connection is cut.
+          await new Promise((r) => setTimeout(r, 100));
+          res.destroy();
+          return;
+        }
         if (options.chunkDelayMs) await new Promise((r) => setTimeout(r, options.chunkDelayMs));
       }
       res.write(

@@ -101,7 +101,9 @@ CREATE TABLE message (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NO
 CREATE TABLE reply_request (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NULL, room_id uuid NOT NULL,
   message_id uuid NOT NULL REFERENCES message, agent_principal_id uuid NOT NULL, requested_by uuid NOT NULL,
   read_only boolean NOT NULL, ask_count int NOT NULL DEFAULT 0 CHECK (ask_count <= 3),
-  state text NOT NULL DEFAULT 'queued' CHECK (state IN ('queued','running','answered','declined','failed','cancelled')), created_at timestamptz NOT NULL DEFAULT now());
+  state text NOT NULL DEFAULT 'queued' CHECK (state IN ('queued','running','answered','declined','failed','cancelled')), created_at timestamptz NOT NULL DEFAULT now(),
+  decline_reason text,   -- S4b (migration 0005): why a completed run left the request declined
+  resume_at timestamptz); -- S4b (0005): a request stopped by a daily ceiling is queued again and starts at this time (DN-12)
 CREATE UNIQUE INDEX reply_request_running_uq ON reply_request (room_id, agent_principal_id) WHERE state = 'running';
 -- Durable notification (N11): references a subject, never carries its content; authorized on open. P0 never expires.
 CREATE TABLE notification (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NULL, principal_id uuid NOT NULL,
@@ -257,4 +259,4 @@ CREATE TABLE job (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid, lane 
 CREATE INDEX job_due_idx ON job (lane, run_at) WHERE state = 'queued';
 ```
 
-Job kinds: `run.start`, `run.watchdog`, `attempt.lease_expiry`, `handoff.expiry`, `judgment.evaluate`, `notification.expire`, `noop` (lane `worker`; the worker heartbeat check, S0); `action.reconcile`, `action.dispatch_timeout` (lane `web`). A claimed job whose `locked_until` passed returns to `queued`.
+Job kinds: `run.start`, `run.watchdog`, `reply_request.resume`, `attempt.lease_expiry`, `handoff.expiry`, `judgment.evaluate`, `notification.expire`, `noop` (lane `worker`; the worker heartbeat check, S0); `action.reconcile`, `action.dispatch_timeout` (lane `web`). A claimed job whose `locked_until` passed returns to `queued`.
