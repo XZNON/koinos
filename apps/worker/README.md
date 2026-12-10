@@ -22,3 +22,5 @@ Run: `pnpm --filter @koinos/worker dev` (reads `.env`). Handlers must be idempot
 ## Judgments (S12a)
 
 `handlers/judgment-evaluate.ts` runs `judgment.evaluate` through core's `evaluateJudgment`. `judgments/systemone-client.ts` implements the `SystemOneClient` port over `POST $KOINOS_INTERNAL_URL/gateway/v1/systemone` with `KOINOS_SERVICE_TOKEN` (10 s timeout; it logs no body and never the token). The token is read by the worker only and is never in the OpenCode child environment (INV-27).
+
+`attempt.lease_expiry` (S11b): `handlers/attempt-lease-expiry.ts` calls `expireLease` with the claim, so a renewed lease re-arms the job through `deferClaimed` and the loop's `complete` no-ops.

@@ -119,7 +119,10 @@ export async function claimTask(
           !(await isOwnerOrLead(tx, auth.person, task)) ||
           taskController(task) !== auth.person.principalId
         ) {
-          throw new KoinosError('forbidden', 'Only the task owner or lead who controls it can claim');
+          throw new KoinosError(
+            'forbidden',
+            'Only the task owner or lead who controls it can claim',
+          );
         }
       } else {
         throw new KoinosError('conflict', `A ${task.status} task cannot be claimed`, {
