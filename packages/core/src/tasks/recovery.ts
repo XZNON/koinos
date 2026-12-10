@@ -2,7 +2,7 @@ import type { RunError } from '@koinos/contracts';
 import type { Tx } from '@koinos/db';
 import { sql } from 'kysely';
 import { appendEvent } from '../feed/append.js';
-import { canStartAttempt, startInternalAttempt } from './attempt-start.js';
+import { assigneeIsExternal, canStartAttempt, startInternalAttempt } from './attempt-start.js';
 import type { TaskRow } from './guard.js';
 import { notifyTask, setStatus, type Who } from './lifecycle.js';
 
@@ -130,6 +130,7 @@ export async function resumeAutomaticRestart(
     !recovering.assignee_principal_id ||
     (await hasLiveAttempt(tx, recovering.id)) ||
     !(await lastAttemptFailed(tx, recovering)) ||
+    (await assigneeIsExternal(tx, recovering)) ||
     !(await canStartAttempt(tx, { kind: 'task', id: recovering.id }))
   ) {
     return false;

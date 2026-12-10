@@ -1,7 +1,19 @@
 import type { Tx } from '@koinos/db';
+import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { createAttemptRun } from '../runs/create.js';
 import type { TaskRow } from './guard.js';
+
+/** An external agent runs its own process: no internal attempt may ever be started for it (D23). */
+export async function assigneeIsExternal(tx: Tx, task: TaskRow): Promise<boolean> {
+  if (!task.assignee_principal_id) return false;
+  const p = await tx
+    .selectFrom('principal')
+    .select('kind')
+    .where('id', '=', task.assignee_principal_id)
+    .executeTakeFirst();
+  return p?.kind === 'external_agent';
+}
 
 /**
  * 05 Attempt `create (internal)`: attempt `current_attempt_no + 1` in `starting`, a `queued` run for
@@ -15,6 +27,9 @@ export async function startInternalAttempt(
   options: { direction?: string } = {},
 ): Promise<number> {
   if (!task.assignee_principal_id) throw new Error('startInternalAttempt needs an assignee');
+  if (await assigneeIsExternal(tx, task)) {
+    throw new KoinosError('conflict', 'An external agent runs its own attempts');
+  }
   const attemptNo = task.current_attempt_no + 1;
   // 05 Task `restart`: the previous attempt's checkpoint is copied; a direction goes to `notes` (07).
   const previous = await tx

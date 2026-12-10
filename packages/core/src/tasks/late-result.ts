@@ -1,6 +1,7 @@
 import type { Db, Tx } from '@koinos/db';
 import { runCommand } from '../commands/receipts.js';
 import { appendEvent } from '../feed/append.js';
+import type { PatAuth } from '../pat/token.js';
 
 /** Longest late-result text kept: 8 KB of supervisor tail (08 §3 step 5), 16 KB of bridge input (07). */
 export const LATE_RESULT_SUPERVISOR_MAX_BYTES = 8 * 1024;
@@ -45,6 +46,50 @@ export async function writeLateResult(tx: Tx, late: LateResult): Promise<void> {
       text: tail(late.text, max),
     },
   });
+}
+
+/**
+ * A fenced write from a PAT attempt-bound tool (`checkpoint`, `report`, `request_input`) is kept as
+ * evidence in its own transaction, once per `(agent, command_key)` (INV-24). Only for an attempt the
+ * agent executes; any other attempt records nothing (ruling 3). `run_id` is null. The task is unchanged.
+ */
+export async function recordPatLateResult(
+  db: Db,
+  auth: PatAuth,
+  input: { taskId: string; attemptNo: number; commandKey: string; tool: string; args: unknown },
+): Promise<void> {
+  const row = await db
+    .selectFrom('attempt as a')
+    .innerJoin('task as t', 't.id', 'a.task_id')
+    .select(['a.workspace_id', 'a.executor_principal_id', 't.room_id'])
+    .where('a.task_id', '=', input.taskId)
+    .where('a.attempt_no', '=', input.attemptNo)
+    .where('a.workspace_id', '=', auth.workspaceId)
+    .executeTakeFirst();
+  if (!row || row.executor_principal_id !== auth.agent.principalId) return;
+  await runCommand<{ recorded: true }>(
+    db,
+    {
+      principalId: auth.agent.principalId,
+      commandKey: `${input.commandKey}:late`,
+      routeId: 'mcp pat late_result',
+      authorize: async () => {},
+    },
+    async (tx) => {
+      await writeLateResult(tx, {
+        workspaceId: row.workspace_id,
+        roomId: row.room_id,
+        taskId: input.taskId,
+        attemptNo: input.attemptNo,
+        agentPrincipalId: auth.agent.principalId,
+        runId: null,
+        source: 'bridge',
+        tool: input.tool,
+        text: JSON.stringify(input.args),
+      });
+      return { status: 200, body: { recorded: true } };
+    },
+  );
 }
 
 /**

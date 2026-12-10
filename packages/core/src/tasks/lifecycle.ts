@@ -237,7 +237,25 @@ export async function offerTo(tx: Tx, task: TaskRow, who: Who): Promise<TaskRow>
     );
     return task;
   }
-  if (assignee.kind === 'external_agent') return task;
+  if (assignee.kind === 'external_agent') {
+    // Ruling 9 on #46: the offer goes to the person the agent acts for (P2); the agent claims it.
+    const row = await tx
+      .selectFrom('principal')
+      .select('acts_for_principal_id')
+      .where('id', '=', assignee.id)
+      .executeTakeFirst();
+    if (row?.acts_for_principal_id) {
+      await notifyTask(
+        tx,
+        task,
+        row.acts_for_principal_id,
+        2,
+        'task.offered',
+        `task:${task.id}:offered:${assignee.id}:${task.version}`,
+      );
+    }
+    return task;
+  }
   const definition = await latestDefinition(tx, assignee.id);
   if (!definition || !isSuitable(definition, { kind: task.kind as 'work', team: task.team })) {
     const next = await setStatus(tx, task, 'unsuitable', who, {

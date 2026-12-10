@@ -180,7 +180,7 @@ export async function wakeWaitingTask(
   if (task.status !== 'waiting' || task.waiting_kind !== 'input') return task;
   const live = await tx
     .selectFrom('attempt')
-    .select('attempt_no')
+    .select(['attempt_no', 'executor_kind'])
     .where('task_id', '=', task.id)
     .where('attempt_no', '=', task.current_attempt_no)
     .where('state', 'in', ['starting', 'running'])
@@ -190,6 +190,7 @@ export async function wakeWaitingTask(
     reason: 'input',
     payload: { waitingMessageId: task.waiting_message_id, replyMessageId },
   });
-  await createAttemptRun(tx, active, live.attempt_no);
+  // An external attempt polls for the reply itself; no run is started for it (D23).
+  if (live.executor_kind === 'internal') await createAttemptRun(tx, active, live.attempt_no);
   return active;
 }

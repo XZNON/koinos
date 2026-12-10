@@ -69,7 +69,7 @@ export async function handlePatMcpRequest(
         emit('limit_exceeded');
         return toolError('limit_exceeded', 'The input is too large');
       }
-      const result = await tool.call({ db: deps.db, auth, args });
+      const result = await tool.call({ db: deps.db, auth, args, now: new Date() });
       emit('ok');
       return {
         content: [{ type: 'text' as const, text: JSON.stringify(result) }],
