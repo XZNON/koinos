@@ -12,6 +12,7 @@ import { Login } from './screens/Login.js';
 import { NotFound } from './screens/NotFound.js';
 import { ResetPassword } from './screens/ResetPassword.js';
 import { Room } from './screens/Room.js';
+import { Task } from './screens/Task.js';
 import { Settings } from './screens/Settings.js';
 
 /** A top-level route; `standaloneOnly` routes are left out of the Forge table (10 §6). */
@@ -29,6 +30,7 @@ export const routeTable: AppRoute[] = [
       { path: '/', element: <Navigate to="/home" replace /> },
       { path: '/home', element: <Home /> },
       { path: '/rooms/:roomId', element: <Room /> },
+      { path: '/tasks/:taskId', element: <Task /> },
       { path: '/rooms/:roomId/artifacts/:artifactId', element: <Draft /> },
       { path: '/actions/:actionId', element: <ActionRedirect /> },
       { path: '/inbox', element: <Inbox /> },

@@ -27,6 +27,7 @@ import {
   failTaskCommand,
   getTask,
   listTasks,
+  taskBoardMeta,
   updateTaskCommand,
 } from '@koinos/core';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
@@ -44,9 +45,13 @@ export const taskRoutes: RouteRegistrar = (zodApp, { db }) => {
   app.get(
     '/rooms/:id/tasks',
     { config: either, schema: { params: IdParams, querystring: StatusQuery } },
-    async (req) => ({
-      items: await listTasks(db, requireAuth(req).actor, req.params.id, req.query.status),
-    }),
+    async (req) => {
+      const { actor } = requireAuth(req);
+      return {
+        items: await listTasks(db, actor, req.params.id, req.query.status),
+        ...(await taskBoardMeta(db, actor, req.params.id)),
+      };
+    },
   );
 
   app.get('/tasks/:id', { config: either, schema: { params: IdParams } }, async (req) =>

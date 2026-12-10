@@ -13,8 +13,8 @@ function OpenInJira({ url }: { url: string }) {
 
 /**
  * A Jira issue as the viewer may see it (10 §6): summary and status in Forge under the viewer's own
- * Jira authority; the key and "Open in Jira" standalone or when Jira hides the issue. Not mounted
- * by any screen yet; the Task page (S5) mounts it.
+ * Jira authority; the key and "Open in Jira" standalone or when Jira hides the issue. Mounted
+ * by the Task page.
  */
 export function JiraIssueCard({ issueKey, siteUrl }: { issueKey: string; siteUrl?: string }) {
   const issue = useJiraIssue(issueKey);

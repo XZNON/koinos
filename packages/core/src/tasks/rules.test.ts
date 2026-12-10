@@ -2,6 +2,7 @@ import { TaskStatus } from '@koinos/contracts';
 import { describe, expect, it } from 'vitest';
 import { KoinosError } from '../errors.js';
 import {
+  canApply,
   childDepth,
   childGrant,
   effectiveController,
@@ -118,5 +119,18 @@ describe('effectiveController', () => {
     expect(effectiveController({ controller: null, fallback: 'lead' })).toBe('lead');
     expect(effectiveController({ controller: 'c', fallback: 'lead' })).toBe('c');
     expect(effectiveController({ controller: null, fallback: null })).toBeNull();
+  });
+});
+
+describe('canApply (the shared table behind the viewer flags)', () => {
+  it('allows assign only from unassigned or offered, and fail only from active or recovering', () => {
+    for (const s of ['unassigned', 'offered'] as const) expect(canApply(s, 'assign')).toBe(true);
+    for (const s of ['active', 'waiting', 'review', 'done'] as const)
+      expect(canApply(s, 'assign')).toBe(false);
+    for (const s of ['active', 'recovering'] as const) expect(canApply(s, 'fail')).toBe(true);
+    for (const s of ['offered', 'waiting', 'review', 'done'] as const)
+      expect(canApply(s, 'fail')).toBe(false);
+    expect(canApply('offered', 'cancel')).toBe(true);
+    expect(canApply('done', 'cancel')).toBe(false);
   });
 });
