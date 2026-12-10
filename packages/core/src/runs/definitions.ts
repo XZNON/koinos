@@ -47,9 +47,9 @@ export function setAgentTemplates(next: readonly AgentDefinitionFile[]): void {
   templates = next;
 }
 
-export function templateFor(kind: AgentKind): AgentDefinitionFile {
+export function templateFor(kind: AgentKind, team?: string): AgentDefinitionFile {
   templates ??= loadAgentTemplates(DEFAULT_AGENTS_DIR);
-  const t = templates.find((x) => x.kind === kind);
+  const t = templates.find((x) => x.kind === kind && (x.team ?? null) === (team ?? null));
   if (!t) throw new KoinosError('internal', `No agent template of kind ${kind} is loaded`);
   return t;
 }
@@ -89,11 +89,12 @@ export async function createAgentFromTemplate(
   input: {
     workspaceId: string;
     kind: AgentKind;
+    team?: string;
     displayName?: string;
     actsForPrincipalId?: string;
   },
 ): Promise<{ principalId: string; definitionId: string }> {
-  const t = templateFor(input.kind);
+  const t = templateFor(input.kind, input.team);
   const principal = await tx
     .insertInto('principal')
     .values({
@@ -109,7 +110,7 @@ export async function createAgentFromTemplate(
 }
 
 /**
- * Syncs the templates into `agent_definition`: every agent whose latest version is of a template's
+ * Syncs the templates (matched by kind and team) into `agent_definition`: every agent whose latest version is of a template's
  * kind and differs from it gets version + 1; an unchanged template adds nothing (V1-15). Runs in one
  * transaction at web boot, before the server listens. Returns the number of versions added.
  */
@@ -124,6 +125,7 @@ export async function syncAgentDefinitions(
         .selectFrom('agent_definition')
         .selectAll()
         .where('kind', '=', t.kind)
+        .where((eb) => (t.team ? eb('team', '=', t.team) : eb('team', 'is', null)))
         .orderBy('version', 'desc')
         .execute();
       const seen = new Set<string>();

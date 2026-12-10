@@ -54,7 +54,7 @@ Bearer: **R** run token, **P** PAT. Side effects always include the `event` row(
 
 ### `delegate` — R, P
 - In: `{ title, brief, expected_result, kind: 'work'|'verify', assignee_id: uuid, reviewer_id?: uuid, completion_requires?: string[], depends_on?: uuid[], tool_grant?: string[] }` + P `{ command_key, task_id, attempt_no }`.
-- Out: `{ task_id, status: 'offered'|'unassigned', depth }`.
+- Out: `{ task_id, status, depth }`; `status` is the task status after the acceptance check: `unassigned` (unsuitable), `offered` (a person or an external agent), or `active`/`waiting` (an internal agent accepted).
 - Checks: not read-only; controller generation; parent = the run's task (attempt run, fenced) or none (reply-request run, owner = `reply_request.requested_by`); `depth = parent.depth + 1 ≤ 2` → else `limit_exceeded` and P1 escalation to the accountable owner (INV-07, Q-06); child grant = `tool_grant` ∩ caller's grant ∩ assignee definition's grant; no dependency cycle. Suitability (D05) is evaluated at accept: unsuitable → `unassigned` + P1 to owner and lead (V1-22).
 - Side effects: `task` (`room_id = requested_in_room_id = output_room_id` = audience room, `parent_task_id`, `created_by` = agent, `owner_principal_id` = parent owner or requester), `task_dependency` rows; internal agent assignee: accept + attempt 1 + `run.start` job; person assignee: P2 notification.
 

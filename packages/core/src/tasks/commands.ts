@@ -47,12 +47,12 @@ const ROUTES = {
   fail: 'POST /tasks/:id/fail',
 } as const;
 
-const whoOf = (actor: Actor): Who => ({
+export const whoOf = (actor: Actor): Who => ({
   principalId: actor.principalId,
   realPrincipalId: actor.realPrincipalId,
 });
 
-async function readableTask(db: Db, actor: Actor, taskId: string): Promise<TaskRow> {
+export async function readableTask(db: Db, actor: Actor, taskId: string): Promise<TaskRow> {
   const task = await db
     .selectFrom('task')
     .selectAll()
@@ -215,7 +215,7 @@ export function createTaskCommand(
   );
 }
 
-const reload = (tx: Tx, id: string): Promise<TaskRow> =>
+export const reload = (tx: Tx, id: string): Promise<TaskRow> =>
   tx.selectFrom('task').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
 
 /** `POST /tasks/:id/assign` G: owner or lead, and the task's controller (both apply, ruling 2). */
