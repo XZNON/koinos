@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/dist-forge
+.git
+.claude
+research
+docs
+**/test-results
+**/playwright-report
+.env
+.env.*
