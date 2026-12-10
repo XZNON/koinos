@@ -31,9 +31,14 @@ const get = (token: string, ref: string, extra: Record<string, unknown> = {}) =>
 const code = (r: Awaited<ReturnType<typeof get>>) => r.body.result?.structuredContent?.error?.code;
 
 async function post(roomId: string, authorId: string, body: string) {
+  const current = await t.db
+    .selectFrom('room')
+    .select(['last_seq', 'workspace_id'])
+    .where('id', '=', roomId)
+    .executeTakeFirstOrThrow();
   const event = await t.db
     .updateTable('room')
-    .set((eb) => ({ last_seq: eb('last_seq', '+', 1) }))
+    .set({ last_seq: String(Number(current.last_seq) + 1) })
     .where('id', '=', roomId)
     .returning(['last_seq', 'workspace_id'])
     .executeTakeFirstOrThrow();

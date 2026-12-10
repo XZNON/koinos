@@ -129,7 +129,10 @@ export async function patGet(db: Db, auth: PatAuth, input: PatGetInput): Promise
       return list(
         ref,
         'tasks',
-        tasks.map((t) => ({ ref: `task:${t.id}`, title: `${wrapUntrusted(t.title)} [${t.status}]` })),
+        tasks.map((t) => ({
+          ref: `task:${t.id}`,
+          title: `${wrapUntrusted(t.title)} [${t.status}]`,
+        })),
       );
     }
   }
@@ -181,11 +184,7 @@ async function requireMessageInRoom(tx: Tx, roomId: string, messageId: string): 
  * is written by the agent ("<agent> for <person>"). Receipt key `(agent, command_key)` (INV-24).
  * An agent's message activates nobody (INV-08): the router is not called.
  */
-export async function patReply(
-  db: Db,
-  auth: PatAuth,
-  input: PatReplyInput,
-): Promise<ReplyOutput> {
+export async function patReply(db: Db, auth: PatAuth, input: PatReplyInput): Promise<ReplyOutput> {
   const result = await runCommand<ReplyOutput>(
     db,
     {

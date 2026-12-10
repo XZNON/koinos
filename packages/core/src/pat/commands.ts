@@ -28,7 +28,7 @@ interface PatRow {
 
 async function toDtos(db: Db | Tx, workspaceId: string, rows: PatRow[]): Promise<PatDto[]> {
   const refs = await principalRefs(
-    db as Db,
+    db,
     workspaceId,
     rows.map((r) => r.agent_principal_id),
   );
@@ -87,10 +87,11 @@ export function createPat(
       principalId: actor.principalId,
       commandKey: body.commandKey,
       routeId: CREATE_PAT_ROUTE_ID,
-      authorize: async () => {
+      authorize: () => {
         if (actor.kind !== 'user' || actor.realPrincipalId !== actor.principalId) {
           throw new KoinosError('forbidden', 'Only you can create a token for your own agent');
         }
+        return Promise.resolve();
       },
       body: { name: body.name, agentName: body.agentName },
       stripForReceipt: (out) => ({ pat: out.pat, mcpUrl: out.mcpUrl }),

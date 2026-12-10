@@ -64,7 +64,8 @@ export async function authenticatePat(db: Db, token: string, now: Date): Promise
     return null;
   }
   if (person.kind !== 'user' || agent.kind !== 'external_agent') return null;
-  if (person.workspaceId !== row.workspace_id || agent.workspaceId !== row.workspace_id) return null;
+  if (person.workspaceId !== row.workspace_id || agent.workspaceId !== row.workspace_id)
+    return null;
   if (!row.last_used_at || now.getTime() - row.last_used_at.getTime() >= LAST_USED_GRANULARITY_MS) {
     await db
       .updateTable('personal_access_token')
