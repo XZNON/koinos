@@ -486,6 +486,18 @@ describe('review fixes', () => {
     });
   });
 
+  it('resumeAutomaticRestart never restarts after a person stop (INV-20)', async () => {
+    const a = await running();
+    await withTx(t.db, (tx) => requestAttemptStop(tx, r.workspaceId, a.taskId, 1, who()));
+    await withTx(t.db, (tx) => confirmAttemptStop(tx, a.runId, exit1));
+    const started = await withTx(t.db, async (tx) =>
+      resumeAutomaticRestart(tx, await lockTask(tx, r.workspaceId, a.taskId), who()),
+    );
+    expect(started).toBe(false);
+    expect(await task(a.taskId)).toMatchObject({ status: 'recovering', restart_count: 0 });
+    expect(await attempts(a.taskId)).toHaveLength(1);
+  });
+
   it('two concurrent ends of one run fire the end hook exactly once', async () => {
     const seen: number[] = [];
     ATTEMPT_END_HOOKS.push((_tx, e) => {

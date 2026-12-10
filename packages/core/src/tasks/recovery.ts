@@ -99,12 +99,24 @@ export async function recoverAfterFailure(
   return escalate(tx, recovering, attemptNo, who);
 }
 
+async function lastAttemptFailed(tx: Tx, task: TaskRow): Promise<boolean> {
+  const a = await tx
+    .selectFrom('attempt')
+    .select('outcome')
+    .where('task_id', '=', task.id)
+    .where('attempt_no', '=', task.current_attempt_no)
+    .executeTakeFirst();
+  return a?.outcome === 'failed';
+}
+
 const fresh = (tx: Tx, id: string): Promise<TaskRow> =>
   tx.selectFrom('task').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
 
 /**
  * The automatic restart of a `recovering` task whose last attempt failed (`restart_count = 0`, no
- * live attempt) once `canStartAttempt` allows it. Returns false when it did not start.
+ * live attempt) once `canStartAttempt` allows it. The caller is S8, when a pending handoff settles
+ * and its start gate opens. The current attempt must have ended `failed`: a person's stop never
+ * restarts automatically (INV-20). Returns false when it did not start.
  */
 export async function resumeAutomaticRestart(
   tx: Tx,
@@ -117,6 +129,7 @@ export async function resumeAutomaticRestart(
     recovering.restart_count !== 0 ||
     !recovering.assignee_principal_id ||
     (await hasLiveAttempt(tx, recovering.id)) ||
+    !(await lastAttemptFailed(tx, recovering)) ||
     !(await canStartAttempt(tx, { kind: 'task', id: recovering.id }))
   ) {
     return false;
