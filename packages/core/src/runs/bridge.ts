@@ -1,7 +1,6 @@
 import { sql } from 'kysely';
 import type { GetInput, GetOutput, ReplyInput, ReplyOutput } from '@koinos/contracts';
 import { int8ToNumber, type Db } from '@koinos/db';
-import { sql } from 'kysely';
 import { runCommand } from '../commands/receipts.js';
 import { wrapUntrusted } from '../compiler/render.js';
 import { KoinosError } from '../errors.js';
