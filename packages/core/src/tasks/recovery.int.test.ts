@@ -383,8 +383,9 @@ describe('checkpoint', () => {
 describe('finishAttempt and the ATTEMPT_END_HOOKS registry', () => {
   it('runs a hook once per ended outcome inside the transaction, never for stopping', async () => {
     const seen: string[] = [];
-    ATTEMPT_END_HOOKS.push(async (_tx, e) => {
+    ATTEMPT_END_HOOKS.push((_tx, e) => {
       seen.push(`${e.attemptNo}:${e.outcome}`);
+      return Promise.resolve();
     });
     const a = await running();
     await withTx(t.db, (tx) => requestAttemptStop(tx, r.workspaceId, a.taskId, 1, who()));
@@ -395,9 +396,7 @@ describe('finishAttempt and the ATTEMPT_END_HOOKS registry', () => {
 
   it('a hook that throws rolls the end back (INV-23)', async () => {
     const a = await running();
-    ATTEMPT_END_HOOKS.push(async () => {
-      throw new Error('hook failed');
-    });
+    ATTEMPT_END_HOOKS.push(() => Promise.reject(new Error('hook failed')));
     await expect(
       end({ runId: a.runId, outcome: 'failed', error: 'nonzero_exit', exit: exit1 }),
     ).rejects.toThrow('hook failed');
