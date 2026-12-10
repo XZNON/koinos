@@ -9,3 +9,11 @@ The worker process: claims jobs of lane `worker` and runs them. It has no intern
 - `src/main.ts`: SIGINT and SIGTERM stop the loop after the current iteration and close the pool.
 
 Run: `pnpm --filter @koinos/worker dev` (reads `.env`). Handlers must be idempotent: a job can run again after a crash (INV-24).
+
+## Container and egress lock (S1c)
+
+- `ops/worker.Dockerfile` builds the worker with OpenCode 2.0.23 at `/usr/local/bin/opencode`. 2.0.23 is published on npm as `@opencode/cli-linux-x64` (no GitHub release asset exists); the build fetches that tarball and fails unless it matches `OPENCODE_SHA256`. Only linux/amd64 is pinned.
+- Local stack: `docker compose -f ops/compose.yaml -f ops/compose.local.yaml [-f ops/compose.fake-provider.yaml] up -d --build postgres web worker`, then once `docker compose ... run --rm --no-deps web node dist/cli/main.js migrate`. Set `KOINOS_DOMAIN` to any value. The real provider needs `SUBQ_API_KEY` in your shell; compose passes it to `web` by name only.
+- `pnpm smoke:egress` runs `dist/smoke-egress.js` in the worker container: outside hosts blocked, web reachable, uid isolation of `/proc/*/environ`, and the allowlisted run environment. `pnpm smoke:egress -- --turn` (fake-provider overlay) also drives OpenCode through Code Mode and checks the G7 rows.
+- OpenCode 2.0.23 starts and answers with no egress and no offline flags: it needs no model catalogue or package download under the lock, so the 08 §3 allowlist is unchanged.
+- Browser check: `KOINOS_E2E_URL=http://localhost:8080 KOINOS_E2E_AGENT_INVITE_URL=<invite-admin link> pnpm exec playwright test -c e2e agent-turn`.

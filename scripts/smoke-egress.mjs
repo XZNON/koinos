@@ -13,7 +13,11 @@ import { randomBytes, randomUUID } from 'node:crypto';
 const turn = process.argv.includes('--turn');
 const files = (
   process.env.KOINOS_SMOKE_COMPOSE ??
-  ['ops/compose.yaml', 'ops/compose.local.yaml', ...(turn ? ['ops/compose.fake-provider.yaml'] : [])].join(',')
+  [
+    'ops/compose.yaml',
+    'ops/compose.local.yaml',
+    ...(turn ? ['ops/compose.fake-provider.yaml'] : []),
+  ].join(',')
 )
   .split(',')
   .flatMap((f) => ['-f', f]);
@@ -49,7 +53,11 @@ try {
 // 2. web reaches the internet (it is on the edge network).
 try {
   compose(
-    'exec', '-T', 'web', 'node', '-e',
+    'exec',
+    '-T',
+    'web',
+    'node',
+    '-e',
     "fetch('https://example.com',{signal:AbortSignal.timeout(8000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
   );
   pass('web reaches https://example.com');
@@ -72,7 +80,14 @@ const api = async (method, path, { body, cookie } = {}) => {
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const json = await res.json().catch(() => ({}));
-  return { status: res.status, json, cookie: res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ') };
+  return {
+    status: res.status,
+    json,
+    cookie: res.headers
+      .getSetCookie()
+      .map((c) => c.split(';')[0])
+      .join('; '),
+  };
 };
 // uuid v7: 48-bit ms timestamp, version 7, variant 10.
 const uuid7 = () => {
@@ -87,9 +102,12 @@ const run = Date.now().toString(36);
 const email = `smoke-${run}@example.test`;
 const password = `smoke-${randomUUID()}`;
 const lastLine = (s) => s.trim().split('\n').at(-1).trim();
-const cli = (...args) => lastLine(compose('run', '--rm', '--no-deps', 'web', 'node', 'dist/cli/main.js', ...args));
+const cli = (...args) =>
+  lastLine(compose('run', '--rm', '--no-deps', 'web', 'node', 'dist/cli/main.js', ...args));
 
-await fetch(probeUrl, { method: 'DELETE' }).catch(() => fail('fake provider probe log is unreachable (is the fake-provider overlay up?)'));
+await fetch(probeUrl, { method: 'DELETE' }).catch(() =>
+  fail('fake provider probe log is unreachable (is the fake-provider overlay up?)'),
+);
 const workspace = cli('create-workspace', '--name', `Smoke ${run}`);
 const link = cli('invite-admin', '--workspace', workspace, '--email', email);
 const accepted = await api('POST', '/invitations/accept', {
@@ -107,7 +125,8 @@ const posted = await api('POST', `/rooms/${home}/messages`, {
   cookie,
   body: { commandKey: uuid7(), body: 'Smoke turn: please answer.', addressedIds: [] },
 });
-if (posted.status !== 201) fail(`posting to Home answered ${posted.status} ${JSON.stringify(posted.json).slice(0, 300)}`);
+if (posted.status !== 201)
+  fail(`posting to Home answered ${posted.status} ${JSON.stringify(posted.json).slice(0, 300)}`);
 if (!posted.json.replyRequests?.length) fail('R1 did not activate the personal agent');
 pass('a Home post activated the personal agent (R1)');
 
@@ -119,16 +138,30 @@ for (let i = 0; i < 60 && !answer; i++) {
 }
 const seconds = ((Date.now() - started) / 1000).toFixed(1);
 if (!answer) fail('no agent answer within 120 s');
-pass(`the agent answered through get and reply (cold turn ${seconds} s, observation only; G7 saw about 7 s)`);
+pass(
+  `the agent answered through get and reply (cold turn ${seconds} s, observation only; G7 saw about 7 s)`,
+);
 
 const log = await (await fetch(probeUrl)).json();
 const must = (ok, msg) => (ok ? pass(msg) : fail(msg));
-must(log.length >= 3 && log.every((e) => e.authorized), 'OpenCode drove the model through the gateway (provider calls authorized)');
-must(log.flatMap((e) => e.toolNames).every((n) => n === 'execute'), `the tool list holds Code Mode only (${[...new Set(log.flatMap((e) => e.toolNames))].join(',')})`);
+must(
+  log.length >= 3 && log.every((e) => e.authorized),
+  'OpenCode drove the model through the gateway (provider calls authorized)',
+);
+must(
+  log.flatMap((e) => e.toolNames).every((n) => n === 'execute'),
+  `the tool list holds Code Mode only (${[...new Set(log.flatMap((e) => e.toolNames))].join(',')})`,
+);
 const result = (i) => log.find((e) => e.step === i && e.lastToolResult)?.lastToolResult ?? '';
 const probe = result(1);
-must(probe.includes('\\"fetch\\":\\"blocked\\"') || probe.includes('"fetch":"blocked"'), 'Code Mode fetch is blocked');
-must(!/\\?"process\\?":\\?"object/.test(probe), 'no process or environment is visible to Code Mode');
+must(
+  probe.includes('\\"fetch\\":\\"blocked\\"') || probe.includes('"fetch":"blocked"'),
+  'Code Mode fetch is blocked',
+);
+must(
+  !/\\?"process\\?":\\?"object/.test(probe),
+  'no process or environment is visible to Code Mode',
+);
 must(!/"?isError"?:\s*true/.test(result(2)) && result(2) !== '', 'the bridge served get(context)');
 console.log(`INFO start-race retries seen: ${log.filter((e) => e.startRace).length}`);
 console.log('INFO the probe results are in the fake provider log; none is a secret');

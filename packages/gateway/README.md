@@ -8,3 +8,5 @@ Model gateway pieces (08 §5, INV-28, D20). The only package (with `config/`) th
 - `src/chat-completions.ts`: streaming pass-through; a failure before the first byte is `provider_unavailable`. Logs route, provider, model, request ID, latency; never bodies or keys.
 
 Pause, circuit breaker, spend reservation and the kill switch are S4. `apps/web/src/routes/gateway.ts` authenticates and mounts it.
+
+Local runs: `config/models.yaml` needs `SUBQ_API_KEY` (web only; never the worker). `config/models.fake.yaml` routes `turns.default` to the scripted provider of `ops/compose.fake-provider.yaml` (`KOINOS_FAKE_PROVIDER_URL`, `KOINOS_FAKE_PROVIDER_KEY`); see `apps/worker/README.md`.
