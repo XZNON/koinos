@@ -26,6 +26,7 @@ const request = (
   queuePosition: null,
   declineReason: null,
   pausedProvider: false,
+  modelAccessOff: false,
   resumeAt: null,
   ...over,
 });
@@ -66,6 +67,7 @@ describe('chipFor', () => {
     expect(label({ state: 'declined', declineReason: 'No reply was needed.' })).toBe(
       'Declined · No reply was needed.',
     );
+    expect(label({ state: 'failed', modelAccessOff: true })).toBe('Paused: model access off');
     expect(label({ state: 'running', pausedProvider: true })).toBe('Agent unavailable, retrying');
     expect(label({ state: 'queued', queuePosition: 1, resumeAt: '2026-12-11T00:05:00.000Z' })).toBe(
       'Paused · daily limit · resumes tomorrow',

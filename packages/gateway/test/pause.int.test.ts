@@ -113,4 +113,36 @@ describe('provider pause on /gateway/v1/chat/completions', () => {
       expect(env.provider.requests).toHaveLength(1);
     });
   });
+
+  it('the breaker is shared by the provider: after five failures a second run makes no provider request', async () => {
+    await scenario({ failStatus: 503 }, { pauseMaxSeconds: 1 }, async (env) => {
+      const first = await claimedRun(env.t.db);
+      expect((await post(env.url, first.token)).status).toBe(503);
+      expect(env.provider.requests).toHaveLength(5);
+      const second = await claimedRun(env.t.db);
+      expect((await post(env.url, second.token)).status).toBe(503);
+      expect(env.provider.requests).toHaveLength(5);
+      const row = await env.t.db
+        .selectFrom('run')
+        .select(['state', 'error'])
+        .where('id', '=', second.runId)
+        .executeTakeFirstOrThrow();
+      expect(row).toEqual({ state: 'failed', error: 'provider_unavailable' });
+    });
+  });
+
+  it('after a client abort mid-stream the server closes within 1.5 s', async () => {
+    await scenario({ answers: ['a b c d e f g h'], chunkDelayMs: 300 }, {}, async (env) => {
+      const run = await claimedRun(env.t.db);
+      const abort = new AbortController();
+      const res = await post(env.url, run.token, abort.signal);
+      await res.body?.getReader().read();
+      abort.abort();
+      const closed = await Promise.race([
+        env.web.close().then(() => 'closed'),
+        new Promise((r) => setTimeout(() => r('open'), 1500)),
+      ]);
+      expect(closed).toBe('closed');
+    });
+  });
 });

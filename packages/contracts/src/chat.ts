@@ -63,6 +63,8 @@ export const ReplyRequestDto = z.object({
   declineReason: z.string().nullable(),
   /** True while the request's run is `paused_provider` (provider outage, retrying). */
   pausedProvider: z.boolean(),
+  /** A `failed` request whose run was refused by the kill switch (`Paused: model access off`). */
+  modelAccessOff: z.boolean(),
   /** A `queued` request stopped by a daily ceiling starts again at this time (DN-12). */
   resumeAt: IsoTimestamp.nullable(),
 });

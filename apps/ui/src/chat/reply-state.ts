@@ -30,6 +30,7 @@ function labelFor(request: ReplyRequestDto): string {
     if (request.resumeAt) return 'Paused · daily limit · resumes tomorrow';
     return request.queuePosition ? `${base} · #${request.queuePosition}` : base;
   }
+  if (request.state === 'failed' && request.modelAccessOff) return 'Paused: model access off';
   if (request.state === 'running' && request.pausedProvider) return 'Agent unavailable, retrying';
   if (request.state === 'declined' && request.declineReason)
     return `${base} · ${request.declineReason}`;
