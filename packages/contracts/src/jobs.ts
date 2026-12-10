@@ -8,6 +8,7 @@ export type JobLane = z.infer<typeof JobLane>;
 export const JOB_LANE_OF_KIND = {
   'run.start': 'worker',
   'run.watchdog': 'worker',
+  'reply_request.resume': 'worker',
   'attempt.lease_expiry': 'worker',
   'handoff.expiry': 'worker',
   'judgment.evaluate': 'worker',

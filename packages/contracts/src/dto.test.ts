@@ -77,6 +77,6 @@ describe('job kinds', () => {
   it('include noop on the worker lane and the 04 kinds', () => {
     expect(JOB_LANE_OF_KIND.noop).toBe('worker');
     expect(JOB_LANE_OF_KIND['action.reconcile']).toBe('web');
-    expect(JobKind.options).toHaveLength(9);
+    expect(JobKind.options).toHaveLength(10);
   });
 });

@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import { createWorkspaceCommand } from './create-workspace.js';
 import { inviteAdminCommand } from './invite-admin.js';
 import { resetLinkCommand } from './reset-link.js';
+import { opsJobsCommand, opsStatusCommand } from './ops.js';
 import { migrateCommand } from './migrate.js';
 import { spendSetCommand } from './spend-set.js';
 import type { CliCommand, CliIo } from './util.js';
@@ -14,7 +15,9 @@ const USAGE = `Usage: koinos <command>
   create-workspace --name <name>
   invite-admin --workspace <id> --email <email>
   reset-link --workspace <id> --email <email>
-  spend set --scope <global|ws:<id>> --usd <amount>`;
+  spend set --scope <global|ws:<id>> --usd <amount>
+  ops status
+  ops jobs [--retry <job id>]`;
 
 const COMMANDS: Record<string, CliCommand> = {
   migrate: migrateCommand,
@@ -22,6 +25,8 @@ const COMMANDS: Record<string, CliCommand> = {
   'invite-admin': inviteAdminCommand,
   'reset-link': resetLinkCommand,
   'spend set': spendSetCommand,
+  'ops status': opsStatusCommand,
+  'ops jobs': opsJobsCommand,
 };
 
 /** Runs one command and returns the process exit code. */
@@ -45,6 +50,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
         email: { type: 'string' },
         scope: { type: 'string' },
         usd: { type: 'string' },
+        retry: { type: 'string' },
       },
       strict: true,
     });

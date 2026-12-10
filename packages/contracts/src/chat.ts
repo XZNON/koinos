@@ -57,6 +57,16 @@ export const ReplyRequestDto = z.object({
   askCount: z.number().int().nonnegative(),
   state: ReplyRequestState,
   createdAt: IsoTimestamp,
+  /** 1-based place among the agent's queued requests in the room; null unless `queued`. */
+  queuePosition: z.number().int().positive().nullable(),
+  /** Why the request was `declined`; null otherwise. */
+  declineReason: z.string().nullable(),
+  /** True while the request's run is `paused_provider` (provider outage, retrying). */
+  pausedProvider: z.boolean(),
+  /** A `failed` request whose run was refused by the kill switch (`Paused: model access off`). */
+  modelAccessOff: z.boolean(),
+  /** A `queued` request stopped by a daily ceiling starts again at this time (DN-12). */
+  resumeAt: IsoTimestamp.nullable(),
 });
 export type ReplyRequestDto = z.infer<typeof ReplyRequestDto>;
 

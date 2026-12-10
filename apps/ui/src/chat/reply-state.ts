@@ -12,9 +12,8 @@ export interface Chip {
 }
 
 /**
- * Chip wording of 10 §4.2. The DTO carries no queue position, decline reason or pause state, so
- * `Queued` has no `#n` and `Declined` has no reason until a later slice adds them; nothing is
- * invented in their place.
+ * Chip wording of 10 §4.2. `Queued` shows `#n`, `Declined` its reason, and the two pause states
+ * (provider outage, daily limit) come from the DTO; a field the server did not send shows nothing.
  */
 const LABELS: Record<ReplyRequestState, string> = {
   queued: 'Queued',
@@ -25,6 +24,19 @@ const LABELS: Record<ReplyRequestState, string> = {
   cancelled: 'Cancelled',
 };
 
+function labelFor(request: ReplyRequestDto): string {
+  const base = LABELS[request.state];
+  if (request.state === 'queued') {
+    if (request.resumeAt) return 'Paused · daily limit · resumes tomorrow';
+    return request.queuePosition ? `${base} · #${request.queuePosition}` : base;
+  }
+  if (request.state === 'failed' && request.modelAccessOff) return 'Paused: model access off';
+  if (request.state === 'running' && request.pausedProvider) return 'Agent unavailable, retrying';
+  if (request.state === 'declined' && request.declineReason)
+    return `${base} · ${request.declineReason}`;
+  return base;
+}
+
 /** The chip for one reply request; `viewerId` gates the actions to the requester (06). */
 export function chipFor(request: ReplyRequestDto, viewerId: string): Chip {
   const mine = request.requestedBy === viewerId;
@@ -32,7 +44,7 @@ export function chipFor(request: ReplyRequestDto, viewerId: string): Chip {
   if (mine && request.state === 'queued') actions.push('cancel');
   if (mine && request.state === 'failed') actions.push('retry');
   return {
-    label: LABELS[request.state],
+    label: labelFor(request),
     linksToAnswer: request.state === 'answered',
     actions,
   };

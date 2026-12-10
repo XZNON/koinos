@@ -3,4 +3,10 @@
 import { NOTIFICATION_OPS } from './notifications.js';
 import { PLACES_OPS } from './places.js';
 
-export const AUTHZ_OPS = ['room.read', 'room.post', ...PLACES_OPS, ...NOTIFICATION_OPS] as const;
+export const AUTHZ_OPS = [
+  'room.read',
+  'room.post',
+  'ops.read',
+  ...PLACES_OPS,
+  ...NOTIFICATION_OPS,
+] as const;

@@ -23,6 +23,11 @@ const request = (
   readOnly: false,
   askCount: 0,
   createdAt: '2026-12-10T10:00:00.000Z',
+  queuePosition: null,
+  declineReason: null,
+  pausedProvider: false,
+  modelAccessOff: false,
+  resumeAt: null,
   ...over,
 });
 const id = (n: number) => `018f0000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -54,6 +59,24 @@ describe('chipFor', () => {
       expect([chip.label, chip.actions]).toEqual(expected[s]);
     },
   );
+
+  it('shows the queue position, the decline reason and the pause states, and invents nothing', () => {
+    const label = (o: Partial<ReplyRequestDto> & { state: ReplyRequestDto['state'] }) =>
+      chipFor(request({ id: id(1), ...o }), ME).label;
+    expect(label({ state: 'queued', queuePosition: 2 })).toBe('Queued · #2');
+    expect(label({ state: 'declined', declineReason: 'No reply was needed.' })).toBe(
+      'Declined · No reply was needed.',
+    );
+    expect(label({ state: 'failed', modelAccessOff: true })).toBe('Paused: model access off');
+    expect(label({ state: 'running', pausedProvider: true })).toBe('Agent unavailable, retrying');
+    expect(label({ state: 'queued', queuePosition: 1, resumeAt: '2026-12-11T00:05:00.000Z' })).toBe(
+      'Paused · daily limit · resumes tomorrow',
+    );
+    expect(
+      chipFor(request({ id: id(1), state: 'queued', resumeAt: '2026-12-11T00:05:00.000Z' }), ME)
+        .actions,
+    ).toEqual(['cancel']);
+  });
 
   it('covers every state of the contract', () => {
     expect(Object.keys(expected).sort()).toEqual([...ReplyRequestState.options].sort());

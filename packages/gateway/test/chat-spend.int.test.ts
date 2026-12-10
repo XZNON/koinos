@@ -49,6 +49,7 @@ async function withApp(
   });
   const web = await startWebApp(t, {
     models: fakeModels(provider),
+    gateway: { pauseMaxSeconds: 0 },
     spend,
     logStream: new Writable({
       write(chunk, _enc, done) {
@@ -107,7 +108,7 @@ const spendRows = async (env: Env) => {
 };
 
 describe('spend on /gateway/v1/chat/completions', () => {
-  it('INV-28 workspace ceiling 0.01 USD: 429 spend_ceiling_reached {scope: workspace}, zero provider requests, run failed, token revoked, request failed, next call 401', async () => {
+  it('INV-28 workspace ceiling 0.01 USD: 429 spend_ceiling_reached {scope: workspace}, zero provider requests, run failed, token revoked, request queued for the next UTC day (DN-12), next call 401', async () => {
     await withApp({ ...roomy, workspaceCeilingMicrousd: 10_000 }, async (env) => {
       const run = await claimedRun(env.t.db);
       const res = await post(env, run.token);
@@ -123,10 +124,11 @@ describe('spend on /gateway/v1/chat/completions', () => {
       expect((await runRow(env, run)).token_revoked_at).not.toBeNull();
       const request = await env.t.db
         .selectFrom('reply_request')
-        .select('state')
+        .select(['state', 'resume_at'])
         .where('id', '=', run.requestId)
         .executeTakeFirstOrThrow();
-      expect(request.state).toBe('failed');
+      expect(request.state).toBe('queued');
+      expect(request.resume_at?.toISOString()).toMatch(/T00:05:00.000Z$/);
       expect((await post(env, run.token)).status).toBe(401);
       expect(env.provider.requests).toHaveLength(0);
     });

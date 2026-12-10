@@ -16,6 +16,8 @@ export interface RouteDeps {
   connectors: ConnectorRegistry;
   /** In-memory Forge tokens (09 §2.4). */
   tokenCache: TokenCache;
+  /** The model kill switch (`KOINOS_KILL_SWITCH`), shown by `/ops/summary`. */
+  killSwitch?: boolean;
 }
 
 export type RouteRegistrar = (app: FastifyInstance, deps: RouteDeps) => void;
