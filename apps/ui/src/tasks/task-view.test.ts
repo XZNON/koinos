@@ -2,8 +2,13 @@ import type { PrincipalRef, TaskDto, TaskSummaryDto } from '@koinos/contracts';
 import { describe, expect, it } from 'vitest';
 import { boardColumns, queuedLine, statusLabel, taskActions, waitingBanner } from './task-view.js';
 
-const person = (id: string, displayName: string): PrincipalRef =>
-  ({ id, kind: 'user', displayName, simulated: false, actsFor: null }) as PrincipalRef;
+const person = (id: string, displayName: string): PrincipalRef => ({
+  id,
+  kind: 'user',
+  displayName,
+  simulated: false,
+  actsFor: null,
+});
 const agent = person('a1', 'QA Agent');
 const base = {
   status: 'active',

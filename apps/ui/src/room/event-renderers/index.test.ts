@@ -62,8 +62,6 @@ describe('task.reported result card', () => {
     );
   });
   it('returns null for kinds without a renderer', () => {
-    expect(
-      renderEvent({ ...reportedEvent(), kind: 'message.created' } as EventDto, 'r1'),
-    ).toBeNull();
+    expect(renderEvent({ ...reportedEvent(), kind: 'message.created' }, 'r1')).toBeNull();
   });
 });
