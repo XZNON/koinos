@@ -47,7 +47,9 @@ test('byo agent: create a token, the agent claims a task, the page shows it acti
   const title = `Fix the footer ${run}`;
 
   await page.goto(inviteUrl);
-  await page.getByLabel('Display name').fill(`Admin ${run}`);
+  // An invitation that carries an email has no Display name field.
+  const displayName = page.getByLabel('Display name');
+  if (await displayName.count()) await displayName.fill(`Admin ${run}`);
   await page.getByLabel(/Password/).fill(password);
   await page.getByRole('button', { name: 'Create account and join' }).click();
   await expect(page).toHaveURL(/\/home$/);
