@@ -6,6 +6,7 @@ import { ApiError } from '../api/client.js';
 import { useApiClient } from '../api/context.js';
 import { useExternalLink } from '../lib/open-external.js';
 import { isForge } from '../lib/runtime.js';
+import { PatSection } from '../settings/PatSection.js';
 
 function LinkOpener({ url }: { url: string }) {
   const link = useExternalLink(url);
@@ -77,16 +78,13 @@ function UseOutsideJira() {
   );
 }
 
-/** Settings (10 §2). S11 appends personal access tokens; the Forge section is this slice's. */
+/** Settings (10 §2): personal access tokens (S11) and, in Forge, linking an outside account. */
 export function Settings() {
   return (
     <div className="p-6">
       <h1 className="text-xl font-semibold">Settings</h1>
-      {isForge ? (
-        <UseOutsideJira />
-      ) : (
-        <p className="mt-2 text-sm text-gray-600">Nothing to set yet.</p>
-      )}
+      {isForge && <UseOutsideJira />}
+      <PatSection />
     </div>
   );
 }

@@ -1,19 +1,27 @@
-import { authenticateBearer, handleMcpRequest, RunRateLimiter } from '@koinos/mcp';
+import {
+  authenticateBearer,
+  handleMcpRequest,
+  handlePatMcpRequest,
+  PAT_CALLS_PER_MINUTE,
+  RunRateLimiter,
+} from '@koinos/mcp';
 import type { ConnectorRegistry } from '@koinos/core';
 import type { Db } from '@koinos/db';
 import type { FastifyInstance } from 'fastify';
 import { envelope } from '../errors.js';
 
 /**
- * `POST /mcp` (07): Streamable HTTP, stateless, JSON responses. The bearer is a run token; a
- * missing, unknown, revoked or ended token is 401 before any JSON-RPC handling (INV-01, INV-30).
- * Registered outside `/api/v1`: no cookie, CSRF or per-principal limiter applies.
+ * `POST /mcp` (07): Streamable HTTP, stateless, JSON responses. The bearer is a run token (`kr_`) or
+ * a personal access token (`kp_`); a missing, unknown, revoked, expired or ended token is 401 before
+ * any JSON-RPC handling (INV-01, INV-30). Registered outside `/api/v1`: no cookie, CSRF or
+ * per-principal limiter applies.
  */
 export function mcpRoutes(
   app: FastifyInstance,
   deps: { db: Db; connectors?: ConnectorRegistry },
 ): void {
   const limiter = new RunRateLimiter();
+  const patLimiter = new RunRateLimiter(Date.now, PAT_CALLS_PER_MINUTE);
   app.post('/mcp', async (req, reply) => {
     const auth = await authenticateBearer(deps.db, req.headers.authorization);
     if (!auth) {
@@ -24,6 +32,22 @@ export function mcpRoutes(
     }
     reply.hijack();
     try {
+      if (auth.kind === 'pat') {
+        await handlePatMcpRequest(
+          {
+            db: deps.db,
+            limiter: patLimiter,
+            log: (entry) => {
+              req.log.info(entry, 'mcp call');
+            },
+          },
+          auth.pat,
+          req.raw,
+          reply.raw,
+          req.body,
+        );
+        return;
+      }
       await handleMcpRequest(
         {
           db: deps.db,
@@ -33,7 +57,7 @@ export function mcpRoutes(
             req.log.info(entry, 'mcp call');
           },
         },
-        auth,
+        auth.run,
         req.raw,
         reply.raw,
         req.body,

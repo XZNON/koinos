@@ -256,6 +256,9 @@ CREATE TABLE judgment (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid N
 ALTER TABLE judgment ADD COLUMN room_id uuid REFERENCES room, ADD COLUMN dismissed_at timestamptz, ADD COLUMN dismissed_by uuid;
 CREATE INDEX judgment_room_day_idx ON judgment (room_id, created_at);
 CREATE INDEX judgment_subject_idx ON judgment (subject_kind, subject_id);
+-- S11a (migration 0009, additive): one external_agent per person and case-insensitive name; the index behind GET /tokens.
+CREATE UNIQUE INDEX principal_external_agent_name_uq ON principal (workspace_id, acts_for_principal_id, lower(display_name)) WHERE kind = 'external_agent';
+CREATE INDEX personal_access_token_user_idx ON personal_access_token (workspace_id, user_principal_id);
 -- Daily spend ceilings: scope 'ws:<uuid>' per workspace and 'global' per installation. A reservation cannot pass the ceiling:
 -- the reserve is a conditional UPDATE (reserved + spent + estimate <= ceiling), not a CHECK, because a settled call may cost
 -- more than its estimate; the next reservation is then refused (ruling 3 on #23).
