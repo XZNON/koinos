@@ -36,3 +36,5 @@ People (S2b): `POST|GET /invitations`, `DELETE /invitations/:id` (member and `pa
 
 Spend (S4a): `/gateway/v1/chat/completions` reserves against `spend_day` and the run budget before the provider and settles after (`KOINOS_WORKSPACE_DAILY_CEILING_USD`, `KOINOS_GLOBAL_DAILY_CEILING_USD`, `KOINOS_RUN_BUDGET_USD`, `KOINOS_KILL_SWITCH`). Boot releases the current day's reservations. CLI `spend set --scope <global|ws:<id>> --usd <n>` sets today's ceiling.
 Routes of S6a: `artifacts.ts` (`/rooms/:id/artifacts`, `/artifacts/*`) and `actions.ts` (`/actions/*`: get, approve, cancel; confirm arrives with S6b).
+
+Decisions and holds (S9a): `routes/decisions.ts` (`GET /rooms/:id/decisions`, `POST /rooms/:id/decisions`, `GET /decisions/:id`, `POST /decision-revisions/:id/approve|reject|withdraw`) and `routes/holds.ts` (`POST /actions/:id/holds`, `POST /holds/:id/mark-ready|backup-clear|override-stale`). All are role-gated: no `controlGeneration`, no real principal needed.

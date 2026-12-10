@@ -63,7 +63,15 @@ async function resolveSources(
       .selectFrom('decision_revision as r')
       .innerJoin('decision as d', 'd.id', 'r.decision_id')
       .innerJoin('room as dr', 'dr.id', 'd.room_id')
-      .select(['r.id', 'r.decision_id', 'r.rev_no', 'd.room_id', 'd.release_scope', 'dr.house_id'])
+      .select([
+        'r.id',
+        'r.decision_id',
+        'r.rev_no',
+        'r.status',
+        'd.room_id',
+        'd.release_scope',
+        'dr.house_id',
+      ])
       .where('d.workspace_id', '=', workspaceId)
       .where('r.id', 'in', all)
       .execute();
@@ -72,6 +80,7 @@ async function resolveSources(
       const r = rows.find((x) => x.id === id);
       const readable =
         r &&
+        (r.status === 'approved' || r.status === 'superseded') &&
         (r.room_id === roomId ||
           (r.release_scope === 'house' && room.house_id !== null && r.house_id === room.house_id));
       if (!readable) throw notFound();

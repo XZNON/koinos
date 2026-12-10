@@ -684,6 +684,16 @@ describe('INV-14 holds', () => {
   });
 });
 
+describe('ruling 4 declared revisions', () => {
+  it('a declared proposed revision is not_found; an approved one is readable', async () => {
+    const r = await decisionRooms(t.db);
+    const v1 = await decide(r, 'api', 'v1', 0);
+    await expect(draft(r, [v1.id])).rejects.toMatchObject({ code: 'not_found' });
+    await approve(r, v1.id, 0);
+    await expect(draft(r, [v1.id])).resolves.toBeDefined();
+  });
+});
+
 describe('decision readers (I-1)', () => {
   it('the room list includes house-scope heads; a House-only grant holder reads a head but not proposals; a room-scope decision is 404', async () => {
     const r = await decisionRooms(t.db);
