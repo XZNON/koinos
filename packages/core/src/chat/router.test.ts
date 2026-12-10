@@ -70,7 +70,7 @@ describe('route', () => {
 
   it('INV-09 R2 addressedIds activate each named member or the master, deduplicated', () => {
     const out = route(msg({ addressedIds: [AGENT, MASTER, AGENT] }), sharedRoom());
-    expect(out.map((a) => a.agentId)).toEqual([AGENT, MASTER]);
+    expect(out.map((a) => ('agentId' in a ? a.agentId : ''))).toEqual([AGENT, MASTER]);
   });
 
   it('INV-10 a message by someone who is not the controller is read-only', () => {
@@ -82,7 +82,7 @@ describe('route', () => {
 
   it('INV-09 R2 replyToId to an agent’s message adds that agent', () => {
     const out = route(msg({ replyToAuthor: { id: AGENT, kind: 'agent' } }), sharedRoom());
-    expect(out.map((a) => a.agentId)).toEqual([AGENT]);
+    expect(out.map((a) => ('agentId' in a ? a.agentId : ''))).toEqual([AGENT]);
   });
 
   it('INV-09 more than 3 agents → validation_failed', () => {
@@ -110,6 +110,63 @@ describe('route', () => {
 
   it('INV-09 a thread reply with no waiting task activates nobody', () => {
     expect(route(msg({ threadRootId: 'root-1' }), sharedRoom(), [])).toEqual([]);
+  });
+
+  describe('R3 (ruling 10 on #35)', () => {
+    const waiting = [{ id: 'task-1', waitingMessageId: 'q-1', waitingOnPrincipalId: PERSON }];
+
+    it('INV-09 a reply in the waiting thread by the person waited on wakes that task', () => {
+      expect(route(msg({ threadRootId: 'q-1' }), sharedRoom(), waiting)).toEqual([
+        { wakeTaskId: 'task-1' },
+      ]);
+    });
+
+    it('INV-09 R3 goes before R1 and R2: it wakes the task and nobody else', () => {
+      const out = route(
+        msg({
+          threadRootId: 'q-1',
+          addressedIds: [AGENT],
+          replyToAuthor: { id: AGENT, kind: 'agent' },
+        }),
+        sharedRoom(),
+        waiting,
+      );
+      expect(out).toEqual([{ wakeTaskId: 'task-1' }]);
+      const priv = sharedRoom({
+        kind: 'private',
+        members: [
+          { principalId: PERSON, kind: 'user' },
+          { principalId: AGENT, kind: 'agent' },
+        ],
+      });
+      expect(route(msg({ threadRootId: 'q-1' }), priv, waiting)).toEqual([
+        { wakeTaskId: 'task-1' },
+      ]);
+    });
+
+    it('INV-09 another person in the thread wakes nothing (R1/R2 still apply)', () => {
+      expect(route(msg({ authorId: 'other', threadRootId: 'q-1' }), sharedRoom(), waiting)).toEqual(
+        [],
+      );
+      expect(
+        route(
+          msg({ authorId: 'other', threadRootId: 'q-1', addressedIds: [AGENT] }),
+          sharedRoom(),
+          waiting,
+        ),
+      ).toEqual([{ agentId: AGENT, readOnly: true }]);
+    });
+
+    it('INV-08 an agent or system author never wakes a task', () => {
+      for (const authorKind of ['agent', 'external_agent', 'system'] as const) {
+        expect(route(msg({ authorKind, threadRootId: 'q-1' }), sharedRoom(), waiting)).toEqual([]);
+      }
+    });
+
+    it('INV-09 another thread, or no thread, wakes nothing', () => {
+      expect(route(msg({ threadRootId: 'q-2' }), sharedRoom(), waiting)).toEqual([]);
+      expect(route(msg(), sharedRoom(), waiting)).toEqual([]);
+    });
   });
 
   it('INV-09 route is pure: the same input gives the same output and takes no I/O port', () => {

@@ -146,6 +146,18 @@ export type CheckpointInput = z.infer<typeof CheckpointInput>;
 export const CheckpointOutput = z.object({ saved_at: z.string() });
 export type CheckpointOutput = z.infer<typeof CheckpointOutput>;
 
+/** 07 `request_input`: ask one person a question and wait for the reply in its thread. */
+export const RequestInputInput = z
+  .object({
+    person_id: z.string().uuid(),
+    question: z.string().trim().min(1).max(20_000),
+  })
+  .strict();
+export type RequestInputInput = z.infer<typeof RequestInputInput>;
+
+export const RequestInputOutput = z.object({ message_id: z.string().uuid() });
+export type RequestInputOutput = z.infer<typeof RequestInputOutput>;
+
 /** 07 `direct_task`: the room master stops or restarts a task of its room. */
 export const DirectTaskInput = z
   .object({

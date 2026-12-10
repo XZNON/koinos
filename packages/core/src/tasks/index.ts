@@ -42,3 +42,4 @@ export { bridgeDelegate, bridgeReport } from './delegate.js';
 export { reportTaskCommand, acceptResultCommand, requestRevisionCommand } from './review.js';
 export { addDependencyCommand, removeDependencyCommand } from './dependencies.js';
 export { linkJiraCommand, unlinkJiraCommand } from './jira-link.js';
+export { bridgeRequestInput, lockWaitingTasks, wakeWaitingTask } from './request-input.js';

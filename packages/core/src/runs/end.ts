@@ -1,6 +1,6 @@
 import type { RunError } from '@koinos/contracts';
 import { enqueue, withTx, type DB, type Db, type Tx } from '@koinos/db';
-import type { Selectable } from 'kysely';
+import { sql, type Selectable } from 'kysely';
 import { emitReplyRequestEvent, refreshQueuedPositions } from '../chat/reply-requests.js';
 import { appendEvent } from '../feed/append.js';
 import { finishAttempt, parkOnOpenWork } from '../tasks/attempt-end.js';
@@ -34,6 +34,22 @@ export function nextUtcResume(now: Date): Date {
 }
 
 const LIVE = ['queued', 'starting', 'running', 'paused_provider'];
+
+/**
+ * True when this run called `request_input` (its `wait` event names the run). The person may have
+ * replied before the run exited, so the task is already `active` again; the run still completed.
+ */
+async function askedForInput(tx: Tx, taskId: string, runId: string): Promise<boolean> {
+  const found = await tx
+    .selectFrom('event')
+    .select('id')
+    .where('kind', '=', 'task.status_changed')
+    .where('subject_id', '=', taskId)
+    .where(sql<boolean>`payload @> ${JSON.stringify({ event: 'wait', runId })}::jsonb`)
+    .limit(1)
+    .executeTakeFirst();
+  return found !== undefined;
+}
 
 /**
  * Ends a run (08 §3 step 6) in the caller's transaction. The token is revoked in the same
@@ -75,7 +91,8 @@ export async function endRunInTx(tx: Tx, input: EndRunInput): Promise<boolean> {
     attempt.attempt_no === attemptTask.current_attempt_no &&
     (attempt.state === 'starting' || attempt.state === 'running') &&
     (await openDependencyCount(tx, attemptTask.id)) + (await openChildCount(tx, attemptTask.id)) ===
-      0
+      0 &&
+    !(await askedForInput(tx, attemptTask.id, run.id))
   ) {
     outcome = 'failed';
     error = 'no_result';
