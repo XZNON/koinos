@@ -17,6 +17,7 @@ const session = {
   homeRoomId: ID,
   workspaces: [workspace],
   personaSwitchAvailable: false,
+  demoSetupAvailable: false,
 };
 
 function setup(status: number, body?: unknown) {

@@ -62,7 +62,7 @@ export const authRoutes: RouteRegistrar = (zodApp, deps) => {
         principalId: chosen.id,
       });
       setSessionCookie(reply, deps, token);
-      return buildSessionDto(db, account.id, await loadActor(db, chosen.id));
+      return buildSessionDto(db, account.id, await loadActor(db, chosen.id), deps.demoAllowed);
     },
   );
 
@@ -75,7 +75,7 @@ export const authRoutes: RouteRegistrar = (zodApp, deps) => {
   app.get('/auth/session', { config: { auth: 'either' } }, async (req) => {
     const auth = requireAuth(req);
     // Under FIT there is no standalone account: the session lists this installation's workspace only.
-    return buildSessionDto(db, auth.session?.userAccountId ?? null, auth.actor);
+    return buildSessionDto(db, auth.session?.userAccountId ?? null, auth.actor, deps.demoAllowed);
   });
 
   app.post(
@@ -101,7 +101,12 @@ export const authRoutes: RouteRegistrar = (zodApp, deps) => {
         })
         .where('token_hash', '=', session.tokenHash)
         .execute();
-      return buildSessionDto(db, session.userAccountId, await loadActor(db, principal.id));
+      return buildSessionDto(
+        db,
+        session.userAccountId,
+        await loadActor(db, principal.id),
+        deps.demoAllowed,
+      );
     },
   );
 };

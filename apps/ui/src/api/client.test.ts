@@ -13,6 +13,7 @@ const session = {
   homeRoomId: ID,
   workspaces: [workspace],
   personaSwitchAvailable: false,
+  demoSetupAvailable: false,
 };
 const message = {
   id: ID,

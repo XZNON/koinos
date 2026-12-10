@@ -1,5 +1,5 @@
-import type { ConnectorAuth, FitClaims } from '@koinos/contracts';
-import type { Actor } from '@koinos/core';
+import { Uuid, type ConnectorAuth, type FitClaims } from '@koinos/contracts';
+import { assertPersonaTarget, isKoinosError, resetPersonaSession, type Actor } from '@koinos/core';
 import type { Db } from '@koinos/db';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { SESSION_COOKIE, SESSION_TTL_MS, cookieOptions, resolveSession } from '../auth/sessions.js';
@@ -91,11 +91,73 @@ export interface AuthPluginOptions {
   publicOrigin: string;
   cookieSecure: boolean;
   limiters: Limiters;
+  db: Db;
+  /** `KOINOS_DEMO_MODE_ALLOWED` (INV-29). */
+  demoModeAllowed: boolean;
 }
 
 function emailOf(req: FastifyRequest): string | null {
   const body = req.body as { email?: unknown } | undefined | null;
   return body && typeof body.email === 'string' ? body.email.trim().toLowerCase() : null;
+}
+
+/**
+ * Step 3, persona (06 Persona, INV-29): every request that acts as a persona is re-checked against
+ * the flags, the real person's admin right and the target. Cookie: the persona comes from the
+ * session only and `X-Koinos-Act-As` is ignored; a failed re-check resets the session to the real
+ * person and answers 404. FIT: the header names the persona; `realPrincipalId` stays the person.
+ */
+async function applyPersona(
+  opts: AuthPluginOptions,
+  result: AuthResult,
+  header: string | string[] | undefined,
+): Promise<AuthResult> {
+  const { actor } = result;
+  if (result.via === 'cookie') {
+    if (actor.principalId === actor.realPrincipalId || !result.session) return result;
+    try {
+      await assertPersonaTarget(opts.db, {
+        workspaceId: actor.workspaceId,
+        realPrincipalId: actor.realPrincipalId,
+        targetPrincipalId: actor.principalId,
+        envAllowed: opts.demoModeAllowed,
+      });
+    } catch (err) {
+      if (!isKoinosError(err) || err.code !== 'not_found') throw err;
+      await resetPersonaSession(opts.db, {
+        tokenHash: result.session.tokenHash,
+        workspaceId: actor.workspaceId,
+        realPrincipalId: actor.realPrincipalId,
+        personaId: actor.principalId,
+      });
+      throw new HttpError('not_found', 'Not found');
+    }
+    return result;
+  }
+  if (header === undefined) return result;
+  const parsed = typeof header === 'string' ? Uuid.safeParse(header) : null;
+  if (!parsed?.success) throw new HttpError('not_found', 'Not found');
+  try {
+    const target = await assertPersonaTarget(opts.db, {
+      workspaceId: actor.workspaceId,
+      realPrincipalId: actor.realPrincipalId,
+      targetPrincipalId: parsed.data,
+      envAllowed: opts.demoModeAllowed,
+    });
+    return {
+      ...result,
+      actor: {
+        ...actor,
+        principalId: target.principalId,
+        kind: target.kind,
+        isAdmin: target.isAdmin,
+      },
+    };
+  } catch (err) {
+    if (isKoinosError(err) && err.code === 'not_found')
+      throw new HttpError('not_found', 'Not found');
+    throw err;
+  }
 }
 
 /**
@@ -128,10 +190,7 @@ export function registerAuth(app: FastifyInstance, opts: AuthPluginOptions): voi
         if (mode === 'cookie' || mode === 'either') result = await opts.authenticators.cookie(req);
       }
       if (!result) throw new HttpError('unauthenticated', 'Sign in to continue');
-      // Personas need demo mode (INV-29), which arrives with S13; until then the header is never valid.
-      if (result.via === 'fit' && req.headers['x-koinos-act-as'] !== undefined) {
-        throw new HttpError('not_found', 'Not found');
-      }
+      result = await applyPersona(opts, result, req.headers['x-koinos-act-as']);
     }
     req.auth = result;
     // The server-side expiry slid, so slide the browser's copy too (DN-7); same flags as sign-in.

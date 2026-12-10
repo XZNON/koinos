@@ -102,6 +102,19 @@ export async function resolveSession(
   };
 }
 
+/** Points a session at the principal it acts as; the signed-in person stays `principal_id` (06 Persona). */
+export async function setActingPrincipal(
+  db: Db,
+  tokenHash: Buffer,
+  actingPrincipalId: string,
+): Promise<void> {
+  await db
+    .updateTable('auth_session')
+    .set({ acting_principal_id: actingPrincipalId })
+    .where('token_hash', '=', tokenHash)
+    .execute();
+}
+
 export async function deleteSession(db: Db, tokenHash: Buffer): Promise<void> {
   await db.deleteFrom('auth_session').where('token_hash', '=', tokenHash).execute();
 }

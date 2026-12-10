@@ -1,5 +1,5 @@
 import { WorkspaceOrigin, type SessionDto, type WorkspaceDto } from '@koinos/contracts';
-import { KoinosError, principalRefs, type Actor } from '@koinos/core';
+import { KoinosError, demoAvailability, principalRefs, type Actor } from '@koinos/core';
 import type { Db } from '@koinos/db';
 
 /** Builds `SessionDto` for the signed-in account and the actor of its session. */
@@ -7,6 +7,7 @@ export async function buildSessionDto(
   db: Db,
   userAccountId: string | null,
   actor: Actor,
+  demoModeAllowed: boolean,
 ): Promise<SessionDto> {
   const memberships = await db
     .selectFrom('principal as p')
@@ -46,6 +47,12 @@ export async function buildSessionDto(
     .executeTakeFirst();
   if (!home) throw new KoinosError('internal', 'Home room is missing');
 
+  const demo = await demoAvailability(db, {
+    workspaceId: actor.workspaceId,
+    realPrincipalId: actor.realPrincipalId,
+    envAllowed: demoModeAllowed,
+  });
+
   return {
     actor: actorRef,
     realPrincipal: realRef,
@@ -53,7 +60,8 @@ export async function buildSessionDto(
     isAdmin: actor.isAdmin,
     homeRoomId: home.id,
     workspaces,
-    // Persona switching is demo mode (S13).
-    personaSwitchAvailable: false,
+    // Both follow the signed-in person, never the persona (INV-29).
+    personaSwitchAvailable: demo.personaSwitch,
+    demoSetupAvailable: demo.setup,
   };
 }
