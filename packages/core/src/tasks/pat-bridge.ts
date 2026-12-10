@@ -39,11 +39,11 @@ async function withLateResult<T>(
     return await run();
   } catch (err) {
     if (isKoinosError(err) && err.code === 'fenced') {
-      const { command_key: _key, ...args } = input;
+      const { command_key, ...args } = input;
       await recordPatLateResult(db, auth, {
         taskId: input.task_id,
         attemptNo: input.attempt_no,
-        commandKey: input.command_key,
+        commandKey: command_key,
         tool,
         args,
       });
@@ -60,12 +60,12 @@ export function patCheckpoint(
   now: Date,
 ): Promise<CheckpointOutput> {
   return withLateResult(db, auth, 'checkpoint', input, async () => {
-    const { command_key: _k, task_id, attempt_no, ...fields } = input;
+    const { command_key, task_id, attempt_no, ...fields } = input;
     const result = await runCommand<CheckpointOutput>(
       db,
       {
         principalId: auth.agent.principalId,
-        commandKey: input.command_key,
+        commandKey: command_key,
         routeId: 'mcp pat checkpoint',
         authorize: async (d) => {
           await authorizePatTask(d, auth, task_id);
@@ -113,12 +113,12 @@ export function patReport(
   now: Date,
 ): Promise<ReportOutput> {
   return withLateResult(db, auth, 'report', input, async () => {
-    const { command_key: _k, task_id, attempt_no, ...fields } = input;
+    const { command_key, task_id, attempt_no, ...fields } = input;
     const result = await runCommand<ReportOutput>(
       db,
       {
         principalId: auth.agent.principalId,
-        commandKey: input.command_key,
+        commandKey: command_key,
         routeId: 'mcp pat report',
         authorize: async (d) => {
           await authorizePatTask(d, auth, task_id);
@@ -164,12 +164,12 @@ export function patRequestInput(
   now: Date,
 ): Promise<RequestInputOutput> {
   return withLateResult(db, auth, 'request_input', input, async () => {
-    const { command_key: _k, task_id, attempt_no, ...fields } = input;
+    const { command_key, task_id, attempt_no, ...fields } = input;
     const result = await runCommand<RequestInputOutput>(
       db,
       {
         principalId: auth.agent.principalId,
-        commandKey: input.command_key,
+        commandKey: command_key,
         routeId: 'mcp pat request_input',
         authorize: async (d) => {
           await authorizePatTask(d, auth, task_id);
