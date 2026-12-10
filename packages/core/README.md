@@ -16,3 +16,7 @@ Errors are `KoinosError` with a 06 error code. Tests: `*.test.ts` unit, `*.int.t
 - `src/forge/account-links.ts`, `link-attempts.ts`, `crockford.ts`: `createAccountLink` (FIT person; 8-character Crockford code, hash stored, 10 minutes, receipt without the code) and `acceptAccountLink` (registered as `account_link` in `invitation-kinds`; the code binds only its target principal); five wrong codes per account per hour in memory. `jira-issues.ts`: `readJiraIssue`, one synchronous read under the viewer's credential, touching no row but the installation lookup (DN-11). `src/connectors/registry.ts`: the `Connector` port and `ConnectorRegistry`; core never imports `packages/connectors`.
 
 S2b: `places/invitation-admin.ts` (create, list, revoke; reset-link helper), `invitation-kinds/password-reset.ts` (registered; `account_link` stays S3c), `places/home.ts`, `notifications/read.ts` and `open.ts`, and `authz/ops/notifications.ts` (`notification.open`, append-only `SUBJECT_CHECKS`, deny by default).
+
+## sends (S6a)
+
+`src/sends/`: drafts with guarded revisions, effective sources, actions, approvals bound to revision, target and audience, and the atomic dispatch claim (no connector calls; S6b adds them). Seams: `placeSourceHolds` (S9, S10), `registerDispatchEndHook` (S8), `retireActiveApprovals` (S8, S9).

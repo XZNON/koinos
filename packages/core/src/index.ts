@@ -153,6 +153,7 @@ export { acceptPasswordReset } from './places/invitation-kinds/password-reset.js
 export { listNotifications } from './notifications/read.js';
 export { openNotificationCommand } from './notifications/open.js';
 export { getHome } from './places/home.js';
+export * from './sends/index.js';
 export {
   NOTIFICATION_OPS,
   SUBJECT_CHECKS,

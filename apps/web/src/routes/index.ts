@@ -1,5 +1,7 @@
 // Append-only registry (11, shared-file rules): each slice adds its route file here.
 import { accountLinkRoutes } from './account-links.js';
+import { actionRoutes } from './actions.js';
+import { artifactRoutes } from './artifacts.js';
 import { authRoutes } from './auth.js';
 import { eventRoutes } from './events.js';
 import { invitationRoutes } from './invitations.js';
@@ -32,6 +34,8 @@ export const API_ROUTES: readonly RouteRegistrar[] = [
   jiraRoutes,
   notificationRoutes,
   homeRoutes,
+  artifactRoutes,
+  actionRoutes,
 ];
 
 export type { RouteDeps, RouteRegistrar } from './types.js';

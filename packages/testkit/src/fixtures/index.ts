@@ -9,5 +9,6 @@ export {
   type RoomWithMaster,
   type RoomWithMasterOptions,
 } from './room-with-master.js';
+export { sendRoom, type SendRoom, type SendRoomOptions } from './send-room.js';
 export { forgeInstallationPair, type ForgeInstallationFixture } from './forge-installation-pair.js';
 export { houseWith, twoWorkspaces, type HouseFixture, type TwoWorkspaces } from './places.js';

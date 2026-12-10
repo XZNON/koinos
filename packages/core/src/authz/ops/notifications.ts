@@ -19,7 +19,27 @@ export type SubjectCheck = (db: Db, actor: Actor, subject: NotificationSubject) 
  * Append-only registry (11, shared-file rules): subject kind to its check. S5, S6, S9 and S10
  * append their kinds. A kind without an entry falls back to `room.read` on the notification's room.
  */
-export const SUBJECT_CHECKS: Record<string, SubjectCheck> = {};
+export const SUBJECT_CHECKS: Record<string, SubjectCheck> = {
+  // S6: an action or a draft is readable through its room (INV-26); an `ask_only` member gets 404.
+  action: (db, actor, subject) => checkSendsSubject(db, actor, subject, 'action'),
+  artifact: (db, actor, subject) => checkSendsSubject(db, actor, subject, 'artifact'),
+};
+
+async function checkSendsSubject(
+  db: Db,
+  actor: Actor,
+  subject: NotificationSubject,
+  table: 'action' | 'artifact',
+): Promise<void> {
+  const row = await db
+    .selectFrom(table)
+    .select('room_id')
+    .where('id', '=', subject.subjectId)
+    .where('workspace_id', '=', actor.workspaceId)
+    .executeTakeFirst();
+  if (!row) throw new KoinosError('not_found', 'Not found');
+  await authorizeRoom(db, actor, row.room_id, 'room.read');
+}
 
 /** Denies by default: no registered check and no room is `not_found` (INV-26). */
 export async function checkNotificationOpen(
