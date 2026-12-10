@@ -118,11 +118,33 @@ async function endDispatch(tx: Tx, row: ActionRow, to: ActionState): Promise<voi
   });
 }
 
+/**
+ * Refreshes the claimant's stored confirm receipt (ruling 3, 06): a replay of the confirm key
+ * returns the action's current state, not the claim-time `dispatching` body. Matches the
+ * claimant's receipts whose stored body is this action in `dispatching` or `unknown`.
+ */
+export async function refreshConfirmReceipt(tx: Tx, row: ActionRow): Promise<void> {
+  if (!row.claimed_by) return;
+  const actor: Actor = {
+    principalId: row.claimed_by,
+    realPrincipalId: row.claimed_by,
+    workspaceId: row.workspace_id,
+    kind: 'user',
+    isAdmin: false,
+  };
+  const dto = await actionDto(tx, actor, row);
+  await tx
+    .updateTable('command_receipt')
+    .set({ result: JSON.stringify({ status: 200, body: dto }) })
+    .where('principal_id', '=', row.claimed_by)
+    .where(sql<boolean>`result->'body'->>'id' = ${row.id}`)
+    .where(sql<boolean>`result->'body'->>'state' in ('dispatching', 'unknown')`)
+    .execute();
+}
+
 export interface ApplyOutcomeInput {
   actionId: string;
   outcome: SendOutcome;
-  /** The confirm whose stored receipt body is refreshed with the final state (ruling 3). */
-  receipt?: { actor: Actor; commandKey: string };
 }
 
 /**
@@ -150,15 +172,7 @@ export function applySendOutcome(db: Db, input: ApplyOutcomeInput): Promise<Acti
     } else {
       result = await leaveDispatching(tx, row, input.outcome);
     }
-    if (input.receipt) {
-      const dto = await actionDto(tx, input.receipt.actor, result);
-      await tx
-        .updateTable('command_receipt')
-        .set({ result: JSON.stringify({ status: 200, body: dto }) })
-        .where('principal_id', '=', input.receipt.actor.principalId)
-        .where('command_key', '=', input.receipt.commandKey)
-        .execute();
-    }
+    await refreshConfirmReceipt(tx, result);
     return result;
   });
 }

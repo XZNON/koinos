@@ -65,7 +65,6 @@ export async function confirmSendCommand(
   const row = await applySendOutcome(db, {
     actionId,
     outcome,
-    receipt: { actor, commandKey: body.commandKey },
   });
   return { status: 200, body: await actionDto(db, actor, row), replayed: false };
 }

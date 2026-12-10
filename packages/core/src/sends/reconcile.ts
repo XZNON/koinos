@@ -15,7 +15,7 @@ import { authorizeRoom } from '../places/rooms.js';
 import { actionDto, type ActionRow } from './dto.js';
 import { assertRealPublisher } from './guards.js';
 import { loadActionRoom } from './load.js';
-import { lockAction, postedTransition } from './outcome.js';
+import { lockAction, postedTransition, refreshConfirmReceipt } from './outcome.js';
 
 export const CHECK_AGAIN_ROUTE_ID = 'POST /actions/:id/check-again';
 const RECONCILE_TIMEOUT_MS = 30_000;
@@ -100,7 +100,7 @@ export async function readReconcile(
  * (P0 resolved); `mismatch` and `not_found` store `discrepancy`; `read_failed` changes nothing. A
  * `retried` action records its receipt or discrepancy and keeps its state. Runs in `tx`.
  */
-export async function applyReconcileInTx(
+async function applyReconcileRow(
   tx: Tx,
   actionId: string,
   outcome: ReconcileOutcome,
@@ -128,6 +128,16 @@ export async function applyReconcileInTx(
       .returningAll()
       .executeTakeFirstOrThrow();
   }
+  return row;
+}
+
+export async function applyReconcileInTx(
+  tx: Tx,
+  actionId: string,
+  outcome: ReconcileOutcome,
+): Promise<ActionRow> {
+  const row = await applyReconcileRow(tx, actionId, outcome);
+  await refreshConfirmReceipt(tx, row);
   return row;
 }
 

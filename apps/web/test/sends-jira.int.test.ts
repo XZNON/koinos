@@ -3,7 +3,9 @@ import { ActionDto } from '@koinos/contracts';
 import {
   applySendOutcome,
   claimDispatch,
+  confirmClaimCommand,
   connectorRegistry,
+  EMPTY_CONNECTOR_REGISTRY,
   dispatchTimeout,
   registerDispatchEndHook,
   sweepDispatching,
@@ -20,6 +22,7 @@ import {
   type SendRoom,
 } from '@koinos/testkit';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { actionReconcile } from '../src/jobs/handlers/action-reconcile.js';
 import { WEB_HANDLERS } from '../src/jobs/handlers/index.js';
 import { startJobLoop } from '../src/jobs/loop.js';
 import { startForgeApp, userTokenFor, type ForgeTestApp } from './forge-helpers.js';
@@ -411,6 +414,46 @@ describe('unknown outcomes (INV-17, D19)', () => {
     await sweepDispatching(s.t.db, started);
     expect(await notes(x.action.id, 'action.unknown')).toHaveLength(1);
     expect(await jobs('action.reconcile', x.action.id)).toHaveLength(1);
+  });
+});
+
+describe('review fixes', () => {
+  it('ruling 3: a confirm replayed after dispatch_timeout or the boot sweep returns unknown', async () => {
+    for (const how of ['timeout', 'sweep'] as const) {
+      const x = await approved();
+      const body = confirmBody(x.approvalId);
+      const claimed = await confirmClaimCommand(s.t.db, pubActor(x), x.action.id, body, {
+        hasForgeUserToken: true,
+      });
+      expect(claimed.body.state).toBe('dispatching');
+      if (how === 'timeout') await dispatchTimeout(s.t.db, x.action.id);
+      else {
+        const claimedAt = (await row(x.action.id)).claimed_at!;
+        await sweepDispatching(s.t.db, new Date(claimedAt.getTime() + 1000));
+      }
+      const before = jira.posts();
+      const replay = await confirm(x, body);
+      expect(replay.status).toBe(200);
+      expect(replay.body).toMatchObject({ state: 'unknown' });
+      expect(jira.posts()).toBe(before);
+    }
+  });
+
+  it('ruling 10: a reconcile job with no usable context still queues n+1 while the action is unknown', async () => {
+    const x = await approved();
+    jira.dropReplyAfterCreate();
+    await confirm(x);
+    jira.dropReplyAfterCreate(false);
+    await actionReconcile(
+      {
+        payload: { action_id: x.action.id },
+        dedupe_key: `action.reconcile:${x.action.id}:0`,
+      } as never,
+      { db: s.t.db, registry: EMPTY_CONNECTOR_REGISTRY, cache: s.cache },
+    );
+    const keys = (await jobs('action.reconcile', x.action.id)).map((j) => j.dedupe_key);
+    expect(keys).toContain(`action.reconcile:${x.action.id}:1`);
+    expect((await row(x.action.id)).state).toBe('unknown');
   });
 });
 
