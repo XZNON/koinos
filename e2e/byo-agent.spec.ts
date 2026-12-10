@@ -136,9 +136,18 @@ test('byo agent: create a token, the agent claims a task, the page shows it acti
     await page.getByRole('button', { name: 'Assign' }).click();
     await expect(page.getByTestId('task-status')).toContainText('Offered');
     await page.goto('/inbox');
+    // The P2 offer notification is the only inbox item; its Open leads to the task.
     await page
-      .getByRole('link', { name: new RegExp(offered) })
-      .first()
+      .getByRole('listitem')
+      .filter({ hasText: 'P2' })
+      .getByRole('button', { name: 'Open' })
+      .click();
+    // Open leads to the room; the offered task is on its board.
+    await expect(page).toHaveURL(/\/rooms\//);
+    await page.goto(`${roomHref}?panel=tasks`);
+    await page
+      .getByRole('complementary', { name: 'Tasks' })
+      .getByRole('link', { name: offered })
       .click();
     await page.getByRole('button', { name: 'Decline', exact: true }).click();
     await expect(page.getByTestId('task-status')).toContainText('Unassigned');
