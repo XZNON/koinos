@@ -29,7 +29,12 @@ export async function resumeFrozenWork(tx: Tx, h: HandoffRow, by: By): Promise<v
   for (const task of await q.execute()) {
     if (await hasLiveAttempt(tx, task.id)) continue;
     if (task.status === 'recovering') await resumeAutomaticRestart(tx, task, who);
-    else if (await canStartAttempt(tx, { kind: 'task', id: task.id })) {
+    // An `active` task with no attempt yet had its start skipped; one whose attempt just ended in this
+    // transaction (the attempt-end hook settling) is about to move on, so it is left alone.
+    else if (
+      task.current_attempt_no === 0 &&
+      (await canStartAttempt(tx, { kind: 'task', id: task.id }))
+    ) {
       await activate(tx, task, 'accept', who);
     }
   }
