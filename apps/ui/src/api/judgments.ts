@@ -1,4 +1,3 @@
-import type { EventDto } from '@koinos/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import {
@@ -41,7 +40,7 @@ export function useJudgmentFeed(roomId: string): void {
       for (;;) {
         const page = await client.events(roomId, cursor, 500);
         queryClient.setQueryData<JudgmentState>(judgmentsKey(roomId), (old) =>
-          applyJudgmentEvents(old ?? EMPTY_JUDGMENTS, page.items as readonly EventDto[]),
+          applyJudgmentEvents(old ?? EMPTY_JUDGMENTS, page.items),
         );
         cursor = nextCursor(cursor, page.items);
         if (!page.hasMore) return;
