@@ -155,6 +155,7 @@ All jobs: claimed with `FOR UPDATE SKIP LOCKED`, `locked_until = now() + 60 s`, 
 | `run.watchdog` | worker | `{run_id}` | `run.watchdog:<run_id>` | reschedules itself | Wall clock (excluding pauses), stop confirmation retries, `unresolved` follow-up |
 | `attempt.lease_expiry` | worker | `{task_id, attempt_no}` | `lease:<task_id>:<attempt_no>` | default | `renew_lease` moves `run_at`; if `lease_expires_at ≤ now()` and attempt live → `ended(fenced)`, task → `unassigned`, P1 to owner (INV-21) |
 | `handoff.expiry` | worker | `{handoff_id, which: offer\|lease}` | `handoff:<id>:<which>` | default | Offer → `expired`; lease → `expired`, controller = owner, generation + 1 |
+| `handoff.resume` | worker | `{taskId}` | `handoff.resume:<handoff>:<task>` | default | Retries the automatic restart or first start of a task a settling transfer could not lock (task before room); no-op when the gate is closed or nothing is owed |
 | `judgment.evaluate` | worker | `{op, subject_kind, subject_id}` | `judgment:<op>:<subject_id>:<version>` | 1 attempt | §6 |
 | `notification.expire` | worker | `{notification_id}` | `notification.expire:<id>` | default | `created`/`seen` → `expired`; never P0 (CHECK) |
 | `action.reconcile` | web | `{action_id}` | `action.reconcile:<action_id>:<n>` | default, then waits for Check again | Read-only reconcile per [09](09-integrations.md); never sends (INV-16, INV-17) |
