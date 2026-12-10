@@ -48,7 +48,6 @@ export async function placeStaleHolds(
       tx,
     );
   }
-  const system = await systemPrincipalId(tx, action.workspaceId);
   const rows = revision.basedOn.length
     ? await tx
         .selectFrom('decision_revision as r')
@@ -79,6 +78,11 @@ export async function placeStaleHolds(
     active,
     overridden,
   );
+  if (plan.place.length === 0 && plan.clear.length === 0) {
+    await placeClearanceHolds(tx, action, revision);
+    return;
+  }
+  const system = await systemPrincipalId(tx, action.workspaceId);
   const by = { actorPrincipalId: system, realPrincipalId: system };
   for (const revisionId of plan.place) {
     const r = rows.find((x) => x.id === revisionId);

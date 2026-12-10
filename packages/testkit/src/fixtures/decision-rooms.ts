@@ -92,6 +92,10 @@ export async function decisionRooms(db: Db): Promise<DecisionRooms> {
     MemberWithHome,
     MemberWithHome,
   ];
+  await db
+    .insertInto('principal')
+    .values({ workspace_id: workspaceId, kind: 'system', display_name: 'Koinos' })
+    .execute();
   const house = await db
     .insertInto('house')
     .values({ workspace_id: workspaceId, name: `Apollo ${suffix}` })
@@ -119,6 +123,19 @@ export async function decisionRooms(db: Db): Promise<DecisionRooms> {
     .values({ workspace_id: workspaceId, kind: 'agent', display_name: `Master ${suffix}` })
     .returning('id')
     .executeTakeFirstOrThrow();
+  await db
+    .insertInto('agent_definition')
+    .values({
+      workspace_id: workspaceId,
+      principal_id: agent.id,
+      version: 1,
+      kind: 'room_master',
+      model_route: 'turns.default',
+      tool_grant: ['get', 'reply', 'save_draft', 'propose_decision', 'propose_send'],
+      system_prompt: 'You are the room master.',
+      direction: 'Be brief.',
+    })
+    .execute();
   await db
     .updateTable('room')
     .set({ master_agent_id: agent.id })

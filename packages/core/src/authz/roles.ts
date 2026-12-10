@@ -1,5 +1,6 @@
 import type { RoomRole } from '@koinos/contracts';
 import type { Db, Tx } from '@koinos/db';
+import { sql } from 'kysely';
 
 /**
  * Whether the principal holds `role` in the room by an explicit `direct` row, the same rule as
@@ -38,7 +39,7 @@ export async function roomRoleHolders(
     .where('m.room_id', '=', roomId)
     .where('m.access', '=', 'direct')
     .where('p.status', '=', 'active')
-    .where('m.roles', '@>', [role])
+    .where(sql<boolean>`m.roles @> ARRAY[${role}]::text[]`)
     .orderBy('m.principal_id')
     .execute();
   return rows.map((r) => r.principal_id);
