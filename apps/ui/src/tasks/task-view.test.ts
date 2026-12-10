@@ -133,6 +133,7 @@ describe('taskActions', () => {
           review: true,
           cancel: true,
           fail: true,
+          offerControl: false,
         },
       }),
     );
