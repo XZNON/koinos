@@ -10,6 +10,7 @@ import { sql } from 'kysely';
 import type { Actor } from '../authz/actor.js';
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
+import { appendEvent } from '../feed/append.js';
 import { principalRefs } from '../places/principals.js';
 import { mintPat } from './token.js';
 
@@ -44,6 +45,37 @@ async function toDtos(db: Db | Tx, workspaceId: string, rows: PatRow[]): Promise
       expiresAt: r.expires_at.toISOString(),
       revokedAt: r.revoked_at?.toISOString() ?? null,
     };
+  });
+}
+
+/**
+ * A token event goes to the person's own Home room (INV-23); the payload holds IDs only, never the
+ * token or its hash. Only the Home owner reads that feed.
+ */
+async function appendPatEvent(
+  tx: Tx,
+  actor: Actor,
+  kind: 'pat.created' | 'pat.revoked',
+  patId: string,
+  agentId: string,
+): Promise<void> {
+  const home = await tx
+    .selectFrom('room')
+    .select('id')
+    .where('workspace_id', '=', actor.workspaceId)
+    .where('kind', '=', 'home')
+    .where('owner_principal_id', '=', actor.principalId)
+    .executeTakeFirst();
+  if (!home) throw new KoinosError('internal', 'Home room is missing');
+  await appendEvent(tx, {
+    workspaceId: actor.workspaceId,
+    roomId: home.id,
+    kind,
+    subjectKind: 'pat',
+    subjectId: patId,
+    actorPrincipalId: actor.principalId,
+    realPrincipalId: actor.realPrincipalId,
+    payload: { patId, agentPrincipalId: agentId },
   });
 }
 
@@ -125,6 +157,7 @@ export function createPat(
         .executeTakeFirstOrThrow();
       const [pat] = await toDtos(tx, actor.workspaceId, [row]);
       if (!pat) throw new KoinosError('internal', 'Token was not stored');
+      await appendPatEvent(tx, actor, 'pat.created', row.id, agent.id);
       return { status: 201, body: { pat, token, mcpUrl: opts.mcpUrl } };
     },
   );
@@ -151,14 +184,23 @@ export function revokePat(
     },
     async (tx) => {
       const row = await tx
-        .updateTable('personal_access_token')
-        .set({ revoked_at: sql<Date>`COALESCE(revoked_at, now())` })
+        .selectFrom('personal_access_token')
+        .select(['id', 'agent_principal_id', 'revoked_at'])
         .where('id', '=', patId)
         .where('workspace_id', '=', actor.workspaceId)
         .where('user_principal_id', '=', actor.principalId)
-        .returning('id')
+        .forUpdate()
         .executeTakeFirst();
       if (!row) throw new KoinosError('not_found', 'Not found');
+      // Revoking twice (a new commandKey) changes nothing and writes no second event.
+      if (!row.revoked_at) {
+        await tx
+          .updateTable('personal_access_token')
+          .set({ revoked_at: sql<Date>`now()` })
+          .where('id', '=', row.id)
+          .execute();
+        await appendPatEvent(tx, actor, 'pat.revoked', row.id, row.agent_principal_id);
+      }
       return { status: 204, body: null };
     },
   );

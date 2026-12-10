@@ -207,3 +207,43 @@ describe('GET /tokens and DELETE /tokens/:id', () => {
     expect(still.items[0]?.revokedAt).toBeNull();
   });
 });
+
+describe('INV-23 token events', () => {
+  it('create and revoke each write one event in the owner Home, ids only', async () => {
+    const a = await person();
+    const key = commandKey();
+    const made = CreatePatResult.parse((await create(a.session, {}, key)).body);
+    await create(a.session, {}, key); // replay: no second event
+    const eventsOf = () =>
+      s.t.db
+        .selectFrom('event')
+        .selectAll()
+        .where('room_id', '=', a.m.homeRoomId)
+        .where('subject_kind', '=', 'pat')
+        .orderBy('seq')
+        .execute();
+    const created = await eventsOf();
+    expect(created.map((e) => e.kind)).toEqual(['pat.created']);
+    expect(created[0]).toMatchObject({
+      subject_id: made.pat.id,
+      actor_principal_id: a.m.principalId,
+    });
+    expect(Object.keys(created[0]?.payload as object).sort()).toEqual([
+      'agentPrincipalId',
+      'patId',
+    ]);
+    const del = (k: string) =>
+      api(s.app, 'DELETE', `/tokens/${made.pat.id}`, {
+        session: a.session,
+        body: { commandKey: k },
+      });
+    expect((await del(commandKey())).status).toBe(204);
+    expect((await del(commandKey())).status).toBe(204); // already revoked: no second event
+    const all = await eventsOf();
+    expect(all.map((e) => e.kind)).toEqual(['pat.created', 'pat.revoked']);
+    const hash = createHash('sha256').update(made.token).digest();
+    const text = JSON.stringify(all);
+    expect(text).not.toContain(made.token);
+    expect(text).not.toContain(hash.toString('hex'));
+  });
+});

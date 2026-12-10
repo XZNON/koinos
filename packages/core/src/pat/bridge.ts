@@ -8,6 +8,9 @@ import { authorizeRoom } from '../authz/load.js';
 import { listNotifications } from '../notifications/read.js';
 import { getRoom, listRooms } from '../places/rooms.js';
 import { getTask, listMyTasks, listTasks } from '../tasks/read.js';
+import { getArtifact } from '../sends/artifacts.js';
+import { getDecision } from '../decisions/read.js';
+import { getPublicationDto } from '../releases/read.js';
 import type { PatAuth } from './token.js';
 
 const DEFAULT_LIMIT = 50;
@@ -58,7 +61,7 @@ function messagePage(ref: string, kind: string, rows: MessagePageRow[], limit: n
 /**
  * `get` for a PAT (07): the person's own reads, checked exactly like their HTTP reads (INV-02,
  * INV-04). The agent is only the label; an unreadable or missing resource is the same `not_found`.
- * `context` is run-only, and `artifact:`, `decision:` and `publication:` are not served yet.
+ * `context` is run-only. `artifact:`, `decision:` and `publication:` use the person's own HTTP readers.
  */
 export async function patGet(db: Db, auth: PatAuth, input: PatGetInput): Promise<GetOutput> {
   const person = auth.person;
@@ -165,6 +168,48 @@ export async function patGet(db: Db, auth: PatAuth, input: PatGetInput): Promise
     const t = await getTask(db, person, rest);
     const text = `${t.title} [${t.status}]\n\n${t.brief}\n\nExpected result: ${t.expectedResult}`;
     return { ref, kind: 'task', revision: null, markdown: wrapUntrusted(text) };
+  }
+  if (kind === 'artifact') {
+    const [id, rev] = rest.split('@');
+    if (id && UUID.test(id) && (rev === undefined || /^[1-9][0-9]{0,8}$/.test(rev))) {
+      const a = await getArtifact(db, person, id, rev === undefined ? undefined : Number(rev));
+      return {
+        ref,
+        kind: 'artifact',
+        revision: a.revision.revNo,
+        markdown: `${wrapUntrusted(a.title)}\n\n${wrapUntrusted(a.revision.body)}`,
+      };
+    }
+  }
+  if (kind === 'decision' && UUID.test(rest)) {
+    const d = await getDecision(db, person, rest);
+    const head = d.head;
+    const text = head
+      ? `${d.key} (revision ${head.revNo}): ${head.value}${head.rationale ? `\n\nWhy: ${head.rationale}` : ''}`
+      : `${d.key}: no approved revision yet`;
+    return { ref, kind: 'decision', revision: d.headRevNo, markdown: wrapUntrusted(text) };
+  }
+  if (kind === 'publication' && UUID.test(rest)) {
+    // A publication is read by the people of its source room (any state) and, once released, by
+    // readers of its audience room; anything else is the same not_found as a missing one (INV-04).
+    const row = await db
+      .selectFrom('publication')
+      .select(['source_room_id', 'audience_room_id', 'state'])
+      .where('id', '=', rest)
+      .where('workspace_id', '=', person.workspaceId)
+      .executeTakeFirst();
+    if (!row) throw notFound();
+    const readable = async (roomId: string): Promise<boolean> =>
+      authorizeRoom(db, person, roomId, 'room.read').then(
+        () => true,
+        () => false,
+      );
+    const ok =
+      (await readable(row.source_room_id)) ||
+      (row.state === 'released' && (await readable(row.audience_room_id)));
+    if (!ok) throw notFound();
+    const p = await getPublicationDto(db, person, rest);
+    return { ref, kind: 'publication', revision: 1, markdown: wrapUntrusted(p.body) };
   }
   throw notFound();
 }

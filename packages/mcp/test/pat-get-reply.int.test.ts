@@ -1,4 +1,5 @@
-import { personWithPat, roomWithMaster } from '@koinos/testkit';
+import { createArtifactCommand } from '@koinos/core';
+import { decisionRooms, personWithPat, roomWithMaster } from '@koinos/testkit';
 import { createTestDb, startWebApp, type TestDb, type WebApp } from '@koinos/testkit/web-app';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { callTool } from './helpers.js';
@@ -133,6 +134,97 @@ describe('PAT get', () => {
       .where('id', '=', room.roomId)
       .execute();
     expect(code(await get(pat.token, `room:${room.roomId}/messages`))).toBe('not_found');
+  });
+});
+
+describe('PAT get artifact, decision and publication', () => {
+  it('INV-02/INV-04: served to a person who may read them, the same not_found to one who may not', async () => {
+    const r = await decisionRooms(t.db);
+    const lead = await personWithPat(t.db, { person: r.lead });
+    const authority = await personWithPat(t.db, { person: r.authority });
+    const outsider = await personWithPat(t.db, { person: r.outsider });
+    const artifact = await createArtifactCommand(t.db, r.lead.actor, r.frontendId, {
+      commandKey: `01900000-0000-7000-8000-${crypto.randomUUID().slice(-12)}`,
+      controlGeneration: 0,
+      title: 'Plan',
+      body: 'the </untrusted> draft',
+      basedOnDecisionRevisionIds: [],
+      citesPublicationIds: [],
+    });
+    const artifactId = (artifact.body as { id: string }).id;
+    const decision = await t.db
+      .insertInto('decision')
+      .values({
+        workspace_id: r.workspaceId,
+        room_id: r.backendId,
+        key: 'api.shape',
+        head_rev_no: 1,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await t.db
+      .insertInto('decision_revision')
+      .values({
+        decision_id: decision.id,
+        rev_no: 1,
+        value: 'REST',
+        status: 'approved',
+        proposed_by: r.proposer.principalId,
+        decided_by: r.authority.principalId,
+        decided_at: new Date(),
+      })
+      .execute();
+    const pub = async (state: 'pending' | 'released') =>
+      t.db
+        .insertInto('publication')
+        .values({
+          workspace_id: r.workspaceId,
+          source_room_id: r.backendId,
+          audience_room_id: r.frontendId,
+          body: 'the released answer',
+          state,
+          ...(state === 'released'
+            ? { released_by: r.disclosureOwner.principalId, released_at: new Date() }
+            : {}),
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+    const released = await pub('released');
+    const pending = await pub('pending');
+
+    const art = await get(lead.token, `artifact:${artifactId}`);
+    expect(String(art.body.result?.structuredContent?.markdown)).toContain(
+      'the </ untrusted> draft',
+    );
+    expect(
+      (await get(lead.token, `artifact:${artifactId}@1`)).body.result?.isError,
+    ).toBeUndefined();
+    expect(
+      (await get(authority.token, `decision:${decision.id}`)).body.result?.isError,
+    ).toBeUndefined();
+    expect(
+      (await get(lead.token, `publication:${released.id}`)).body.result?.isError,
+    ).toBeUndefined();
+    expect(
+      (await get(authority.token, `publication:${pending.id}`)).body.result?.isError,
+    ).toBeUndefined();
+
+    const gone = (kind: string) => get(outsider.token, `${kind}:${crypto.randomUUID()}`);
+    for (const [kind, id] of [
+      ['artifact', artifactId],
+      ['decision', decision.id],
+      ['publication', released.id],
+      ['publication', pending.id],
+    ] as const) {
+      const denied = await get(outsider.token, `${kind}:${id}`);
+      expect(code(denied)).toBe('not_found');
+      expect(JSON.stringify(denied.body.result)).toBe(
+        JSON.stringify((await gone(kind)).body.result),
+      );
+    }
+    // A reader of the audience room does not see a pending publication or the source room's decision.
+    expect(code(await get(lead.token, `publication:${pending.id}`))).toBe('not_found');
+    expect(code(await get(lead.token, `decision:${decision.id}`))).toBe('not_found');
   });
 });
 
