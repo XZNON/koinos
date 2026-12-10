@@ -84,7 +84,11 @@ export function acceptHandoffCommand(
       }
       assertGeneration(handoff, target, body.expectedGeneration);
       const leaseExpiresAt = leaseExpiryOnAccept(handoff.created_at, handoff.lease_expires_at, now);
-      const row = await closeHandoff(tx, handoff, target, to, byActor(actor), { leaseExpiresAt });
+      const row = await closeHandoff(tx, handoff, target, to, byActor(actor), {
+        leaseExpiresAt,
+        // One clock reading: `decided_at` is the instant the lease length restarts from (Q2).
+        at: now,
+      });
       await setController(tx, target, actor.principalId);
       await enqueue(tx, {
         lane: 'worker',

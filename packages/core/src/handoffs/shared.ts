@@ -98,9 +98,9 @@ export async function closeHandoff(
   target: LockedTarget,
   to: HandoffState,
   by: By,
-  set: { leaseExpiresAt?: Date; exceptTaskId?: string } = {},
+  set: { leaseExpiresAt?: Date; exceptTaskId?: string; at?: Date } = {},
 ): Promise<HandoffRow> {
-  const now = new Date();
+  const now = set.at ?? new Date();
   const row = await tx
     .updateTable('handoff')
     .set({
