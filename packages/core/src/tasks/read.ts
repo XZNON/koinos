@@ -96,6 +96,7 @@ const NOTHING: TaskViewerCan = {
   declineForAgent: false,
   report: false,
   review: false,
+  offerControl: false,
   stop: false,
   restart: false,
   answer: false,
@@ -119,6 +120,7 @@ async function viewerCan(
   db: Reader,
   task: TaskRow,
   actor: Actor | undefined,
+  openHandoff: boolean,
 ): Promise<TaskViewerCan> {
   if (!actor) return NOTHING;
   // Role checks mirror the commands; every status check asks the same table as `setStatus`.
@@ -165,6 +167,7 @@ async function viewerCan(
       canApply(status, 'accept_result'),
     cancel: owner && canApply(status, 'cancel'),
     fail: owner && canApply(status, 'fail'),
+    offerControl: owner && !openHandoff,
   };
 }
 
@@ -275,7 +278,7 @@ export async function buildTaskDto(db: Reader, task: TaskRow, actor?: Actor): Pr
   const [self] = await summaries(db, task.workspace_id, [task]);
   if (!self) throw new KoinosError('internal', 'Task is missing');
   const attempts = await attemptDtos(db, task.id);
-  const openHandoff = await openHandoffFor(db, { taskId: task.id });
+  const openHandoff = await openHandoffFor(db, { taskId: task.id }, actor?.principalId);
   const controllerId = taskController(task);
   const current = attempts.find((a) => a.attemptNo === task.current_attempt_no);
   const nextStep = current?.checkpoint.next_step;
@@ -345,7 +348,7 @@ export async function buildTaskDto(db: Reader, task: TaskRow, actor?: Actor): Pr
     dependencies: await summaries(db, task.workspace_id, deps),
     queuedFor: await queuedFor(db, task),
     openAsks: await openAsksOf(db, task.id),
-    viewerCan: await viewerCan(db, task, actor),
+    viewerCan: await viewerCan(db, task, actor, openHandoff !== undefined),
   };
 }
 

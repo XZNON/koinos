@@ -13,6 +13,7 @@ describe('route tables', () => {
     expect(forge).toContain('/settings');
     expect(forge).toContain('/rooms/:roomId');
     expect(forge).toContain('/tasks/:taskId');
+    expect(forge).toContain('/handoffs/:handoffId');
   });
 
   it('the standalone table keeps the sign-in screens', () => {

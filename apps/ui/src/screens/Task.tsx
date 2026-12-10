@@ -2,6 +2,7 @@ import type { PrincipalRef } from '@koinos/contracts';
 import { Link, useParams } from 'react-router';
 import { isNotFound } from '../api/client.js';
 import { useTask } from '../api/tasks.js';
+import { ControlBar } from '../control/ControlBar.js';
 import { JiraIssueCard } from '../jira/JiraIssueCard.js';
 import { attribute } from '../lib/attribution.js';
 import {
@@ -67,6 +68,19 @@ export function Task() {
           Back to the room
         </Link>
       </header>
+
+      <ControlBar
+        target={{
+          kind: 'task',
+          id: t.id,
+          roomId: t.roomId,
+          controller: t.controller,
+          controlGeneration: t.controlGeneration,
+          ownershipGeneration: t.ownershipGeneration,
+          offerControl: t.viewerCan.offerControl,
+          openHandoff: t.openHandoff,
+        }}
+      />
 
       {t.queuedFor && (
         <p role="status" data-testid="queued-for" className="rounded bg-yellow-100 p-2">

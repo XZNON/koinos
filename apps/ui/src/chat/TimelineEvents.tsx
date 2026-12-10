@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { useAuditEvents } from '../api/places.js';
+import { useAuditEvents, useRoomDetail } from '../api/places.js';
 import { renderEvent } from '../room/event-renderers/index.js';
 
 /**
@@ -8,8 +8,18 @@ import { renderEvent } from '../room/event-renderers/index.js';
  */
 export function TimelineEvents({ roomId }: { roomId: string }) {
   const { events } = useAuditEvents(roomId);
+  const detail = useRoomDetail(roomId);
+  // Only people the viewer can already read in this room (members, lead, controller) are named.
+  const names = new Map<string, string>();
+  for (const p of [
+    ...(detail.data?.members.map((m) => m.principal) ?? []),
+    ...(detail.data?.lead ? [detail.data.lead] : []),
+    ...(detail.data?.controller ? [detail.data.controller] : []),
+  ]) {
+    names.set(p.id, p.displayName);
+  }
   const lines = events
-    .map((e) => ({ seq: e.seq, at: e.createdAt, line: renderEvent(e, roomId) }))
+    .map((e) => ({ seq: e.seq, at: e.createdAt, line: renderEvent(e, roomId, names) }))
     .filter((x) => x.line !== null);
   if (lines.length === 0) return null;
   return (

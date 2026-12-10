@@ -110,7 +110,7 @@ export const invitationsKey = ['invitations'] as const;
 export const principalsKey = ['principals'] as const;
 export const notificationsKey = ['notifications'] as const;
 /** Not the chat's `['room', id]` query: refetching that would restart the chat's feed cursor. */
-const roomDetailKey = (roomId: string) => ['room-detail', roomId] as const;
+export const roomDetailKey = (roomId: string) => ['room-detail', roomId] as const;
 
 export function useApi() {
   const client = useApiClient();

@@ -43,6 +43,11 @@ export function Item({ message, answerTo }: { message: MessageDto; answerTo?: st
         ))}
         <time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleTimeString()}</time>
       </div>
+      {message.readOnly && message.author.kind === 'agent' && (
+        <p data-testid="read-only-label" className="text-xs font-medium text-gray-700">
+          Read-only
+        </p>
+      )}
       {releaseLabel(message.release) && (
         <p data-testid="release-label" className="text-xs font-medium text-gray-700">
           {releaseLabel(message.release)}

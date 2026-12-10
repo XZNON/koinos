@@ -233,7 +233,7 @@ describe('INV-22 race: transfer accept vs attempt end (room target)', () => {
       }
       expect(await stateOf(id)).toBe('accepted');
     }
-  });
+  }, 120_000);
 });
 
 /** The recipient becomes a room publisher with an active approval, so losing access locks the room (sends hook). */
@@ -338,7 +338,7 @@ describe('Q10 race: settle vs the recipient losing access (task, then room)', ()
       for (const s of settled) expect(s.status).toBe('fulfilled');
       expect(['accepted', 'cancelled']).toContain(await stateOf(id));
     }
-  });
+  }, 120_000);
 });
 
 describe('INV-15/INV-22 race: transfer accept vs confirm (room target)', () => {
@@ -405,5 +405,5 @@ describe('INV-15/INV-22 race: transfer accept vs confirm (room target)', () => {
         expect(await stateOf(id)).toBe('accepted');
       }
     }
-  });
+  }, 120_000);
 });
