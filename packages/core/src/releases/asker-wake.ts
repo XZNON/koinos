@@ -119,7 +119,7 @@ export async function onAskEndedUnanswered(tx: Tx, ask: TaskRow): Promise<void> 
   } else if (ask.asked_from_reply_request_id) {
     const original = await tx
       .selectFrom('reply_request')
-      .select(['requested_by', 'room_id'])
+      .select(['id', 'requested_by', 'room_id'])
       .where('id', '=', ask.asked_from_reply_request_id)
       .executeTakeFirstOrThrow();
     await writeNotification(tx, {
@@ -128,8 +128,9 @@ export async function onAskEndedUnanswered(tx: Tx, ask: TaskRow): Promise<void> 
       priority: 1,
       kind: 'task.ask_unanswered',
       roomId: original.room_id,
-      subjectKind: 'task',
-      subjectId: ask.id,
+      // The asker's own request, in its own room: the answering room's task is not readable here.
+      subjectKind: 'reply_request',
+      subjectId: original.id,
       dedupeKey: `task:${ask.id}:ask_unanswered`,
     });
   }

@@ -2,6 +2,10 @@ import { withTx } from '@koinos/db';
 import { createTestDb, type TestDb } from '@koinos/db/testing';
 import { askRooms, waitUntilBlocked, type AskRooms } from '@koinos/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { checkNotificationOpen } from '../authz/ops/notifications.js';
+import { createAttemptRun } from '../runs/create.js';
+import { lockRoom } from '../sends/locks.js';
+import { lockTask } from '../tasks/guard.js';
 import { appendEvent } from '../feed/append.js';
 import { postMessageCommand } from '../chat/messages.js';
 import { bridgeGet } from '../runs/bridge.js';
@@ -12,7 +16,6 @@ import { bridgeReport } from '../tasks/delegate.js';
 import { createTaskCommand } from '../tasks/commands.js';
 import { getTask } from '../tasks/read.js';
 import { bridgeAsk, listPublications, rejectCommand, releaseCommand } from './index.js';
-import { lockAsker } from './asker-wake.js';
 
 let t: TestDb;
 let n = 0;
@@ -578,12 +581,28 @@ describe('INV-06 and the grant', () => {
 });
 
 describe('races (deadlock-capable: A holds its first lock, B is proven blocked, A takes its next)', () => {
-  it('INV-08 concurrent duplicate pair ask: A holds the pair index entry, B blocks, A takes the target room lock and commits; B gets 23505, escalates and leaves its counter unchanged', async () => {
+  it('INV-08 concurrent duplicate pair ask: A holds the pair index entry, B blocks on it, A takes the target room lock and commits; B gets 23505, escalates and leaves its counter unchanged', async () => {
     const r = await askRooms(t.db);
-    const reply = await replyRun(r);
+    const asker = await attemptRun(r);
+    // A links to its own work task, so B's asker row is not locked by A's foreign key.
+    const other = await t.db
+      .insertInto('task')
+      .values({
+        workspace_id: r.workspaceId,
+        room_id: r.frontendId,
+        requested_in_room_id: r.frontendId,
+        output_room_id: r.frontendId,
+        kind: 'work',
+        title: 'w',
+        brief: 'w',
+        expected_result: 'w',
+        created_by: r.lead.principalId,
+        owner_principal_id: r.lead.principalId,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
     let loser: Promise<unknown> | undefined;
     await withTx(t.db, async (a) => {
-      // A: the winning ask's task row (its index entry), as bridgeAsk inserts it.
       const row = await a
         .insertInto('task')
         .values({
@@ -591,7 +610,7 @@ describe('races (deadlock-capable: A holds its first lock, B is proven blocked, 
           room_id: r.backendId,
           requested_in_room_id: r.frontendId,
           output_room_id: r.backendId,
-          asked_from_reply_request_id: reply.requestId,
+          asked_from_task_id: other.id,
           kind: 'ask',
           title: 'A',
           brief: 'A',
@@ -604,10 +623,8 @@ describe('races (deadlock-capable: A holds its first lock, B is proven blocked, 
         })
         .returning('id')
         .executeTakeFirstOrThrow();
-      // B: another live run of the same agent asks the same pair; its insert waits on A's index entry.
-      loser = ask(reply.auth, r, 'B').catch((e: unknown) => e);
+      loser = ask(asker.auth, r, 'B').catch((e: unknown) => e);
       await waitUntilBlocked(t.db);
-      // A takes its next lock (the target room, for the event) and commits.
       await appendEvent(a, {
         workspaceId: r.workspaceId,
         roomId: r.backendId,
@@ -619,54 +636,89 @@ describe('races (deadlock-capable: A holds its first lock, B is proven blocked, 
         payload: { taskId: row.id, kind: 'ask' },
       });
     });
-    // B gives up on the pair check first when A's row is already visible, or on 23505 when it was not.
     expect(await loser).toMatchObject({ code: 'limit_exceeded' });
-    const asks = await asksOf('asked_from_reply_request_id', reply.requestId);
-    expect(asks).toHaveLength(1);
+    expect(await asksOf('asked_from_task_id', asker.taskId)).toHaveLength(0);
     const counter = await t.db
-      .selectFrom('reply_request')
+      .selectFrom('task')
       .select('ask_count')
-      .where('id', '=', reply.requestId)
+      .where('id', '=', asker.taskId)
       .executeTakeFirstOrThrow();
     expect(counter.ask_count).toBe(0);
     expect(
-      (await notifications('limit_exceeded.ask_pair')).filter(
-        (x) => x.subject_id === reply.requestId,
-      ),
+      (await notifications('limit_exceeded.ask_pair')).filter((x) => x.subject_id === asker.taskId),
     ).toHaveLength(1);
   });
 
-  it('release vs asker cancel: A (release) locks the asker task, B (cancel) blocks on it; both orders leave the asker terminal or woken, never both', async () => {
+  it('release vs asker cancel: B holds the asker task then wants the Frontend room; A (release) must lock the asker before any room, so there is no deadlock and the release commits', async () => {
     const r = await askRooms(t.db);
     const asker = await attemptRun(r);
     const out = await ask(asker.auth, r);
     const { publicationId } = await answer(out.task_id);
     await endRun(t.db, { runId: asker.runId, outcome: 'completed' });
-    const { cancelTaskCommand } = await import('../tasks/commands.js');
-    let cancel: Promise<unknown> | undefined;
-    // A: the release path's first lock is the asker task (lockAsker), then the decision.
-    await withTx(t.db, async (a) => {
-      await lockAsker(a, r.workspaceId, publicationId);
-      cancel = cancelTaskCommand(t.db, r.lead.actor, asker.taskId, { commandKey: key() }).catch(
-        (e: unknown) => e,
-      );
+    let released: Promise<unknown> | undefined;
+    await withTx(t.db, async (b) => {
+      // B: the cancel path's first lock (task) ...
+      await lockTask(b, r.workspaceId, asker.taskId);
+      released = release(r, publicationId).catch((e: unknown) => e);
       await waitUntilBlocked(t.db);
-      // A takes its next locks (rooms, publication) and releases while B is still blocked.
-      const { releaseTx } = await import('./decide.js');
-      await releaseTx(a, r.disclosureOwner.actor, publicationId, { body: ANSWER });
+      // ... then its room (the status event). Without A locking the asker first, A would hold the
+      // rooms and wait for the task while B waits for the room: a deadlock.
+      await lockRoom(b, r.frontendId);
     });
-    await cancel;
-    const task = await t.db
-      .selectFrom('task')
-      .select('status')
-      .where('id', '=', asker.taskId)
-      .executeTakeFirstOrThrow();
-    expect(task.status).toBe('cancelled');
+    const result = await released;
+    expect(result).toMatchObject({ status: 200 });
     const messages = await t.db
       .selectFrom('message')
       .select('id')
       .where('publication_id', '=', publicationId)
       .execute();
     expect(messages).toHaveLength(1);
+  });
+
+  it('a reply-request asker P1 for an unanswered ask opens (subject is the asker request in its own room)', async () => {
+    const r = await askRooms(t.db);
+    const run = await replyRun(r);
+    const out = await ask(run.auth, r);
+    const { cancelTaskCommand } = await import('../tasks/commands.js');
+    await cancelTaskCommand(t.db, r.authority.actor, out.task_id, { commandKey: key() });
+    const [p1] = (await notifications('task.ask_unanswered')).filter(
+      (x) => x.principal_id === r.lead.principalId,
+    );
+    expect(p1).toMatchObject({
+      subject_kind: 'reply_request',
+      subject_id: run.requestId,
+      room_id: r.frontendId,
+    });
+    await expect(
+      checkNotificationOpen(t.db, r.lead.actor, {
+        subjectKind: p1?.subject_kind ?? '',
+        subjectId: p1?.subject_id ?? '',
+        roomId: p1?.room_id ?? null,
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('05 Run: an ask attempt acts for the answering room controller at run creation, not the task owner', async () => {
+    const r = await askRooms(t.db);
+    const asker = await attemptRun(r);
+    const out = await ask(asker.auth, r);
+    await t.db
+      .updateTable('room')
+      .set({ controller_principal_id: r.crossOwner.principalId })
+      .where('id', '=', r.backendId)
+      .execute();
+    const task = await t.db
+      .selectFrom('task')
+      .selectAll()
+      .where('id', '=', out.task_id)
+      .executeTakeFirstOrThrow();
+    expect(task.owner_principal_id).toBe(r.authority.principalId);
+    const runId = await withTx(t.db, (tx) => createAttemptRun(tx, task, task.current_attempt_no));
+    const run = await t.db
+      .selectFrom('run')
+      .select('acting_for_principal_id')
+      .where('id', '=', runId)
+      .executeTakeFirstOrThrow();
+    expect(run.acting_for_principal_id).toBe(r.crossOwner.principalId);
   });
 });
