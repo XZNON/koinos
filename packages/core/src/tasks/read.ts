@@ -22,7 +22,7 @@ export async function summaries(
   rows: readonly TaskRow[],
 ): Promise<TaskSummaryDto[]> {
   const refs = await principalRefs(
-    db as Db,
+    db,
     workspaceId,
     rows.flatMap((r) => [
       r.owner_principal_id,
@@ -68,7 +68,7 @@ async function queuedFor(db: Reader, task: TaskRow): Promise<QueuedFor | null> {
     .where('id', '=', task.room_id)
     .executeTakeFirst();
   const who = room?.lead_principal_id ?? task.owner_principal_id;
-  const refs = await principalRefs(db as Db, task.workspace_id, [who, p.agentId]);
+  const refs = await principalRefs(db, task.workspace_id, [who, p.agentId]);
   const agent = refs.get(p.agentId);
   if (!agent) return null;
   return {

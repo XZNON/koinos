@@ -98,7 +98,10 @@ describe('05 task transition table', () => {
     for (const status of TaskStatus.options) {
       for (const event of events) {
         if (listed.has(`${status}:${event}`)) continue;
-        expect(code(() => nextStatus(status, event)), `${status}:${event}`).toBe('conflict');
+        expect(
+          code(() => nextStatus(status, event)),
+          `${status}:${event}`,
+        ).toBe('conflict');
       }
     }
   });

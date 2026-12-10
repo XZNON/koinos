@@ -20,3 +20,7 @@ S2b: `places/invitation-admin.ts` (create, list, revoke; reset-link helper), `in
 ## sends (S6a)
 
 `src/sends/`: drafts with guarded revisions, effective sources, actions, approvals bound to revision, target and audience, and the atomic dispatch claim (no connector calls; S6b adds them). Seams: `placeSourceHolds` (S9, S10), `registerDispatchEndHook` (S8), `retireActiveApprovals` (S8, S9).
+
+## tasks (S5a)
+
+`src/tasks/`: `rules.ts` (pure: 05 transition table, D05 `isSuitable`, INV-07 `childDepth` and `childGrant`, effective controller), `commands.ts` (create or delegate with `parentTaskId`, assign, accept, decline, patch, cancel, fail; G routes check the room or task controller and generation), `lifecycle.ts` (status changes with their event, the acceptance check, waiting on a dependency and its wake, R4 activation), `attempt-start.ts` (`startInternalAttempt`, the seam S7 reuses for restart), `attempt-end.ts` (outcome `completed` only: the shared agent report transition; S7 and S8 extend it) with the append-only `attempt-end-hooks.ts`, `escalate.ts` (`escalateLimit`, a P1 in its own transaction deduplicated on the command key; S10 reuses it), `read.ts` (`TaskDto`, board, `myTasks`). `chat/router.ts` has `routeTaskLifecycle` (R4). `runs/create.ts` has `createAttemptRun`; `runs/claim.ts` has the attempt-run branch (attempt current and `starting`, task `active`, else `superseded`) and the compiler loads a task frame. A task's room is its requesting and output room until S10.

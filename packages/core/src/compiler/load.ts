@@ -51,7 +51,11 @@ export async function loadSnapshot(
     .where('id', '=', run.acting_for_principal_id)
     .executeTakeFirstOrThrow();
   const trigger = triggerMessageId
-    ? await tx.selectFrom('message').selectAll().where('id', '=', triggerMessageId).executeTakeFirst()
+    ? await tx
+        .selectFrom('message')
+        .selectAll()
+        .where('id', '=', triggerMessageId)
+        .executeTakeFirst()
     : undefined;
   if (triggerMessageId && !trigger) throw new KoinosError('internal', 'Trigger message is missing');
   const task = taskId
@@ -165,7 +169,9 @@ export async function loadSnapshot(
   const triggerHistory = trigger ? ((await toHistory([trigger], readers))[0] ?? null) : null;
   if (trigger && !triggerHistory) throw new KoinosError('internal', 'Trigger message is missing');
   // The task text is readable by the readers of the task's room (I-1 is checked per source).
-  const taskReaders = task ? ((await roomReaders(tx, [task.room_id])).get(task.room_id) ?? new Set<string>()) : null;
+  const taskReaders = task
+    ? ((await roomReaders(tx, [task.room_id])).get(task.room_id) ?? new Set<string>())
+    : null;
   return {
     snapshot: {
       audiencePrincipalIds,
@@ -197,6 +203,10 @@ export async function loadSnapshot(
       history,
     },
     toolGrant,
-    controlGeneration: task ? task.control_generation : run.read_only ? null : room.control_generation,
+    controlGeneration: task
+      ? task.control_generation
+      : run.read_only
+        ? null
+        : room.control_generation,
   };
 }

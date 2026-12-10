@@ -27,5 +27,11 @@ export async function getHome(db: Db, actor: Actor): Promise<HomeDto> {
   for (const house of await listHouses(db, actor)) {
     houses.push({ house, rooms: await listRooms(db, actor, { houseId: house.id }) });
   }
-  return { homeRoomId: home.id, inbox: inbox.items, myTasks: await listMyTasks(db, actor), openHandoffs: [], houses };
+  return {
+    homeRoomId: home.id,
+    inbox: inbox.items,
+    myTasks: await listMyTasks(db, actor),
+    openHandoffs: [],
+    houses,
+  };
 }

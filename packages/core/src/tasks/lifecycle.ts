@@ -1,4 +1,4 @@
-import type { PrincipalKind } from '@koinos/contracts';
+import type { PrincipalKind, TaskStatus } from '@koinos/contracts';
 import type { Db, Tx } from '@koinos/db';
 import { sql } from 'kysely';
 import { roomReaders } from '../authz/audience.js';
@@ -85,7 +85,7 @@ export async function setStatus(
   who: Who,
   change: StatusChange = {},
 ): Promise<TaskRow> {
-  const to = nextStatus(task.status as TaskRow['status'] & Parameters<typeof nextStatus>[0], event);
+  const to = nextStatus(task.status as TaskStatus, event);
   const updated = await tx
     .updateTable('task')
     .set({
