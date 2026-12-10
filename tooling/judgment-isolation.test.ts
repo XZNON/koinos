@@ -19,13 +19,28 @@ function sources(dir: string): string[] {
   return out;
 }
 
+const specifierCache = new Map<string, string[]>();
 function specifiers(file: string): string[] {
+  const cached = specifierCache.get(file);
+  if (cached) return cached;
   const text = readFileSync(file, 'utf8');
-  return [...text.matchAll(SPECIFIER)].map((m) => m[1] ?? m[2] ?? '');
+  const found = [...text.matchAll(SPECIFIER)].map((m) => m[1] ?? m[2] ?? '');
+  specifierCache.set(file, found);
+  return found;
 }
 
 /** The source file a relative or `@koinos/core` specifier names, or null for other packages. */
+const resolveCache = new Map<string, string | null>();
 function resolveSpecifier(from: string, spec: string): string | null {
+  const key = `${path.dirname(from)}\0${spec}`;
+  const hit = resolveCache.get(key);
+  if (hit !== undefined) return hit;
+  const resolved = resolveUncached(from, spec);
+  resolveCache.set(key, resolved);
+  return resolved;
+}
+
+function resolveUncached(from: string, spec: string): string | null {
   const base =
     spec === '@koinos/core'
       ? path.join(CORE_SRC, 'index.ts')
