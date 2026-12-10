@@ -1,6 +1,7 @@
 import type { MessageDto } from '@koinos/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createRefetchGate } from '../lib/refetch-gate.js';
 import { createCommandKeys } from '../lib/command-key.js';
 import { mergeBySeq } from '../lib/merge-feed.js';
 import type { PollStatus } from '../lib/poll.js';
@@ -52,19 +53,29 @@ export function useRoomChat(roomId: string) {
 
   // The room's one shared feed poll (lib/room-feed.ts) says which messages exist; they come from
   // the messages route and are merged by seq. A `handoff` event refreshes the header (10 §5).
+  // A message event that arrives before the first load finishes is remembered, then read once ready.
+  const gate = useMemo(
+    () =>
+      createRefetchGate(() => {
+        void client
+          .messages(roomId, { limit: 200 })
+          .then((list) => {
+            queryClient.setQueryData<MessageDto[]>(messagesKey(roomId), (old) =>
+              mergeBySeq(old ?? [], list.items),
+            );
+          })
+          .catch(() => undefined);
+      }),
+    [client, queryClient, roomId],
+  );
+  useEffect(() => {
+    gate.setReady(ready);
+  }, [gate, ready]);
   useRoomFeed(roomId, {
     onEvents(events) {
-      if (!ready) return;
-      if (!events.some((event) => event.seq > (startSeq ?? 0) && event.subjectKind === 'message'))
-        return;
-      void client
-        .messages(roomId, { limit: 200 })
-        .then((list) => {
-          queryClient.setQueryData<MessageDto[]>(messagesKey(roomId), (old) =>
-            mergeBySeq(old ?? [], list.items),
-          );
-        })
-        .catch(() => undefined);
+      if (events.some((event) => event.seq > (startSeq ?? 0) && event.subjectKind === 'message')) {
+        gate.signal();
+      }
     },
     onStatus: setPollStatus,
   });

@@ -36,11 +36,18 @@ describe('throttle', () => {
   });
 });
 
+describe('query poll visibility', () => {
+  it('polls every 60 s when hidden if asked, 10 s when visible', () => {
+    expect(queryPollMs(10_000, 60_000, () => true)()).toBe(10_000);
+    expect(queryPollMs(10_000, 60_000, () => false)()).toBe(60_000);
+  });
+});
+
 describe('poll under a 429', () => {
   it('a query poll and a feed poller never fire sooner than the throttle allows', async () => {
     const { throttle } = await import('./throttle.js');
     throttle.limited(30);
-    expect(queryPollMs(10_000)()).toBeGreaterThan(29_000);
+    expect(queryPollMs(10_000, 10_000, () => true)()).toBeGreaterThan(29_000);
     const delays: number[] = [];
     const poller = createPoller({
       run: () => Promise.resolve(),

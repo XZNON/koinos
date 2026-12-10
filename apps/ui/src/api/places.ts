@@ -203,7 +203,9 @@ export function useNotifications() {
       };
     },
     retry: false,
-    refetchInterval: queryPollMs(10_000),
+    // A P0 (an unknown send outcome) must reach a person whose tab is in the background (10 section 5).
+    refetchInterval: queryPollMs(10_000, 60_000),
+    refetchIntervalInBackground: true,
   });
 }
 

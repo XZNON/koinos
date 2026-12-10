@@ -39,10 +39,15 @@ export interface PollerOptions {
 
 /**
  * The `refetchInterval` of a plain query: `ms` while visible, never sooner than the 429 back-off
- * allows. TanStack does not refetch a hidden tab by itself, so a hidden tab sends nothing.
+ * allows. TanStack does not refetch a hidden tab by itself, so a hidden tab sends nothing unless
+ * the query sets `refetchIntervalInBackground` and passes `hiddenMs`.
  */
-export function queryPollMs(ms: number): () => number {
-  return () => Math.max(ms, throttle.waitMs());
+export function queryPollMs(
+  ms: number,
+  hiddenMs: number = ms,
+  isVisible: () => boolean = () => document.visibilityState === 'visible',
+): () => number {
+  return () => Math.max(isVisible() ? ms : hiddenMs, throttle.waitMs());
 }
 
 const realTimers: Timers = {
