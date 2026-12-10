@@ -94,7 +94,7 @@ describe('INV-13 the dispatch claim', () => {
       .execute();
     expect(jobs).toHaveLength(1);
     expect(jobs[0]?.lane).toBe('web');
-    expect(jobs[0]?.run_at.getTime() - (row.claimed_at?.getTime() ?? 0)).toBe(60_000);
+    expect((jobs[0]?.run_at.getTime() ?? 0) - (row.claimed_at?.getTime() ?? 0)).toBe(60_000);
     expect(jobs[0]?.payload).toEqual({ action_id: action.id });
   });
 

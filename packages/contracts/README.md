@@ -14,3 +14,5 @@ Append-only: `index.ts`, `errors.ts` and `EVENT_KINDS` only grow. A slice adds i
 Pagination numbers (`bigint` columns) are plain JSON numbers in DTOs; the db package converts them at its boundary.
 
 - `src/connector.ts` (09 §1 connector contract) and `src/forge.ts` (`FitClaims`, `FORGE_ROUTES`).
+
+`sends.ts`: artifact, action and approval DTOs and bodies (S6a).
