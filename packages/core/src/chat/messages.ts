@@ -258,7 +258,8 @@ async function routeMessage(
       kind: RoomKind.parse(room.kind),
       ownerId: room.owner_principal_id,
       masterAgentId: room.master_agent_id,
-      controllerId: room.controller_principal_id,
+      // Ruling 2 on #24: the effective controller is the controller, else the lead.
+      controllerId: room.controller_principal_id ?? room.lead_principal_id,
       members: members.map((m) => ({ principalId: m.id, kind: PrincipalKind.parse(m.kind) })),
       personalAgentId,
     },

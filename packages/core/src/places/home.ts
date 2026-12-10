@@ -4,14 +4,14 @@ import type { Actor } from '../authz/actor.js';
 import { KoinosError } from '../errors.js';
 import { listNotifications } from '../notifications/read.js';
 import { listHouses } from './houses.js';
+import { listMyTasks } from '../tasks/read.js';
 import { listRooms } from './rooms.js';
 
 const HOME_INBOX_ITEMS = 5;
 
 /**
  * `GET /home`: the actor's Home room, the top of the inbox (P0 first), and each House with the
- * rooms the actor reaches, ask-only ones included (ruling 10). `myTasks` and `openHandoffs` are
- * `[]` until S5 and S8 (ruling 9).
+ * rooms the actor reaches, ask-only ones included (ruling 10). `openHandoffs` is `[]` until S8 (ruling 9).
  */
 export async function getHome(db: Db, actor: Actor): Promise<HomeDto> {
   const home = await db
@@ -27,5 +27,11 @@ export async function getHome(db: Db, actor: Actor): Promise<HomeDto> {
   for (const house of await listHouses(db, actor)) {
     houses.push({ house, rooms: await listRooms(db, actor, { houseId: house.id }) });
   }
-  return { homeRoomId: home.id, inbox: inbox.items, myTasks: [], openHandoffs: [], houses };
+  return {
+    homeRoomId: home.id,
+    inbox: inbox.items,
+    myTasks: await listMyTasks(db, actor),
+    openHandoffs: [],
+    houses,
+  };
 }

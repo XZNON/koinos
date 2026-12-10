@@ -28,3 +28,18 @@ export function replyRunGrant(input: GrantInput): string[] {
   if (input.readOnly) allowed = allowed.filter((t) => (READ_ONLY as readonly string[]).includes(t));
   return [...new Set(allowed)];
 }
+
+/**
+ * Tool grant of an attempt run (07): the definition's grant, at most the task's `tool_grant` when
+ * set (INV-07: never wider than the delegating run's), and `direct_task` only for the room master.
+ */
+export function attemptRunGrant(
+  definitionGrant: readonly string[],
+  taskGrant: readonly string[] | null,
+  roomMaster: boolean,
+): string[] {
+  let allowed = [...definitionGrant];
+  if (taskGrant) allowed = allowed.filter((t) => taskGrant.includes(t));
+  if (!roomMaster) allowed = allowed.filter((t) => t !== 'direct_task');
+  return [...new Set(allowed)];
+}

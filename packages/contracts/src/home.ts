@@ -3,16 +3,8 @@ import { Uuid } from './common.js';
 import { HouseSummaryDto } from './houses.js';
 import { NotificationDto } from './notifications.js';
 import { RoomSummaryDto } from './rooms.js';
-import { HandoffKind, HandoffState, TaskStatus } from './states.js';
-
-/** Minimal shape until S5 replaces it with the full `TaskSummaryDto`. */
-export const TaskSummaryDto = z.object({
-  id: Uuid,
-  roomId: Uuid,
-  title: z.string(),
-  status: TaskStatus,
-});
-export type TaskSummaryDto = z.infer<typeof TaskSummaryDto>;
+import { HandoffKind, HandoffState } from './states.js';
+import { TaskSummaryDto } from './tasks.js';
 
 /** Minimal shape until S8 replaces it with the full `HandoffDto`. */
 export const HandoffDto = z.object({

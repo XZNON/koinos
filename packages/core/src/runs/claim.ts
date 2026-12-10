@@ -67,7 +67,29 @@ async function claimInTx(tx: Tx, runId: string, options: ClaimOptions): Promise<
         .forUpdate()
         .executeTakeFirst()
     : undefined;
-  if (run.state !== 'queued' || !request || request.state !== 'queued') {
+  // 05 Run, claim guard: a reply run needs its request still queued; an attempt run needs its attempt
+  // still current and starting and its task active (INV-18). Otherwise it ends failed(superseded).
+  let current = request !== undefined && request.state === 'queued';
+  if (run.task_id) {
+    const task = await tx
+      .selectFrom('task')
+      .select(['status', 'current_attempt_no'])
+      .where('id', '=', run.task_id)
+      .forUpdate()
+      .executeTakeFirst();
+    const attempt = await tx
+      .selectFrom('attempt')
+      .select('state')
+      .where('task_id', '=', run.task_id)
+      .where('attempt_no', '=', run.attempt_no ?? -1)
+      .forUpdate()
+      .executeTakeFirst();
+    current =
+      task?.status === 'active' &&
+      task.current_attempt_no === run.attempt_no &&
+      attempt?.state === 'starting';
+  }
+  if (run.state !== 'queued' || !current) {
     if (run.state === 'queued') {
       await endRunInTx(tx, { runId, outcome: 'failed', error: 'superseded' });
     }
@@ -77,8 +99,9 @@ async function claimInTx(tx: Tx, runId: string, options: ClaimOptions): Promise<
   const loaded = await loadSnapshot(
     tx,
     run,
-    request.message_id,
+    request?.message_id ?? null,
     options.tokenBudget ?? DEFAULT_CONTEXT_TOKENS,
+    run.task_id ?? undefined,
   );
   const compiled = compile(loaded.snapshot);
   if (!compiled.ok) {
@@ -111,13 +134,15 @@ async function claimInTx(tx: Tx, runId: string, options: ClaimOptions): Promise<
       token_budget: compiled.tokenBudget,
     })
     .execute();
-  const running = await tx
-    .updateTable('reply_request')
-    .set({ state: 'running' })
-    .where('id', '=', request.id)
-    .returningAll()
-    .executeTakeFirstOrThrow();
-  await emitReplyRequestEvent(tx, running, run.agent_principal_id, run.agent_principal_id);
+  if (request) {
+    const running = await tx
+      .updateTable('reply_request')
+      .set({ state: 'running' })
+      .where('id', '=', request.id)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    await emitReplyRequestEvent(tx, running, run.agent_principal_id, run.agent_principal_id);
+  }
   await appendEvent(tx, {
     workspaceId: run.workspace_id,
     roomId: run.room_id,

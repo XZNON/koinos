@@ -175,6 +175,7 @@ export async function bridgeReply(
           'control_generation',
           'read_only',
           'reply_request_id',
+          'task_id',
         ])
         .where('id', '=', auth.runId)
         .forUpdate()
@@ -193,8 +194,17 @@ export async function bridgeReply(
         .where('workspace_id', '=', auth.workspaceId)
         .executeTakeFirst();
       if (!room) throw notFound();
-      if (!run.read_only && run.control_generation !== room.control_generation) {
-        throw new KoinosError('stale_generation', 'The room changed hands during this run');
+      // INV-22: a reply run compares the room's generation, an attempt run the task's.
+      const task = run.task_id
+        ? await tx
+            .selectFrom('task')
+            .select('control_generation')
+            .where('id', '=', run.task_id)
+            .executeTakeFirst()
+        : undefined;
+      const current = run.task_id ? task?.control_generation : room.control_generation;
+      if (!run.read_only && run.control_generation !== current) {
+        throw new KoinosError('stale_generation', 'The control changed hands during this run');
       }
       const request = run.reply_request_id
         ? await tx

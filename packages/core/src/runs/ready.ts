@@ -13,9 +13,19 @@ export function markRunReady(db: Db, runId: string): Promise<boolean> {
       .where('id', '=', runId)
       .where('state', '=', 'starting')
       .where('token_revoked_at', 'is', null)
-      .returning(['workspace_id', 'room_id', 'agent_principal_id'])
+      .returning(['workspace_id', 'room_id', 'agent_principal_id', 'task_id', 'attempt_no'])
       .executeTakeFirst();
     if (!run) return false;
+    if (run.task_id && run.attempt_no !== null) {
+      // 05 Attempt: starting to running when the supervisor reports the process up.
+      await tx
+        .updateTable('attempt')
+        .set({ state: 'running' })
+        .where('task_id', '=', run.task_id)
+        .where('attempt_no', '=', run.attempt_no)
+        .where('state', '=', 'starting')
+        .execute();
+    }
     await appendEvent(tx, {
       workspaceId: run.workspace_id,
       roomId: run.room_id,

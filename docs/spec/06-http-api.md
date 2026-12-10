@@ -117,7 +117,7 @@ Tokens travel only in bodies, never in paths or query strings (log hygiene, V1-5
 | Method | Path | Auth | Body | Response | Errors | V1 |
 | --- | --- | --- | --- | --- | --- | --- |
 | GET | /rooms/:id/tasks | either | `?status` | `TaskSummaryDto[]` (board) | `not_found` | 21 |
-| GET | /tasks/:id | either | — | `TaskDto {…task, attempts[], children[], dependencies[], checkpointSummary, waiting?, jiraIssueKey}` | `not_found` | 21, 29 |
+| GET | /tasks/:id | either | — | `TaskDto {…task, attempts[], children[], dependencies[], checkpointSummary, waiting?, jiraIssueKey, queuedFor?: {principal, agent, kind, team}}` | `not_found` | 21, 29 |
 | POST | /rooms/:id/tasks **G** | either | `CreateTaskBody {commandKey, controlGeneration, kind: work\|verify, title, brief, expectedResult, completionRequires[], assigneeId?, reviewerId?, team?, dependsOn[], jiraIssueKey?, parentTaskId?}` | 201 `TaskDto`; with `parentTaskId` this is `delegate` (depth, INV-07) | `limit_exceeded`, `conflict` (cycle) | 21, 23 |
 | PATCH | /tasks/:id **G** | either | `UpdateTaskBody {commandKey, controlGeneration, version, title?, brief?, expectedResult?, reviewerId?}` | `TaskDto` | `conflict` (version) | 21 |
 | POST | /tasks/:id/assign **G** | either | `{commandKey, controlGeneration, assigneeId}` | `TaskDto` → `offered`; unsuitable agent → `unassigned` + P1 to owner and lead (D05) | `forbidden` (owner or lead) | 22 |

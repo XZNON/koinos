@@ -1,4 +1,4 @@
-export type SourceKind = 'agent_definition' | 'message' | 'decision_revision';
+export type SourceKind = 'agent_definition' | 'message' | 'decision_revision' | 'task';
 
 export interface SourceRef {
   kind: SourceKind;
@@ -29,6 +29,15 @@ export interface DecisionHead extends Readability {
   rationale: string;
 }
 
+export interface TaskFrame extends Readability {
+  id: string;
+  kind: string;
+  title: string;
+  brief: string;
+  expectedResult: string;
+  completionRequires: readonly string[];
+}
+
 /** Everything the compiler reads, loaded by the caller; `compile` does no I/O. */
 export interface CompileSnapshot {
   /** Every principal who can read the audience room, plus the run's agent and acting-for person. */
@@ -39,7 +48,10 @@ export interface CompileSnapshot {
   readOnly: boolean;
   toolGrant: readonly string[];
   /** The message that activated the run; its room is the audience room (or the Home). */
-  trigger: HistoryMessage;
+  /** The message that activated a reply run; null for an attempt run, whose trigger is the task. */
+  trigger: HistoryMessage | null;
+  /** The task an attempt run works on (05 Run, 08 §2 frame). */
+  task?: TaskFrame;
   decisions: readonly DecisionHead[];
   /** Oldest first, trigger excluded. */
   history: readonly HistoryMessage[];

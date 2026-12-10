@@ -3,7 +3,7 @@ import type { RunError } from '@koinos/contracts';
 import type { Db } from '@koinos/db';
 import type { JobHandler } from './index.js';
 import type { Slots } from '../supervisor/slots.js';
-import { triggerPrompt } from '../supervisor/trigger-prompt.js';
+import { taskPrompt, triggerPrompt } from '../supervisor/trigger-prompt.js';
 
 export interface RunStartDeps {
   supervisor: Supervisor;
@@ -80,6 +80,13 @@ export function runStartHandler(deps: RunStartDeps): JobHandler {
       .select('m.body')
       .where('r.id', '=', runId)
       .executeTakeFirst();
+    const attempt = await db
+      .selectFrom('run as r')
+      .innerJoin('task as t', 't.id', 'r.task_id')
+      .select('t.title')
+      .where('r.id', '=', runId)
+      .executeTakeFirst();
+    const prompt = attempt ? taskPrompt(attempt.title) : triggerPrompt(trigger?.body ?? '');
     const task = (async () => {
       try {
         const exit = await deps.supervisor.run({
@@ -87,7 +94,7 @@ export function runStartHandler(deps: RunStartDeps): JobHandler {
           token: claimed.token,
           context: claimed.context,
           modelRoute: claimed.modelRoute,
-          triggerPrompt: triggerPrompt(trigger?.body ?? ''),
+          triggerPrompt: prompt,
         });
         const ending = outcomeOf(exit);
         if (ending) {
