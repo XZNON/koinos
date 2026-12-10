@@ -30,7 +30,9 @@ export function proposeSendCommand(
   artifactId: string,
   body: ProposeSendBody,
   run?: RunWrite,
+  person?: Actor,
 ): Promise<CommandOutcome<ActionDto>> {
+  const who = person ?? actor;
   return runCommand<ActionDto>(
     db,
     {
@@ -38,10 +40,10 @@ export function proposeSendCommand(
       commandKey: body.commandKey,
       routeId: PROPOSE_ROUTE_ID,
       authorize: async (d) => {
-        const roomId = await loadArtifactRoom(d, actor, artifactId);
+        const roomId = await loadArtifactRoom(d, who, artifactId);
         if (run) return authorizeRunRoom(roomId, run);
-        await authorizeRoom(d, actor, roomId, 'room.read');
-        await assertController(d, actor, roomId);
+        await authorizeRoom(d, who, roomId, 'room.read');
+        await assertController(d, who, roomId);
       },
       params: { id: artifactId },
       body,

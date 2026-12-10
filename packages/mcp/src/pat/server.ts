@@ -2,7 +2,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
-import { isKoinosError, type Db, type PatAuth } from '@koinos/core';
+import {
+  EMPTY_CONNECTOR_REGISTRY,
+  isKoinosError,
+  type ConnectorRegistry,
+  type Db,
+  type PatAuth,
+} from '@koinos/core';
 import { toolError } from '../errors.js';
 import { INPUT_MAX_BYTES, type RunRateLimiter } from '../limits.js';
 import { PAT_TOOLS } from './tools/index.js';
@@ -11,6 +17,8 @@ export interface PatMcpDeps {
   db: Db;
   /** Keyed by PAT id; built with the PAT limit. */
   limiter: RunRateLimiter;
+  /** The registered connectors; propose_send needs Jira (09 C-4). Defaults to none. */
+  connectors?: ConnectorRegistry;
   /** Structured log sink: tool, agent principal, pat id, latency and outcome only (V1-53). */
   log?: (entry: PatMcpLogEntry) => void;
 }
@@ -69,7 +77,13 @@ export async function handlePatMcpRequest(
         emit('limit_exceeded');
         return toolError('limit_exceeded', 'The input is too large');
       }
-      const result = await tool.call({ db: deps.db, auth, args, now: new Date() });
+      const result = await tool.call({
+        db: deps.db,
+        auth,
+        args,
+        now: new Date(),
+        connectors: deps.connectors ?? EMPTY_CONNECTOR_REGISTRY,
+      });
       emit('ok');
       return {
         content: [{ type: 'text' as const, text: JSON.stringify(result) }],
