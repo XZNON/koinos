@@ -123,6 +123,19 @@ export function parseModelsConfig(
     if (!baseUrl) throw new Error(`Missing environment variable ${provider.base_url_env}`);
     providers.set(route.provider, { baseUrl: baseUrl.replace(/\/+$/, ''), apiKey });
   }
+  // The fallback of a route in use is optional: its provider is resolved when its key is set, and a
+  // call that wants it finds none configured (08 section 5, "exactly one call goes to the fallback").
+  for (const name of used) {
+    const fallback = file.routes[name]?.fallback;
+    const route = fallback ? file.routes[fallback] : undefined;
+    const provider = route ? file.providers[route.provider] : undefined;
+    if (!route || !provider || providers.has(route.provider)) continue;
+    const apiKey = env[provider.api_key_env];
+    const baseUrl = env[provider.base_url_env] ?? provider.base_url_default;
+    if (apiKey && baseUrl) {
+      providers.set(route.provider, { baseUrl: baseUrl.replace(/\/+$/, ''), apiKey });
+    }
+  }
   return { file, providers };
 }
 
