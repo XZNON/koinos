@@ -112,7 +112,8 @@ export async function runChatCall(
   const provider = resolved.providerName;
   const attempt = async (): Promise<UpstreamResponse> => {
     // An open breaker fails fast with no provider request; it still pauses the run (08 §5).
-    if (!deps.breakers.allow(provider)) {
+    const gate = deps.breakers.acquire(provider);
+    if (!gate.allowed) {
       throw new GatewayError('provider_unavailable', 'The model provider is unavailable');
     }
     try {
@@ -135,7 +136,7 @@ export async function runChatCall(
         deps.breakers.failure(provider);
       } else {
         // An abort or another error is neither success nor failure: free a half-open trial.
-        deps.breakers.release(provider);
+        deps.breakers.release(provider, gate.trial);
       }
       throw err;
     }

@@ -50,7 +50,18 @@ describe('Breakers', () => {
     advance(30_000);
     expect(b.allow('p')).toBe(true);
     expect(b.allow('p')).toBe(false);
-    b.release('p');
+    b.release('p', true);
     expect(b.allow('p')).toBe(true);
+  });
+
+  it('a closed-era call that aborts after the trial was claimed does not free the trial', () => {
+    const { b, advance } = setup();
+    const early = b.acquire('p');
+    expect(early).toEqual({ allowed: true, trial: false });
+    for (let i = 0; i < 5; i++) b.failure('p');
+    advance(30_000);
+    expect(b.acquire('p')).toEqual({ allowed: true, trial: true });
+    b.release('p', early.trial);
+    expect(b.acquire('p')).toEqual({ allowed: false, trial: false });
   });
 });

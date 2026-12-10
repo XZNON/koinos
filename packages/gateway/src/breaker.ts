@@ -33,21 +33,30 @@ export class Breakers {
     return s;
   }
 
+  /**
+   * Whether a provider request may be made now, and whether this caller holds the half-open
+   * trial (only the holder may `release` it).
+   */
+  acquire(provider: string): { allowed: boolean; trial: boolean } {
+    const s = this.state(provider);
+    if (s.openedAt === null) return { allowed: true, trial: false };
+    if (this.now() - s.openedAt < this.openMs || s.trial) return { allowed: false, trial: false };
+    s.trial = true;
+    return { allowed: true, trial: true };
+  }
+
   /** True when a provider request may be made now; a true after the open period claims the trial. */
   allow(provider: string): boolean {
-    const s = this.state(provider);
-    if (s.openedAt === null) return true;
-    if (this.now() - s.openedAt < this.openMs || s.trial) return false;
-    s.trial = true;
-    return true;
+    return this.acquire(provider).allowed;
   }
 
   success(provider: string): void {
     this.states.set(provider, { failures: 0, openedAt: null, trial: false });
   }
 
-  /** Ends a trial that recorded neither success nor failure (a client abort): the next call may try. */
-  release(provider: string): void {
+  /** Ends the trial its holder began without a success or failure (a client abort): the next call may try. */
+  release(provider: string, heldTrial: boolean): void {
+    if (!heldTrial) return;
     const s = this.states.get(provider);
     if (s) s.trial = false;
   }

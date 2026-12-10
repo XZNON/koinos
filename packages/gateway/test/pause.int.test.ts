@@ -177,6 +177,13 @@ describe('provider pause on /gateway/v1/chat/completions', () => {
           { timeout: 5000, interval: 50 },
         )
         .toEqual({ state: 'failed', error: 'provider_unavailable' });
+      const after = await env.t.db
+        .selectFrom('run')
+        .select(['token_revoked_at', 'reserved_microusd'])
+        .where('id', '=', run.runId)
+        .executeTakeFirstOrThrow();
+      expect(after.token_revoked_at).not.toBeNull();
+      expect(Number(after.reserved_microusd)).toBe(0);
     });
   });
 });

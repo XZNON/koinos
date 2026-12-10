@@ -105,8 +105,8 @@ export async function endRunInTx(tx: Tx, input: EndRunInput): Promise<boolean> {
   if (request) {
     await emitReplyRequestEvent(tx, request, run.agent_principal_id, run.agent_principal_id);
     await startNextForPair(tx, request.room_id, request.agent_principal_id);
-    // A run that never started took its request out of the queue (superseded): later ones move up.
-    if (run.state === 'queued' && state !== 'queued') {
+    // A run that never started took its request out of the queue (superseded), or a request put back behind others: positions change.
+    if ((run.state === 'queued' && state !== 'queued') || (state === 'queued' && input.requeueAt)) {
       await refreshQueuedPositions(tx, request.room_id, request.agent_principal_id);
     }
   }
