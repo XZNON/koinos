@@ -97,6 +97,8 @@ export interface Connector {
   readonly id: ConnectorId;
   readonly contractVersion: 1;
   capabilities(): ConnectorCapabilities;
+  /** The `bodyFingerprint` of a Markdown body (09 §3.3). Core asks the connector; it never builds ADF. */
+  fingerprint(markdown: string): string;
   send(req: SendRequest, auth: ConnectorAuth, signal: AbortSignal): Promise<SendOutcome>;
   reconcile(
     req: ReconcileRequest,

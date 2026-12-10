@@ -9,6 +9,6 @@ Database lifecycle lives in `@koinos/db/testing` (`createTestDb()`); fixtures ta
 Fixtures write rows directly, so they do not exercise the use cases they set up for.
 
 - `src/forge/fit.ts`: a test RSA key pair, `createFitSigner().sign({...})` and a JWKS `node:http` server with rotation. Never real Forge credentials.
-- `src/fakes/jira.ts`: `startFakeJira()`, a `node:http` Jira stand-in (`/myself`).
+- `src/fakes/jira.ts`: `startFakeJira()`, a `node:http` Jira stand-in: `/myself`, issues, and comments (POST with properties, the property route, the paged list). Modes: `dropReplyAfterCreate`, `hangComments`, `failComments`, `failProperties`, `commentAuthorOverride`; `posts()` counts comment POSTs. The author is the token's account (`setAccount`, else the token minus a `user-token-` prefix).
 - `src/fixtures/forge-installation-pair.ts`: two installations with identical people and Homes.
 - `src/db/assert-no-row-contains.ts`: `assertNoRowContains(db, secret)` scans every table.

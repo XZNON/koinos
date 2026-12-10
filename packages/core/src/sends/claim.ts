@@ -127,7 +127,7 @@ export function confirmClaimCommand(
   actor: Actor,
   actionId: string,
   body: ConfirmBody,
-  request: { hasForgeUserToken: boolean },
+  request: { hasForgeUserToken: boolean; precheck?: (db: Db) => Promise<void> },
 ): Promise<CommandOutcome<ActionDto>> {
   return runCommand<ActionDto>(
     db,
@@ -145,6 +145,7 @@ export function confirmClaimCommand(
             'Confirm this send from the Koinos page inside Jira',
           );
         }
+        await request.precheck?.(d);
       },
       params: { id: actionId },
       body,

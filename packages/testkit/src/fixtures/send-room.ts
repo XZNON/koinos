@@ -24,6 +24,10 @@ export interface SendRoom {
   /** A person in the workspace without a row in the room. */
   stranger: MemberWithHome;
   cloudId: string | null;
+  /** The live installation's ID, when `installation` was set. */
+  installationId: string | null;
+  /** The publisher's `atlassian_account_id`. */
+  publisherAccountId: string;
 }
 
 /**
@@ -96,8 +100,10 @@ export async function sendRoom(db: Db, options: SendRoomOptions = {}): Promise<S
     )
     .execute();
   let cloudId: string | null = null;
+  let installationId: string | null = null;
   if (options.installation) {
     cloudId = `cloud-${suffix}`;
+    installationId = `inst-${suffix}`;
     await db
       .insertInto('forge_installation')
       .values({
@@ -120,5 +126,7 @@ export async function sendRoom(db: Db, options: SendRoomOptions = {}): Promise<S
     askOnly,
     stranger,
     cloudId,
+    installationId,
+    publisherAccountId: `acct-${suffix}`,
   };
 }

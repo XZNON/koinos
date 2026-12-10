@@ -40,11 +40,11 @@ const read = (key: string, a: ConnectorAuth = auth()) =>
   createJiraConnector().read({ op: 'issue.get', cloudId: 'c', issueKey: key }, a, signal());
 
 describe('Jira connector issue.get', () => {
-  it('reports read issue.get only', () => {
+  it('reports issue.get, comment.create and reconcile', () => {
     expect(createJiraConnector().capabilities()).toEqual({
-      send: [],
+      send: ['comment.create'],
       read: ['issue.get'],
-      reconcile: false,
+      reconcile: true,
     });
   });
 
@@ -109,29 +109,10 @@ describe('Jira connector issue.get', () => {
 
   it('C-5 the token and the issue text are absent from the captured log lines', async () => {
     const lines: string[] = [];
-    const connector = createJiraConnector((e) => lines.push(JSON.stringify(e)));
+    const connector = createJiraConnector({ log: (e) => lines.push(JSON.stringify(e)) });
     await connector.read({ op: 'issue.get', cloudId: 'c', issueKey: 'CKO-1' }, auth(), signal());
     expect(lines.length).toBe(1);
     expect(lines.join('\n')).not.toContain(SECRET);
     expect(lines.join('\n')).not.toContain('Ship the demo');
-  });
-
-  it('send and reconcile are placeholders until S6', async () => {
-    const c = createJiraConnector();
-    expect(
-      await c.send(
-        {
-          actionId: 'a',
-          operation: 'comment.create',
-          target: { cloudId: 'c', issueKey: 'CKO-1' },
-          audience: { issue: true },
-          bodyMarkdown: 'x',
-          bodyFingerprint: 'f',
-          publisherAccountId: 'p',
-        },
-        auth(),
-        signal(),
-      ),
-    ).toEqual({ kind: 'not_sent', reason: 'connect_failed' });
   });
 });

@@ -12,6 +12,9 @@ export interface TokenCache {
   putSystem(installationId: string, token: string): void;
   getUser(installationId: string, accountId: string): string | undefined;
   getSystem(installationId: string): string | undefined;
+  /** The installation's Jira API base, kept so background reconcile can call Jira (not a secret). */
+  putApiBaseUrl(installationId: string, apiBaseUrl: string): void;
+  getApiBaseUrl(installationId: string): string | undefined;
   /** Called on a Jira 401. */
   evictUser(installationId: string, accountId: string): void;
   evictSystem(installationId: string): void;
@@ -27,7 +30,10 @@ export function createTokenCache(now: () => number = Date.now): TokenCache {
   const fresh = (e: Entry | undefined, ttl: number): string | undefined =>
     e && now() - e.seenAt <= ttl ? e.token : undefined;
 
+  const bases = new Map<string, string>();
   return {
+    putApiBaseUrl: (i, url) => void bases.set(i, url),
+    getApiBaseUrl: (i) => bases.get(i),
     putUser: (i, a, token) => void users.set(userKey(i, a), { token, seenAt: now() }),
     putSystem: (i, token) => void systems.set(i, { token, seenAt: now() }),
     getUser: (i, a) => fresh(users.get(userKey(i, a)), USER_TOKEN_TTL_MS),
