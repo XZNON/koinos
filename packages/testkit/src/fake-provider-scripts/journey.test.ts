@@ -70,7 +70,7 @@ describe('journey script', () => {
     expect(code(body([m, 'Unknown tool: koinos']))).toBe(code(body([m])));
   });
 
-  it('the context read returns the latest room master marker, so a later message redirects an earlier one', async () => {
+  it('the context read returns the marker of the latest journey step (draft, then verify, then ask), whatever the message order', async () => {
     const first = journeyStep(body([]));
     const src = first.kind === 'tool' ? Object.values(first.args)[0]! : '';
     const run = async (context: string): Promise<string> =>
@@ -82,7 +82,8 @@ describe('journey script', () => {
     const ask = `[fake:j-ask=${ROOM}]`;
     const verify = `[fake:j-verify=${AGENT}:${TASK}]`;
     expect(await run(`${ask} ... ${verify}`)).toBe(`j-verify=${AGENT}:${TASK}`);
-    expect(await run(`${verify} ... ${ask}`)).toBe(`j-ask=${ROOM}`);
+    expect(await run(`${verify} ... ${ask}`)).toBe(`j-verify=${AGENT}:${TASK}`);
+    expect(await run(ask)).toBe(`j-ask=${ROOM}`);
   });
 
   it('no marker: a plain reply', () => {

@@ -2,8 +2,8 @@
  * The journey script (S14b, `MODE=journey`): a scripted model for the demo journey of 10 section 8.
  * It drives OpenCode through Code Mode `execute`. Markers appear only in e2e message, task and
  * direction text, never in `config/demo/` (a unit test checks the seed). The first step reads the
- * compiled context and returns the markers it carries (the last one of each kind wins, so a later
- * message redirects); every later step follows from that result.
+ * compiled context and returns the markers it carries (a later step outranks an earlier one: draft, then verify, then ask, because
+ * the context keeps earlier messages); every later step follows from that result.
  *
  * - `[fake:j-ask=<room id>]` (a message to the room master): a `get` of that room's messages, which the
  *   run may not read (the "could not be read here" row), then `ask` to that room, then `reply`.
@@ -22,7 +22,7 @@ export type JourneyStep =
 
 export type JourneyMode = 'ask' | 'answer' | 'verify' | 'qa' | 'work' | 'draft' | 'none';
 
-const GET = `const r = await tools.koinos.get({ ref: 'context' }); const s = JSON.stringify(r); let best = null; for (const k of ['ask', 'verify', 'draft']) { const all = [...s.matchAll(new RegExp('\\\\[fake:j-' + k + '=([^\\\\]]*)\\\\]', 'g'))]; if (all.length) { const m = all[all.length - 1]; if (!best || m.index > best.at) best = { at: m.index, text: 'j-' + k + '=' + m[1] }; } } const found = best ? [best.text] : []; for (const k of ['answer', 'qa', 'work']) if (s.includes('[fake:j-' + k + ']')) found.push('j-' + k); return found.join(' ') || 'no markers';`;
+const GET = `const r = await tools.koinos.get({ ref: 'context' }); const s = JSON.stringify(r); const found = []; for (const k of ['draft', 'verify', 'ask']) { const all = [...s.matchAll(new RegExp('\\\\[fake:j-' + k + '=([^\\\\]]*)\\\\]', 'g'))]; if (all.length) { found.push('j-' + k + '=' + all[all.length - 1][1]); break; } } for (const k of ['answer', 'qa', 'work']) if (s.includes('[fake:j-' + k + ']')) found.push('j-' + k); return found.join(' ') || 'no markers';`;
 const REPLY = (body: string): string =>
   `const r = await tools.koinos.reply({ body: ${JSON.stringify(body)} }); return JSON.stringify(r);`;
 const DENIED_GET = (roomId: string): string =>
