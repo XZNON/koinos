@@ -189,23 +189,14 @@ export async function bridgeReply(
       }
       const room = await tx
         .selectFrom('room')
-        .select('control_generation')
+        .select('id')
         .where('id', '=', auth.audienceRoomId)
         .where('workspace_id', '=', auth.workspaceId)
         .executeTakeFirst();
       if (!room) throw notFound();
-      // INV-22: a reply run compares the room's generation, an attempt run the task's.
-      const task = run.task_id
-        ? await tx
-            .selectFrom('task')
-            .select('control_generation')
-            .where('id', '=', run.task_id)
-            .executeTakeFirst()
-        : undefined;
-      const current = run.task_id ? task?.control_generation : room.control_generation;
-      if (!run.read_only && run.control_generation !== current) {
-        throw new KoinosError('stale_generation', 'The control changed hands during this run');
-      }
+      // Q4 on #36: `reply` skips the control-generation check. A control change must not leave the
+      // person who asked without an answer (a read-only run may reply without control). The run token
+      // above must still be live (INV-30); every other mutating tool keeps the check (INV-22).
       const request = run.reply_request_id
         ? await tx
             .selectFrom('reply_request as r')
@@ -223,7 +214,7 @@ export async function bridgeReply(
         subjectId: messageId,
         actorPrincipalId: auth.agentPrincipalId,
         realPrincipalId: auth.agentPrincipalId,
-        payload: { messageId },
+        payload: { messageId, ...(run.read_only ? { readOnly: true } : {}) },
       });
       await tx
         .insertInto('message')

@@ -20,3 +20,4 @@ export * from './home.js';
 export * from './sends.js';
 export * from './mcp.js';
 export * from './tasks.js';
+export * from './handoffs.js';

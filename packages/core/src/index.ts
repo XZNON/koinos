@@ -183,3 +183,4 @@ export { pausedMillis } from './runs/paused-time.js';
 export { resumeReplyRequest } from './chat/resume.js';
 export { nextUtcResume } from './runs/end.js';
 export type { GatewayRunOutcomes } from './runs/gateway-outcomes.js';
+export * from './handoffs/index.js';

@@ -13,6 +13,7 @@ import type { Actor } from '../authz/actor.js';
 import { KoinosError } from '../errors.js';
 import { authorizeRoom } from '../places/rooms.js';
 import { controllerOf } from '../sends/guards.js';
+import { openHandoffFor } from '../handoffs/read.js';
 import { principalRefs } from '../places/principals.js';
 import { canApply } from './rules.js';
 import { isOwnerOrLead, taskController, type TaskRow } from './guard.js';
@@ -124,6 +125,8 @@ async function viewerCan(
 export async function buildTaskDto(db: Reader, task: TaskRow, actor?: Actor): Promise<TaskDto> {
   const [self] = await summaries(db, task.workspace_id, [task]);
   if (!self) throw new KoinosError('internal', 'Task is missing');
+  const openHandoff = await openHandoffFor(db, { taskId: task.id });
+  const controllerId = taskController(task);
   const attempts = await db
     .selectFrom('attempt')
     .selectAll()
@@ -152,7 +155,12 @@ export async function buildTaskDto(db: Reader, task: TaskRow, actor?: Actor): Pr
     brief: task.brief,
     expectedResult: task.expected_result,
     completionRequires: task.completion_requires,
+    controller: controllerId
+      ? ((await principalRefs(db, task.workspace_id, [controllerId])).get(controllerId) ?? null)
+      : null,
     controlGeneration: task.control_generation,
+    ownershipGeneration: task.ownership_generation,
+    ...(openHandoff ? { openHandoff } : {}),
     currentAttemptNo: task.current_attempt_no,
     restartCount: task.restart_count,
     waiting: task.waiting_kind

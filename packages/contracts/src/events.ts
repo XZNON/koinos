@@ -68,6 +68,8 @@ export const EVENT_KINDS = [
   'action.state_changed',
   'approval.created',
   'approval.retired',
+  'handoff.offered',
+  'handoff.state_changed',
 ] as const;
 
 export const EventKind = z.enum(EVENT_KINDS);

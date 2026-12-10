@@ -14,6 +14,7 @@ import { replyRequestRoutes } from './reply-requests.js';
 import { opsRoutes } from './ops.js';
 import { presenceRoutes } from './presence.js';
 import { homeRoutes } from './home.js';
+import { handoffRoutes } from './handoffs.js';
 import { notificationRoutes } from './notifications.js';
 import { principalRoutes } from './principals.js';
 import { roomRoutes } from './rooms.js';
@@ -39,6 +40,7 @@ export const API_ROUTES: readonly RouteRegistrar[] = [
   artifactRoutes,
   actionRoutes,
   taskRoutes,
+  handoffRoutes,
   opsRoutes,
 ];
 
