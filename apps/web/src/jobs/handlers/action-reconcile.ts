@@ -3,6 +3,8 @@ import { reconcileAction, reconcileDedupeKey, reconcileRunAt } from '@koinos/cor
 import type { ConnectorAuth } from '@koinos/contracts';
 import type { JobHandler } from '../loop.js';
 
+const MAX_RETRY_AFTER_MS = 60_000;
+
 /**
  * `action.reconcile` (09 §3.4, ruling 10). The next job of the chain (`n + 1`, dedupe-keyed) is
  * queued first, while the action is still `unknown`, so a dead job, a missing credential or a
@@ -53,6 +55,26 @@ export const actionReconcile: JobHandler = async (job, { db, registry, cache }) 
     return used;
   });
   const auth = used as ConnectorAuth | null;
+  if (run?.outcome.kind === 'read_failed' && run.outcome.retryAfterMs) {
+    // Jira said 429 with Retry-After: honour it, at most 60 s, for the already-queued next job (09 §3.5).
+    const wait = Math.min(run.outcome.retryAfterMs, MAX_RETRY_AFTER_MS);
+    const key = reconcileDedupeKey(actionId, n + 1);
+    const queued = await db
+      .selectFrom('job')
+      .select('run_at')
+      .where('dedupe_key', '=', key)
+      .where('state', '=', 'queued')
+      .executeTakeFirst();
+    const due = new Date(Date.now() + wait);
+    if (queued && queued.run_at < due) {
+      await db
+        .updateTable('job')
+        .set({ run_at: due })
+        .where('dedupe_key', '=', key)
+        .where('state', '=', 'queued')
+        .execute();
+    }
+  }
   if (run?.outcome.kind === 'read_failed' && run.outcome.reason === 'auth_expired' && auth) {
     if (auth.kind === 'forge_user') cache.evictUser(auth.installationId, auth.accountId);
     else cache.evictSystem(auth.installationId);

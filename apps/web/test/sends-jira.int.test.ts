@@ -457,6 +457,34 @@ describe('review fixes', () => {
   });
 });
 
+describe('09 §3.5 Retry-After', () => {
+  it('a 429 read pushes the queued n+1 job back by Retry-After (7 s here), never the send', async () => {
+    const x = await approved();
+    jira.dropReplyAfterCreate();
+    await confirm(x);
+    jira.dropReplyAfterCreate(false);
+    await s.t.db
+      .updateTable('action')
+      .set({ uncertain_since: new Date(Date.now() - 3_600_000) })
+      .where('id', '=', x.action.id)
+      .execute();
+    jira.failComments(429);
+    const t0 = Date.now();
+    await actionReconcile(
+      {
+        payload: { action_id: x.action.id },
+        dedupe_key: `action.reconcile:${x.action.id}:0`,
+      } as never,
+      { db: s.t.db, registry, cache: s.cache },
+    );
+    const next = (await jobs('action.reconcile', x.action.id)).find(
+      (j) => j.dedupe_key === `action.reconcile:${x.action.id}:1`,
+    );
+    expect(next!.run_at.getTime()).toBeGreaterThanOrEqual(t0 + 6_000);
+    expect(next!.run_at.getTime()).toBeLessThan(t0 + 20_000);
+  });
+});
+
 describe('DN-11 token hygiene', () => {
   it('no Forge token in any row after confirm, reconcile and timeout; job payloads are {action_id}', async () => {
     const x = await approved();
