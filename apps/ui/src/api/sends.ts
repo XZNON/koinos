@@ -9,10 +9,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { createCommandKeys } from '../lib/command-key.js';
 import { useApiClient } from './context.js';
+import { queryPollMs } from '../lib/poll.js';
 import { notificationsKey } from './places.js';
 
 const enc = encodeURIComponent;
-const POLL_MS = 2_000;
+// The room feed invalidates these on each event (10 section 5); the poll is only a safety net.
+const POLL_MS = 10_000;
 
 export const artifactsKey = (roomId: string) => ['artifacts', roomId] as const;
 export const artifactKey = (id: string) => ['artifact', id] as const;
@@ -32,7 +34,7 @@ export function useArtifacts(roomId: string) {
         })
       ).items,
     retry: false,
-    refetchInterval: POLL_MS,
+    refetchInterval: queryPollMs(POLL_MS),
   });
 }
 
@@ -44,7 +46,7 @@ export function useArtifact(id: string) {
     queryFn: () =>
       client.call({ method: 'GET', path: `/artifacts/${enc(id)}`, schema: ArtifactDto }),
     retry: false,
-    refetchInterval: POLL_MS,
+    refetchInterval: queryPollMs(POLL_MS),
   });
 }
 
@@ -54,7 +56,7 @@ export function useAction(id: string) {
     queryKey: actionKey(id),
     queryFn: () => client.call({ method: 'GET', path: `/actions/${enc(id)}`, schema: ActionDto }),
     retry: false,
-    refetchInterval: POLL_MS,
+    refetchInterval: queryPollMs(POLL_MS),
   });
 }
 

@@ -1,13 +1,13 @@
 import type { MessageDto } from '@koinos/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { createCommandKeys } from '../lib/command-key.js';
-import { mergeBySeq, nextCursor } from '../lib/merge-feed.js';
-import { type PollStatus, createPoller } from '../lib/poll.js';
+import { mergeBySeq } from '../lib/merge-feed.js';
+import type { PollStatus } from '../lib/poll.js';
 import { roomView } from '../lib/room-view.js';
 import { isNotFound } from './client.js';
 import { useApiClient } from './context.js';
-import { invalidateControl } from './handoffs.js';
+import { useFeedInvalidation, useRoomFeed } from './room-feed.js';
 
 export const sessionKey = ['session'] as const;
 const roomKey = (roomId: string) => ['room', roomId] as const;
@@ -50,36 +50,25 @@ export function useRoomChat(roomId: string) {
   });
   const ready = startSeq !== undefined && messages.isSuccess;
 
-  useEffect(() => {
-    if (!ready) return;
-    let cursor = startSeq;
-    const poller = createPoller({
-      run: async () => {
-        for (;;) {
-          const page = await client.events(roomId, cursor);
-          if (page.items.some((event) => event.subjectKind === 'message')) {
-            const list = await client.messages(roomId, { limit: 200 });
-            queryClient.setQueryData<MessageDto[]>(messagesKey(roomId), (old) =>
-              mergeBySeq(old ?? [], list.items),
-            );
-          }
-          // 10 §5: a `handoff` event refreshes the header (control bar, composer hint, task page).
-          if (page.items.some((event) => event.subjectKind === 'handoff')) {
-            void invalidateControl(queryClient);
-          }
-          cursor = nextCursor(cursor, page.items);
-          if (!page.hasMore) return;
-        }
-      },
-      isVisible: () => document.visibilityState === 'visible',
-      isNotFound,
-      onStatus: setPollStatus,
-    });
-    poller.start();
-    return () => {
-      poller.stop();
-    };
-  }, [ready, startSeq, roomId, client, queryClient]);
+  // The room's one shared feed poll (lib/room-feed.ts) says which messages exist; they come from
+  // the messages route and are merged by seq. A `handoff` event refreshes the header (10 §5).
+  useRoomFeed(roomId, {
+    onEvents(events) {
+      if (!ready) return;
+      if (!events.some((event) => event.seq > (startSeq ?? 0) && event.subjectKind === 'message'))
+        return;
+      void client
+        .messages(roomId, { limit: 200 })
+        .then((list) => {
+          queryClient.setQueryData<MessageDto[]>(messagesKey(roomId), (old) =>
+            mergeBySeq(old ?? [], list.items),
+          );
+        })
+        .catch(() => undefined);
+    },
+    onStatus: setPollStatus,
+  });
+  useFeedInvalidation(roomId);
 
   const view = roomView({
     roomNotFound: isNotFound(room.error),

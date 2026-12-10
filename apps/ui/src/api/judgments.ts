@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
 import {
   EMPTY_JUDGMENTS,
   type JudgmentState,
@@ -7,10 +6,8 @@ import {
   applyJudgmentEvents,
   hideJudgment,
 } from '../judgments/feed.js';
-import { nextCursor } from '../lib/merge-feed.js';
-import { createPoller } from '../lib/poll.js';
-import { isNotFound } from './client.js';
 import { useApiClient } from './context.js';
+import { useFeedInvalidation, useRoomFeed } from './room-feed.js';
 import { useSendCommand } from './sends.js';
 
 const judgmentsKey = (roomId: string) => ['judgments', roomId] as const;
@@ -32,30 +29,16 @@ export function useRoomJudgments(roomId: string): JudgmentState {
  * once per page; a provider that is down simply produces no events, so nothing shows.
  */
 export function useJudgmentFeed(roomId: string): void {
-  const client = useApiClient();
   const queryClient = useQueryClient();
-  useEffect(() => {
-    let cursor = 0;
-    const pollOnce = async () => {
-      for (;;) {
-        const page = await client.events(roomId, cursor, 500);
-        queryClient.setQueryData<JudgmentState>(judgmentsKey(roomId), (old) =>
-          applyJudgmentEvents(old ?? EMPTY_JUDGMENTS, page.items),
-        );
-        cursor = nextCursor(cursor, page.items);
-        if (!page.hasMore) return;
-      }
-    };
-    const poller = createPoller({
-      run: pollOnce,
-      isVisible: () => document.visibilityState === 'visible',
-      isNotFound,
-      onStatus: () => undefined,
-    });
-    void pollOnce().catch(() => undefined);
-    poller.start();
-    return () => poller.stop();
-  }, [roomId, client, queryClient]);
+  useRoomFeed(roomId, {
+    onEvents(events) {
+      queryClient.setQueryData<JudgmentState>(judgmentsKey(roomId), (old) =>
+        applyJudgmentEvents(old ?? EMPTY_JUDGMENTS, events),
+      );
+    },
+  });
+  // Pages that mount only this hook (Task, Draft) also need their views refreshed on live events.
+  useFeedInvalidation(roomId);
 }
 
 /** The active advisory of one subject, or null. */

@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { createCommandKeys } from '../lib/command-key.js';
 import type { ApiClient } from './client.js';
 import { useApiClient } from './context.js';
+import { queryPollMs } from '../lib/poll.js';
 import { homeKey, principalsKey } from './places.js';
 
 const enc = encodeURIComponent;
@@ -60,7 +61,7 @@ export function useHandoff(id: string) {
     queryKey: handoffKey(id),
     queryFn: () => handoffsApi(client).get(id),
     retry: false,
-    refetchInterval: 5_000,
+    refetchInterval: queryPollMs(5_000),
   });
 }
 

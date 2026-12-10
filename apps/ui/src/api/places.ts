@@ -26,6 +26,8 @@ import { createHeartbeat } from '../lib/presence.js';
 import { mergeNotifications } from '../inbox/sort.js';
 import { isNotFound, type ApiClient } from './client.js';
 import { useApiClient } from './context.js';
+import { queryPollMs } from '../lib/poll.js';
+import { useRoomFeed } from './room-feed.js';
 
 const enc = encodeURIComponent;
 
@@ -119,6 +121,8 @@ export function useApi() {
 
 /** Plain GET queries refetched by polling: places change rarely, so 10 s is enough (10 §5). */
 const PLACES_POLL_MS = 10_000;
+/** Who is present changes as people arrive, so 10 s; the heartbeat itself is every 15 s. */
+const PRESENCE_POLL_MS = 10_000;
 
 export function useHome() {
   const api = useApi();
@@ -126,7 +130,7 @@ export function useHome() {
     queryKey: homeKey,
     queryFn: () => api.home(),
     retry: false,
-    refetchInterval: PLACES_POLL_MS,
+    refetchInterval: queryPollMs(PLACES_POLL_MS),
   });
 }
 
@@ -136,7 +140,7 @@ export function useHouses() {
     queryKey: housesKey,
     queryFn: async () => (await api.houses()).items,
     retry: false,
-    refetchInterval: PLACES_POLL_MS,
+    refetchInterval: queryPollMs(PLACES_POLL_MS),
   });
 }
 
@@ -147,7 +151,7 @@ export function useHouse(id: string) {
     queryFn: () => api.house(id),
     enabled: id !== '',
     retry: false,
-    refetchInterval: PLACES_POLL_MS,
+    refetchInterval: queryPollMs(PLACES_POLL_MS),
   });
 }
 
@@ -167,7 +171,7 @@ export function useRoomDetail(roomId: string) {
     queryKey: roomDetailKey(roomId),
     queryFn: () => client.getRoom(roomId),
     retry: false,
-    refetchInterval: PLACES_POLL_MS,
+    refetchInterval: queryPollMs(PLACES_POLL_MS),
   });
 }
 
@@ -177,7 +181,7 @@ export function useInvitations() {
     queryKey: invitationsKey,
     queryFn: async () => (await api.invitations()).items,
     retry: false,
-    refetchInterval: PLACES_POLL_MS,
+    refetchInterval: queryPollMs(PLACES_POLL_MS),
   });
 }
 
@@ -199,7 +203,7 @@ export function useNotifications() {
       };
     },
     retry: false,
-    refetchInterval: () => (document.visibilityState === 'visible' ? 10_000 : 60_000),
+    refetchInterval: queryPollMs(10_000),
   });
 }
 
@@ -322,48 +326,29 @@ export function useRoomPresence(roomId: string) {
     queryKey: ['presence', roomId],
     queryFn: async () => (await api.presence(roomId)).present,
     retry: false,
-    refetchInterval: () => (document.visibilityState === 'visible' ? 2_000 : 15_000),
+    refetchInterval: queryPollMs(PRESENCE_POLL_MS),
   });
 }
 
-/** The room's whole feed for the audit panel: pages from seq 0, then polls for newer events. */
+/** The room's whole feed for the audit panel, from the room's one shared feed poll. */
 export function useAuditEvents(roomId: string) {
-  const api = useApi();
   const [events, setEvents] = useState<EventDto[]>([]);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    let cancelled = false;
-    let cursor = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     setEvents([]);
-    const tick = async () => {
-      try {
-        for (;;) {
-          const page = await api.events(roomId, cursor);
-          if (cancelled) return;
-          if (page.items.length > 0) {
-            cursor = page.items[page.items.length - 1]?.seq ?? cursor;
-            setEvents((old) => [
-              ...old,
-              ...page.items.filter((e) => e.seq > (old.at(-1)?.seq ?? 0)),
-            ]);
-          }
-          if (!page.hasMore) break;
-        }
-        setFailed(false);
-      } catch (error) {
-        if (isNotFound(error) || cancelled) {
-          setFailed(true);
-          return;
-        }
-      }
-      timer = setTimeout(() => void tick(), 2_000);
-    };
-    void tick();
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [api, roomId]);
+    setFailed(false);
+  }, [roomId]);
+  useRoomFeed(roomId, {
+    onEvents(items) {
+      setEvents((old) => {
+        const last = old.at(-1)?.seq ?? 0;
+        const fresh = items.filter((e) => e.seq > last);
+        return fresh.length === 0 ? old : [...old, ...fresh];
+      });
+    },
+    onStatus: (status) => {
+      setFailed(status === 'no_access');
+    },
+  });
   return { events, failed };
 }

@@ -1,6 +1,6 @@
 import { type EventDto, type MessageDto, ProvenanceDto, ReplyRequestDto } from '@koinos/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import {
   type RequestMap,
   applyReplyEvents,
@@ -8,11 +8,10 @@ import {
   requestsByMessage,
 } from '../chat/reply-state.js';
 import { createCommandKeys } from '../lib/command-key.js';
-import { mergeBySeq, nextCursor } from '../lib/merge-feed.js';
-import { createPoller } from '../lib/poll.js';
-import { isNotFound } from './client.js';
+import { mergeBySeq } from '../lib/merge-feed.js';
 import { useApiClient } from './context.js';
 
+import { useRoomFeed } from './room-feed.js';
 const enc = encodeURIComponent;
 const requestsKey = (roomId: string) => ['reply-requests', roomId] as const;
 const provenanceKey = (messageId: string) => ['provenance', messageId] as const;
@@ -27,7 +26,6 @@ const EMPTY: RequestMap = new Map();
  * then polled. `run.*` events refresh any open "Why?" panel.
  */
 export function useReplyRequests(roomId: string) {
-  const client = useApiClient();
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: requestsKey(roomId),
@@ -38,36 +36,17 @@ export function useReplyRequests(roomId: string) {
     refetchOnWindowFocus: false,
   });
 
-  useEffect(() => {
-    let cursor = 0;
-    const fold = (events: readonly EventDto[]) => {
+  // Folds the room's one shared feed poll (lib/room-feed.ts); replayed history rebuilds the chips.
+  useRoomFeed(roomId, {
+    onEvents(events: readonly EventDto[]) {
       queryClient.setQueryData<RequestMap>(requestsKey(roomId), (old) =>
         applyReplyEvents(old ?? EMPTY, events),
       );
       if (events.some((e) => e.kind.startsWith('run.'))) {
         void queryClient.invalidateQueries({ queryKey: ['provenance'] });
       }
-    };
-    const pollOnce = async () => {
-      for (;;) {
-        const page = await client.events(roomId, cursor, 500);
-        fold(page.items);
-        cursor = nextCursor(cursor, page.items);
-        if (!page.hasMore) return;
-      }
-    };
-    const poller = createPoller({
-      run: pollOnce,
-      isVisible: () => document.visibilityState === 'visible',
-      isNotFound,
-      onStatus: () => undefined,
-    });
-    void pollOnce().catch(() => undefined);
-    poller.start();
-    return () => {
-      poller.stop();
-    };
-  }, [roomId, client, queryClient]);
+    },
+  });
 
   return requestsByMessage(query.data);
 }
