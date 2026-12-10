@@ -39,7 +39,10 @@ export function attemptRunGrant(
   roomMaster: boolean,
 ): string[] {
   let allowed = [...definitionGrant];
-  if (taskGrant) allowed = allowed.filter((t) => taskGrant.includes(t));
+  // Attempt-only tools are structural (they act on the run's own task), so the task grant never removes them.
+  if (taskGrant) {
+    allowed = allowed.filter((t) => ATTEMPT_ONLY.includes(t) || taskGrant.includes(t));
+  }
   if (!roomMaster) allowed = allowed.filter((t) => t !== 'direct_task');
   return [...new Set(allowed)];
 }

@@ -5,6 +5,8 @@
 //   [fake:noreply]  exit 0 without calling reply
 //   [fake:hang]     contact the bridge, then wait for a signal
 //   [fake:silent]   never contact the bridge, wait for a signal
+//   [fake:delegate=<json>]  call delegate with this input (snake_case), then reply
+//   [fake:report=<json>]    call report with this input and do not reply (attempt runs)
 //   [fake:dump-env] print the names of the environment variables (never values)
 const args = process.argv.slice(2);
 const model = (args[args.indexOf('--model') + 1] ?? '').replace(/^koinos\//, '');
@@ -80,7 +82,22 @@ async function main() {
     }
   }
   if (usage) emit({ type: 'usage', usage });
-  if (!marker('noreply')) {
+  const delegate = /\[fake:delegate=(\{.*\})\]/s.exec(prompt);
+  if (delegate?.[1]) {
+    const out = await rpc(
+      'tools/call',
+      { name: 'delegate', arguments: JSON.parse(delegate[1]) },
+      5,
+    );
+    emit({ type: 'step', name: 'delegate', result: out.result?.structuredContent });
+  }
+  // A delegating prompt may carry the child's report marker inside its JSON; it is not ours.
+  const report = delegate ? null : /\[fake:report=(\{.*?\})\]/s.exec(prompt);
+  if (report?.[1]) {
+    const out = await rpc('tools/call', { name: 'report', arguments: JSON.parse(report[1]) }, 6);
+    emit({ type: 'step', name: 'report', result: out.result?.structuredContent });
+  }
+  if (!marker('noreply') && !report) {
     await rpc('tools/call', { name: 'reply', arguments: { body: text } }, 4);
     emit({ type: 'step', name: 'reply' });
   }

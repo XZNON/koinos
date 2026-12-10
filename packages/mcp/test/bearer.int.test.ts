@@ -90,7 +90,9 @@ describe('readiness and tool list', () => {
         .executeTakeFirstOrThrow()
     ).tool_grant;
     expect(names).toEqual(
-      ['get', 'reply', 'save_draft', 'propose_send'].filter((n) => grant.includes(n)).sort(),
+      ['get', 'reply', 'delegate', 'report', 'save_draft', 'propose_send']
+        .filter((n) => grant.includes(n))
+        .sort(),
     );
     expect(names).toContain('get');
   });

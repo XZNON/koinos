@@ -1,6 +1,6 @@
 import type { AgentDefinitionFile } from '@koinos/contracts';
 import { createTestDb, type TestDb } from '@koinos/db/testing';
-import { roomWithMaster } from '@koinos/testkit';
+import { roomWithMaster, taskRoom } from '@koinos/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { postMessageCommand } from '../chat/messages.js';
 import { DEFAULT_AGENTS_DIR, loadAgentTemplates, syncAgentDefinitions } from './definitions.js';
@@ -28,7 +28,11 @@ const versions = async (principalId: string): Promise<number[]> =>
 describe('agent definitions from YAML', () => {
   it('the repository templates parse', () => {
     const files = loadAgentTemplates(DEFAULT_AGENTS_DIR);
-    expect(files.map((f) => f.kind).sort()).toEqual(['personal', 'room_master']);
+    expect(files.map((f) => f.kind).sort()).toEqual(['personal', 'room_master', 'specialist']);
+    expect(files.find((f) => f.kind === 'specialist')).toMatchObject({
+      team: 'qa',
+      accepts: ['verify'],
+    });
   });
 
   it('an unchanged YAML file creates no new version; a changed prompt creates version + 1', async () => {
@@ -46,6 +50,17 @@ describe('agent definitions from YAML', () => {
     };
     await syncAgentDefinitions(t.db, [changed]);
     expect(await versions(f.masterAgentId)).toEqual([1, 2, 3]);
+  });
+
+  it('the QA template changes only agents of its kind and team', async () => {
+    const f = await taskRoom(t.db);
+    const qa = loadAgentTemplates(DEFAULT_AGENTS_DIR).find((x) => x.kind === 'specialist');
+    if (!qa) throw new Error('template');
+    await syncAgentDefinitions(t.db, [qa]);
+    expect(await versions(f.qaAgentId)).toEqual([1, 2]);
+    expect(await versions(f.devAgentId)).toEqual([1]);
+    expect(await versions(f.masterAgentId)).toEqual([1]);
+    expect(await syncAgentDefinitions(t.db, [qa])).toBe(0);
   });
 
   it('a run pins the version current at its creation', async () => {

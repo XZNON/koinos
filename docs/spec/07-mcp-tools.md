@@ -11,7 +11,7 @@ The Koinos MCP bridge (`packages/mcp`, mounted by `apps/web` at `POST /mcp`, Str
 
 A missing, unknown, revoked or expired bearer → HTTP `401` before any JSON-RPC handling (INV-01, INV-30). The token is hashed with SHA-256 and looked up on every request; `personal_access_token.last_used_at` is updated at most once a minute. `tools/list` returns, for a run token, the intersection of the tool table below with the run's tool grant; for a PAT, the tools marked PAT. A call to a tool not in that list → `forbidden` (the model cannot widen a grant, INV-07).
 
-**Tool grant of a run** (computed at compile time by `core/tools`, stored in `run.tool_grant`): `agent_definition.tool_grant` ∩ by trigger: read-only run (INV-10) → `{get, reply}`; Home run (INV-06) → `{get, reply, save_draft, propose_decision}` writing only to the Home; chat reply run → no `checkpoint`, `report`, `request_input`; `direct_task` only for a run of the room's master agent; attempt run of a delegated child → ⊆ the parent run's grant (INV-07).
+**Tool grant of a run** (computed at compile time by `core/tools`, stored in `run.tool_grant`): `agent_definition.tool_grant` ∩ by trigger: read-only run (INV-10) → `{get, reply}`; Home run (INV-06) → `{get, reply, save_draft, propose_decision}` writing only to the Home; chat reply run → no `checkpoint`, `report`, `request_input`; `direct_task` only for a run of the room's master agent; attempt run of a delegated child → ⊆ the parent run's grant (INV-07), except that `checkpoint`, `report` and `request_input` are structural (they act on the run's own task) and are never part of the intersection; an attempt run gets them from its definition.
 
 ## Calls, idempotency and errors
 
@@ -54,7 +54,7 @@ Bearer: **R** run token, **P** PAT. Side effects always include the `event` row(
 
 ### `delegate` — R, P
 - In: `{ title, brief, expected_result, kind: 'work'|'verify', assignee_id: uuid, reviewer_id?: uuid, completion_requires?: string[], depends_on?: uuid[], tool_grant?: string[] }` + P `{ command_key, task_id, attempt_no }`.
-- Out: `{ task_id, status: 'offered'|'unassigned', depth }`.
+- Out: `{ task_id, status, depth }`; `status` is the task status after the acceptance check: `unassigned` (unsuitable), `offered` (a person or an external agent), or `active`/`waiting` (an internal agent accepted).
 - Checks: not read-only; controller generation; parent = the run's task (attempt run, fenced) or none (reply-request run, owner = `reply_request.requested_by`); `depth = parent.depth + 1 ≤ 2` → else `limit_exceeded` and P1 escalation to the accountable owner (INV-07, Q-06); child grant = `tool_grant` ∩ caller's grant ∩ assignee definition's grant; no dependency cycle. Suitability (D05) is evaluated at accept: unsuitable → `unassigned` + P1 to owner and lead (V1-22).
 - Side effects: `task` (`room_id = requested_in_room_id = output_room_id` = audience room, `parent_task_id`, `created_by` = agent, `owner_principal_id` = parent owner or requester), `task_dependency` rows; internal agent assignee: accept + attempt 1 + `run.start` job; person assignee: P2 notification.
 

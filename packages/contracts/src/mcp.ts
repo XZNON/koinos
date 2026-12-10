@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ErrorCode } from './errors.js';
 import { IssueKey, MAX_DRAFT_CHARS } from './sends.js';
+import { TaskStatus } from './states.js';
 
 /** MCP tool schemas (07): snake_case, unknown fields rejected. Run-token forms. */
 export const MCP_BODY_MAX = 20_000;
@@ -35,7 +36,14 @@ export const McpToolError = z.object({ code: ErrorCode, message: z.string() });
 export type McpToolError = z.infer<typeof McpToolError>;
 
 /** Tools the bridge implements so far (07); `tools/list` is this set ∩ the run's grant. */
-export const IMPLEMENTED_TOOLS = ['get', 'reply', 'save_draft', 'propose_send'] as const;
+export const IMPLEMENTED_TOOLS = [
+  'get',
+  'reply',
+  'delegate',
+  'report',
+  'save_draft',
+  'propose_send',
+] as const;
 
 const IdList = z.array(z.string().uuid()).max(200).default([]);
 
@@ -78,3 +86,42 @@ export const ProposeSendOutput = z.object({
   holds: z.array(z.object({ kind: z.string(), reason: z.string() })),
 });
 export type ProposeSendOutput = z.infer<typeof ProposeSendOutput>;
+export const DelegateInput = z
+  .object({
+    title: z.string().min(1).max(200),
+    brief: z.string().min(1).max(MCP_BODY_MAX),
+    expected_result: z.string().min(1).max(4_000),
+    kind: z.enum(['work', 'verify']),
+    assignee_id: z.string().uuid(),
+    reviewer_id: z.string().uuid().optional(),
+    completion_requires: z
+      .array(z.enum(['work', 'artifact_approval', 'external_receipt']))
+      .min(1)
+      .optional(),
+    depends_on: z.array(z.string().uuid()).max(20).optional(),
+    tool_grant: z.array(z.string().min(1).max(40)).max(20).optional(),
+  })
+  .strict();
+export type DelegateInput = z.infer<typeof DelegateInput>;
+
+/** `status` is the task's status after the acceptance check (07 `delegate`). */
+export const DelegateOutput = z.object({
+  task_id: z.string().uuid(),
+  status: TaskStatus,
+  depth: z.number().int().min(0).max(2),
+});
+export type DelegateOutput = z.infer<typeof DelegateOutput>;
+
+export const ReportInput = z
+  .object({
+    summary: z.string().min(1).max(4_000),
+    outcome: z.enum(['pass', 'fail', 'none']).optional(),
+    details: z.string().max(20_000).optional(),
+    evidence_refs: z.array(z.string().max(500)).max(20).default([]),
+    cited_decision_revision_ids: z.array(z.string().uuid()).max(20).default([]),
+  })
+  .strict();
+export type ReportInput = z.infer<typeof ReportInput>;
+
+export const ReportOutput = z.object({ task_status: TaskStatus });
+export type ReportOutput = z.infer<typeof ReportOutput>;

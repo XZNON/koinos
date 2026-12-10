@@ -124,5 +124,27 @@ export const ReportBody = z.object({
 });
 export type ReportBody = z.infer<typeof ReportBody>;
 
+/** `POST /tasks/:id/accept-result` and `/request-revision`: the reviewer (or the owner) decides. */
+export const ReviewBody = z.object({ commandKey: CommandKey, note: Text(2_000).optional() });
+export type ReviewBody = z.infer<typeof ReviewBody>;
+
+export const DependencyBody = z.object({
+  commandKey: CommandKey,
+  controlGeneration: Generation,
+  dependsOnTaskId: Uuid,
+});
+export type DependencyBody = z.infer<typeof DependencyBody>;
+
+/** `DELETE /tasks/:id/dependencies/:depId` and `DELETE /tasks/:id/jira-link`. */
+export const TaskGuardedBody = z.object({ commandKey: CommandKey, controlGeneration: Generation });
+export type TaskGuardedBody = z.infer<typeof TaskGuardedBody>;
+
+export const JiraLinkBody = z.object({
+  commandKey: CommandKey,
+  controlGeneration: Generation,
+  issueKey: z.string().regex(/^[A-Z][A-Z0-9_]+-[0-9]+$/, 'issueKey must look like ABC-123'),
+});
+export type JiraLinkBody = z.infer<typeof JiraLinkBody>;
+
 export const TaskListDto = z.object({ items: z.array(TaskSummaryDto) });
 export type TaskListDto = z.infer<typeof TaskListDto>;
