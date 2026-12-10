@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advisoryLines, canSeeRecordChip, CHIP_TEXT } from './view.js';
+import { advisoryLines, CHIP_TEXT } from './view.js';
 
 describe('judgment view (S12b)', () => {
   it('the note names the decision and carries Advisory', () => {
@@ -16,14 +16,5 @@ describe('judgment view (S12b)', () => {
     expect(lines).toHaveLength(2);
     for (const l of lines) expect(l.startsWith('Advisory')).toBe(true);
     expect(CHIP_TEXT).toContain('Advisory');
-  });
-
-  it('the chip shows for the author and for decision_authority, not for others', () => {
-    expect(canSeeRecordChip({ authorId: 'a', viewerId: 'a', roles: [] })).toBe(true);
-    expect(canSeeRecordChip({ authorId: 'a', viewerId: 'b', roles: ['decision_authority'] })).toBe(
-      true,
-    );
-    expect(canSeeRecordChip({ authorId: 'a', viewerId: 'b', roles: ['editor'] })).toBe(false);
-    expect(canSeeRecordChip({ authorId: 'a', viewerId: '', roles: [] })).toBe(false);
   });
 });

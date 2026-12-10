@@ -1,10 +1,8 @@
 import type { MessageDto } from '@koinos/contracts';
 import { useState } from 'react';
 import { useDismissJudgment, useSubjectJudgment } from '../api/judgments.js';
-import { useRoomDetail } from '../api/places.js';
-import { useSession } from '../api/queries.js';
 import { RecordDecisionDialog } from '../decisions/RecordDecisionDialog.js';
-import { CHIP_TEXT, canSeeRecordChip } from './view.js';
+import { CHIP_TEXT } from './view.js';
 
 /**
  * "Record?" on a decision-like message (S12): shown only to the author and to members with
@@ -13,20 +11,10 @@ import { CHIP_TEXT, canSeeRecordChip } from './view.js';
  */
 export function RecordChip({ message }: { message: MessageDto }) {
   const judgment = useSubjectJudgment(message.roomId, 'message', message.id);
-  const room = useRoomDetail(message.roomId);
-  const viewerId = useSession().data?.actor.id ?? '';
   const dismiss = useDismissJudgment(message.roomId);
   const [open, setOpen] = useState(false);
-  if (
-    judgment?.op !== 'decision_chip' ||
-    !canSeeRecordChip({
-      authorId: message.author.id,
-      viewerId,
-      roles: room.data?.myRoles ?? [],
-    })
-  ) {
-    return null;
-  }
+  // The server decides who may record (`viewerCan`); the UI never derives it.
+  if (judgment?.op !== 'decision_chip' || !message.viewerCan.recordDecision) return null;
   return (
     <>
       <span
