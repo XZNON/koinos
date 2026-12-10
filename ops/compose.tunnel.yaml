@@ -1,0 +1,11 @@
+# Tunnel mode (12 section 1, docs/ops/runbook.md): Caddy listens on HTTP at 127.0.0.1:3000 only and
+# a cloudflared tunnel on the host forwards the public host name to it. No inbound port is opened.
+#   docker compose -f ops/compose.yaml -f ops/compose.tunnel.yaml up -d
+# Needs Docker Compose 2.24 or later (`!override`). Set KOINOS_TRUST_PROXY_HOPS=2 in ops/env/web.env.
+services:
+  caddy:
+    ports: !override ['127.0.0.1:3000:80']
+    volumes: !override
+      - ./Caddyfile.tunnel:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config

@@ -1,13 +1,14 @@
-# Production skeleton (12 §1). Env files live only on the VM; they are optional here so
-# `docker compose -f ops/compose.yaml config` validates (KOINOS_DOMAIN must be set).
-# S14 adds the *.env.example files and pins image digests.
+# Production compose (12 section 1). Env files live only on the VM; they are optional here so
+# `docker compose -f ops/compose.yaml config` validates (KOINOS_DOMAIN must be set). A missing
+# variable fails the boot of web and worker by name. Edge mode: this file is the Caddy TLS mode
+# (public 80/443); add ops/compose.tunnel.yaml for tunnel mode (loopback only, see docs/ops/runbook.md).
 name: koinos
 x-logging: &logging
   driver: json-file
   options: { max-size: 10m, max-file: '5' }
 services:
   caddy:
-    image: caddy:2-alpine
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     ports: ['80:80', '443:443']
     environment: { KOINOS_DOMAIN: '${KOINOS_DOMAIN:?}' }
     volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy_data:/data, caddy_config:/config]
@@ -47,7 +48,7 @@ services:
     restart: unless-stopped
     logging: *logging
   postgres:
-    image: postgres:18-alpine
+    image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
     env_file: [{ path: ./env/postgres.env, required: false }]
     volumes: [pg_data:/var/lib/postgresql]
     networks: [internal]
