@@ -24,6 +24,9 @@ const base = {
     report: false,
     review: false,
     cancel: false,
+    stop: false,
+    restart: false,
+    answer: false,
     fail: false,
   },
 } as unknown as TaskDto;
@@ -34,11 +37,23 @@ describe('statusLabel', () => {
     expect(statusLabel('unassigned', null)).toBe('Unassigned');
     expect(statusLabel('active', null)).toBe('Active');
     expect(statusLabel('review', null)).toBe('In review');
-    expect(statusLabel('waiting', { kind: 'input', onPrincipalId: null, messageId: null })).toBe(
-      'Waiting for input',
-    );
     expect(
-      statusLabel('waiting', { kind: 'dependency', onPrincipalId: null, messageId: null }),
+      statusLabel('waiting', {
+        kind: 'input',
+        onPrincipalId: null,
+        messageId: null,
+        onPerson: null,
+        question: null,
+      }),
+    ).toBe('Waiting for input');
+    expect(
+      statusLabel('waiting', {
+        kind: 'dependency',
+        onPrincipalId: null,
+        messageId: null,
+        onPerson: null,
+        question: null,
+      }),
     ).toBe('Waiting for a dependency');
   });
 });
@@ -68,7 +83,13 @@ describe('waitingBanner', () => {
       waitingBanner(
         task({
           status: 'waiting',
-          waiting: { kind: 'input', onPrincipalId: 'p1', messageId: null },
+          waiting: {
+            kind: 'input',
+            onPrincipalId: 'p1',
+            messageId: null,
+            onPerson: null,
+            question: null,
+          },
         }),
       ),
     ).toBe('Waiting for an answer');
@@ -77,7 +98,13 @@ describe('waitingBanner', () => {
     const banner = waitingBanner(
       task({
         status: 'waiting',
-        waiting: { kind: 'input', onPrincipalId: null, messageId: null },
+        waiting: {
+          kind: 'input',
+          onPrincipalId: null,
+          messageId: null,
+          onPerson: null,
+          question: null,
+        },
         openAsks: [
           { roomId: 'r1', roomName: 'Backend', state: 'waiting' },
           { roomId: 'r2', roomName: 'Design', state: 'released' },
@@ -113,7 +140,13 @@ describe('waitingBanner', () => {
       waitingBanner(
         task({
           status: 'waiting',
-          waiting: { kind: 'dependency', onPrincipalId: null, messageId: null },
+          waiting: {
+            kind: 'dependency',
+            onPrincipalId: null,
+            messageId: null,
+            onPerson: null,
+            question: null,
+          },
           dependencies: deps as TaskDto['dependencies'],
         }),
       ),
@@ -134,6 +167,9 @@ describe('taskActions', () => {
           report: true,
           review: true,
           cancel: true,
+          stop: false,
+          restart: false,
+          answer: false,
           fail: true,
         },
       }),

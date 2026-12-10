@@ -61,6 +61,8 @@ export interface CompileSnapshot {
   /** The task an attempt run works on (05 Run, 08 §2 frame). */
   task?: TaskFrame;
   /** A woken attempt run: the question the task waited on and the person's answer (R3). */
+  /** An attempt run's last checkpoint (copied from the previous attempt, with a restart direction in `notes`) and how that attempt ended (08 §2 section 4). */
+  checkpoint?: { attemptNo: number; lines: readonly string[]; readers: ReadonlySet<string> };
   inputExchange?: { question: HistoryMessage; answer: HistoryMessage };
   decisions: readonly DecisionHead[];
   /** `released` publications to the audience room, newest first (section 5). */

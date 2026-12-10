@@ -39,7 +39,13 @@ export async function startInternalAttempt(
     .where('attempt_no', '=', task.current_attempt_no)
     .executeTakeFirst();
   const checkpoint: Record<string, unknown> = { ...(previous?.checkpoint as object | undefined) };
-  if (options.direction) checkpoint.notes = options.direction;
+  // `direction` is the person's words for this attempt only; `notes` is also where agents write, so a
+  // copied checkpoint never keeps an earlier direction (it stays in `notes` if the agent did not replace it).
+  delete checkpoint.direction;
+  if (options.direction) {
+    checkpoint.notes = options.direction;
+    checkpoint.direction = options.direction;
+  }
   await tx
     .insertInto('attempt')
     .values({

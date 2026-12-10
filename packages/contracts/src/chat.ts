@@ -81,6 +81,8 @@ export const ReplyRequestDto = z.object({
   modelAccessOff: z.boolean(),
   /** A `queued` request stopped by a daily ceiling starts again at this time (DN-12). */
   resumeAt: IsoTimestamp.nullable(),
+  /** The live run of a `running` request, for `POST /runs/:id/stop`; null otherwise. */
+  runId: Uuid.nullable(),
 });
 export type ReplyRequestDto = z.infer<typeof ReplyRequestDto>;
 

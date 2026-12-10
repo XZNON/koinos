@@ -89,6 +89,8 @@ export interface ChatPost {
   body: string;
   addressedIds: string[];
   aboutRoomId?: string;
+  /** Answers a thread (the `request_input` question): the reply posts with this root only (R3). */
+  threadRootId?: string;
 }
 
 /** Posts one message with its addressed agents. The `commandKey` is reused while the same post is retried (INV-24). Not optimistic. */

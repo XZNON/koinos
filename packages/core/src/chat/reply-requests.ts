@@ -26,7 +26,10 @@ export async function replyRequestDtos(
     workspaceId,
     rows.map((r) => r.agent_principal_id),
   );
-  const extra = new Map<string, { position: number | null; paused: boolean; off: boolean }>();
+  const extra = new Map<
+    string,
+    { position: number | null; paused: boolean; off: boolean; runId: string | null }
+  >();
   for (const r of rows) {
     let position: number | null = null;
     if (r.state === 'queued') {
@@ -59,7 +62,16 @@ export async function replyRequestDtos(
         .where('reply_request_id', '=', r.id)
         .where('error', '=', 'kill_switch')
         .executeTakeFirst()) !== undefined;
-    extra.set(r.id, { position, paused, off });
+    const live =
+      r.state === 'running'
+        ? await db
+            .selectFrom('run')
+            .select('id')
+            .where('reply_request_id', '=', r.id)
+            .where('state', 'in', ['starting', 'running', 'paused_provider'])
+            .executeTakeFirst()
+        : undefined;
+    extra.set(r.id, { position, paused, off, runId: live?.id ?? null });
   }
   return rows.map((r) => {
     const agent = refs.get(r.agent_principal_id);
@@ -71,6 +83,7 @@ export async function replyRequestDtos(
       pausedProvider: more?.paused ?? false,
       modelAccessOff: more?.off ?? false,
       resumeAt: r.state === 'queued' && r.resume_at ? r.resume_at.toISOString() : null,
+      runId: more?.runId ?? null,
       id: r.id,
       roomId: r.room_id,
       messageId: r.message_id,

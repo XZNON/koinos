@@ -123,6 +123,7 @@ async function claimInTx(tx: Tx, runId: string, options: ClaimOptions): Promise<
     request?.message_id ?? null,
     options.tokenBudget ?? DEFAULT_CONTEXT_TOKENS,
     run.task_id ?? undefined,
+    run.attempt_no,
   );
   const compiled = compile(loaded.snapshot);
   if (!compiled.ok) {
