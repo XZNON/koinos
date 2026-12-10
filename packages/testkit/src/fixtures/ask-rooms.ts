@@ -68,6 +68,12 @@ export async function askRooms(db: Db): Promise<AskRooms> {
       },
     ])
     .execute();
+  // The Frontend master may ask (07 `ask`); the decision fixture's grant predates the tool.
+  await db
+    .updateTable('agent_definition')
+    .set({ tool_grant: ['get', 'reply', 'save_draft', 'propose_decision', 'propose_send', 'ask'] })
+    .where('principal_id', '=', r.masterAgentId)
+    .execute();
   await db
     .updateTable('room')
     .set({ master_agent_id: master.id })

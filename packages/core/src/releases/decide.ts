@@ -125,6 +125,23 @@ export async function releaseTx(
     .set({ state: 'released', released_by: actor.principalId, released_at: sql`now()` })
     .where('id', '=', pub.id)
     .execute();
+  // Ruling 6 on #45: an answer to a reply-request asker is a reply in the original message's thread;
+  // for a task asker it is a top-level message.
+  const thread = pub.task_id
+    ? await tx
+        .selectFrom('task as a')
+        .innerJoin('reply_request as q', 'q.id', 'a.asked_from_reply_request_id')
+        .select('q.message_id')
+        .where('a.id', '=', pub.task_id)
+        .executeTakeFirst()
+    : undefined;
+  const threadRoot = thread
+    ? await tx
+        .selectFrom('message')
+        .select(['id', 'thread_root_id'])
+        .where('id', '=', thread.message_id)
+        .executeTakeFirst()
+    : undefined;
   const messageId = crypto.randomUUID();
   const posted = await appendEvent(tx, {
     workspaceId: actor.workspaceId,
@@ -148,6 +165,9 @@ export async function releaseTx(
       body: pub.body,
       addressed_ids: [],
       publication_id: pub.id,
+      ...(threadRoot
+        ? { reply_to_id: threadRoot.id, thread_root_id: threadRoot.thread_root_id ?? threadRoot.id }
+        : {}),
     })
     .execute();
   for (const roomId of bothRooms(pub)) {
