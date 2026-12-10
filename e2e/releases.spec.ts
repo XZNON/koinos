@@ -17,6 +17,14 @@ test.skip(
   'the e2e invite link and Postgres target are not set',
 );
 
+// A UUID v7: the API requires this shape for a command key.
+const key = (): string => {
+  const hex = (n: number): string =>
+    Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+  const ts = Date.now().toString(16).padStart(12, '0');
+  return `${ts.slice(0, 8)}-${ts.slice(8)}-7${hex(3)}-a${hex(3)}-${hex(12)}`;
+};
+
 const webContainer = pgContainer.replace(/postgres-1$/, 'web-1');
 const run = Date.now().toString(36);
 
@@ -137,7 +145,18 @@ test('releases: pending answer invisible, owner releases, label, clearance, sour
   await page.goto(`/rooms/${frontend}`);
   await expect(page.getByTestId('release-label')).toContainText('Released from Backend by Ben');
   await expect(page.getByText(answer)).toBeVisible();
-  // "Why?" listing the publication needs a model run whose manifest holds it: releases.int.test.ts.
+  // The released answer is compiled into the next Frontend run; "Why?" names its source room.
+  await post(page, `/rooms/${frontend}/messages`, {
+    commandKey: key(),
+    body: 'Summarise what Backend told us.',
+    addressedIds: [psql(`SELECT master_agent_id FROM room WHERE id = '${frontend}'`)],
+  });
+  const why = page.getByRole('region', { name: 'Why this answer' });
+  await expect(async () => {
+    await page.goto(`/rooms/${frontend}`);
+    await page.getByText('Why?', { exact: true }).last().click();
+    await expect(why).toContainText('released answer from Backend', { timeout: 3_000 });
+  }).toPass({ timeout: 120_000 });
 
   // 6. A draft citing the answer: the send is held until the source's disclosure owner clears it.
   await page.goto(`/rooms/${frontend}?panel=drafts`);
@@ -168,14 +187,38 @@ test('releases: pending answer invisible, owner releases, label, clearance, sour
   await expect(page.getByTestId('send-card')).toHaveAttribute('data-state', 'proposed');
   await expect(page.getByRole('button', { name: 'Approve' })).toBeVisible();
 
-  // 7. Approving v2 of the cited decision marks the answer "Source updated".
+  // 7. A second pending answer cites v1. The owner's panel is loaded, then v2 is approved and the
+  //    panel cannot refresh: Release is refused with 409 `source_updated`, truthfully, and posts nothing.
+  const pub2 = psql(
+    `INSERT INTO publication (workspace_id, source_room_id, audience_room_id, body, cited_decision_revision_ids)
+     SELECT workspace_id, '${backend}', '${frontend}', 'Second answer ${run}', ARRAY['${retryV1}']::uuid[]
+     FROM room WHERE id = '${backend}' RETURNING id`,
+  ).split('\n')[0];
   await actAs(ben);
+  await page.goto(`/rooms/${backend}?panel=releases`);
+  const second = page.getByTestId('release-row').filter({ hasText: `Second answer ${run}` });
+  await expect(second.getByRole('button', { name: 'Release' })).toBeVisible();
+  await page.route(/publications\?direction=outgoing/, (route) => route.abort());
+  const v2 = psql(
+    `SELECT r.id FROM decision_revision r JOIN decision d ON d.id = r.decision_id
+     WHERE d.room_id = '${backend}' AND d.key = 'retry-rule' AND r.rev_no = 2`,
+  );
+  await post(page, `/decision-revisions/${v2}/approve`, {
+    commandKey: key(),
+    expectedHeadRevNo: 1,
+  });
+  await second.getByRole('button', { name: 'Release' }).click();
+  await expect(page.getByRole('status')).toContainText('Source changed since this answer');
+  expect(psql(`SELECT state FROM publication WHERE id = '${pub2}'`)).toBe('pending');
+  expect(psql(`SELECT count(*) FROM message WHERE publication_id = '${pub2}'`)).toBe('0');
+  await page.unroute(/publications\?direction=outgoing/);
   await page.goto(`/rooms/${backend}?panel=decisions`);
-  await page.getByTestId('decision-proposal').getByRole('button', { name: 'Approve' }).click();
   await expect(page.getByTestId('decision-head')).toContainText('v2');
+
+  // The first answer, already released on v1, now reads "Source updated".
   await actAs(null);
   await page.goto(`/rooms/${frontend}`);
-  await expect(page.getByTestId('release-label')).toContainText(
+  await expect(page.getByTestId('release-label').first()).toContainText(
     'Source updated · re-release pending',
   );
 });

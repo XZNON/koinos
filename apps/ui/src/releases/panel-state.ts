@@ -56,4 +56,4 @@ export const emptyLine = (roomName: string): string =>
   `Only ${roomName}'s disclosure owner releases answers`;
 
 export const SOURCE_CHANGED_HINT =
-  'The source changed since this answer. Reject it, or ask for a fresh answer.';
+  'Source changed since this answer. Reject it, or ask for a fresh answer.';
