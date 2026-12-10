@@ -15,4 +15,15 @@ export {
   type DispatchEnd,
   type DispatchEndHook,
 } from './dispatch-end-hooks.js';
+export { confirmSendCommand, type ConfirmDeps } from './confirm.js';
+export {
+  checkAgainCommand,
+  reconcileAction,
+  loadReconcileContext,
+  type CheckAgainDeps,
+  type ReconcileContext,
+} from './reconcile.js';
+export { applySendOutcome, reconcileDedupeKey, reconcileRunAt } from './outcome.js';
+export { sendAgainCommand } from './send-again.js';
+export { dispatchTimeout, sweepDispatching } from './sweep.js';
 export { activeHoldCount, placeSourceHolds } from './holds.js';

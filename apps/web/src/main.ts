@@ -6,15 +6,20 @@ import {
   syncAgentDefinitions,
   DEFAULT_AGENTS_DIR,
   setRunBudgetMicrousd,
+  sweepDispatching,
 } from '@koinos/core';
 import { createDb } from '@koinos/db';
 import { clearStaleReservations, loadModelsConfig, routesInUse } from '@koinos/gateway';
 import { remoteKeyResolver } from './auth/fit.js';
 import { parseEnv } from './env.js';
+import { createTokenCache } from './forge/token-cache.js';
+import { WEB_HANDLERS } from './jobs/handlers/index.js';
+import { startJobLoop, type JobLoop } from './jobs/loop.js';
 import { buildServer } from './server.js';
 import { staticDirIfBuilt } from './static.js';
 
 async function main(): Promise<void> {
+  const processStartedAt = new Date();
   const env = parseEnv(process.env);
   const handle = createDb(env.databaseUrl);
   // Agent definitions come from config/agents/*.yaml; a changed file adds a version (V1-15).
@@ -29,6 +34,8 @@ async function main(): Promise<void> {
   });
   // `web` is the only gateway process, so no reservation survives a restart (ruling 5 on #23).
   await clearStaleReservations(handle.db, new Date());
+  const registry = connectorRegistry([createJiraConnector()]);
+  const cache = createTokenCache();
   const app = await buildServer({
     handle,
     models,
@@ -41,16 +48,21 @@ async function main(): Promise<void> {
     cookieSecure: env.cookieSecure,
     logLevel: env.logLevel,
     staticDir: staticDirIfBuilt(),
-    connectors: connectorRegistry([createJiraConnector()]),
+    connectors: registry,
     ...(env.forgeAppId
-      ? { forge: { appId: env.forgeAppId, keys: remoteKeyResolver(env.forgeJwksUrl) } }
+      ? { forge: { appId: env.forgeAppId, keys: remoteKeyResolver(env.forgeJwksUrl), cache } }
       : {}),
   });
 
+  // A send still `dispatching` from before this process lost its request (INV-17): unknown + P0.
+  await sweepDispatching(handle.db, processStartedAt);
+
   let stopping = false;
+  let loop: JobLoop | undefined;
   const stop = async (): Promise<void> => {
     if (stopping) return;
     stopping = true;
+    await loop?.stop();
     await app.close();
     await handle.destroy();
     process.exit(0);
@@ -59,6 +71,12 @@ async function main(): Promise<void> {
   process.on('SIGTERM', () => void stop());
 
   await app.listen({ host: '0.0.0.0', port: env.port });
+  loop = startJobLoop({
+    deps: { db: handle.db, registry, cache },
+    handlers: WEB_HANDLERS,
+    onError: (err) =>
+      app.log.error({ err: err instanceof Error ? err.message : 'job failed' }, 'web job failed'),
+  });
 }
 
 main().catch((err: unknown) => {
