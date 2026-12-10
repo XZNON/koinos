@@ -42,6 +42,7 @@ export async function askRooms(db: Db): Promise<AskRooms> {
       principal_id: master.id,
       version: 1,
       kind: 'room_master',
+      accepts: ['ask'],
       model_route: 'turns.default',
       tool_grant: ['get', 'reply', 'report', 'checkpoint'],
       system_prompt: 'You are the Backend master.',

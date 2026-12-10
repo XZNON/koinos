@@ -12,7 +12,7 @@ import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { authorizeRoom } from '../places/rooms.js';
-import { onPublicationDecided } from './asker-wake.js';
+import { lockAsker, onPublicationDecided } from './asker-wake.js';
 import { lockForPublication } from './locks.js';
 import { getPublicationDto, type PublicationRow } from './read.js';
 import { nextPublicationState, releaseVerdict } from './rules.js';
@@ -91,6 +91,7 @@ export async function releaseTx(
   publicationId: string,
   body: Pick<ReleaseBody, 'body'>,
 ): Promise<PublicationDto> {
+  await lockAsker(tx, actor.workspaceId, publicationId);
   const pub = await lockForPublication(tx, actor.workspaceId, publicationId, { decisions: true });
   const outdated =
     pub.cited_decision_revision_ids.length > 0
@@ -196,12 +197,13 @@ export async function releaseTx(
   return getPublicationDto(tx, actor, pub.id);
 }
 
-/** Rejects a pending answer (05): the source room's event only; the asker is woken by S10b. */
+/** Rejects a pending answer (05): the source room's event only; the asker is woken (R4). */
 export async function rejectTx(
   tx: Tx,
   actor: Actor,
   publicationId: string,
 ): Promise<PublicationDto> {
+  await lockAsker(tx, actor.workspaceId, publicationId);
   const pub = await lockForPublication(tx, actor.workspaceId, publicationId, { decisions: false });
   if (!(await isOwner(tx, actor, pub))) {
     throw new KoinosError('forbidden', "Only the source room's disclosure owner can reject");

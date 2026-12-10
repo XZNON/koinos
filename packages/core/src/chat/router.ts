@@ -123,14 +123,15 @@ export function route(
 }
 
 /** The task lifecycle events that can activate an agent (R4, 08 §1). */
-export type TaskLifecycleEvent = 'offer' | 'accept' | 'dependency_done' | 'request_revision';
+export type TaskLifecycleEvent =
+  'offer' | 'accept' | 'dependency_done' | 'request_revision' | 'ask_decided';
 
 /**
  * R4 (08 §1, INV-09): a task offer or accept to an internal agent, a dependency reaching `done`,
- * and a requested revision activate the task's assignee when it is an internal agent. A person or
+ * a requested revision and an ask published or rejected for the asker activate the task's assignee when it is an internal agent. A person or
  * an external agent assignee activates nobody here (they work over HTTP or hold a lease, D23).
- * Pure: it never writes. Restart (S7), a released or rejected ask (S10) and the watcher (S9) are
- * not routed here yet.
+ * Pure: it never writes. A reply-request asker is woken by a new reply request instead
+ * (`createAskWakeRequest`). Restart (S7) and the watcher (S9) are not routed here.
  */
 export function routeTaskLifecycle(
   _event: TaskLifecycleEvent,

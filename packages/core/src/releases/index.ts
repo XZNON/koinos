@@ -13,4 +13,11 @@ export {
   withdrawTx,
 } from './decide.js';
 export { getPublicationDto, listPublications, publicationDtos } from './read.js';
-export { onPublicationDecided, type DecidedPublication } from './asker-wake.js';
+export {
+  lockAsker,
+  onAskEndedUnanswered,
+  onPublicationDecided,
+  type DecidedPublication,
+} from './asker-wake.js';
+export { bridgeAsk, MAX_ASKS } from './ask.js';
+export { recordAskAnswer } from './answer.js';

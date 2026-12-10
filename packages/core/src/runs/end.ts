@@ -6,7 +6,7 @@ import { appendEvent } from '../feed/append.js';
 import { finishAttempt, parkOnOpenWork } from '../tasks/attempt-end.js';
 import { lockTask } from '../tasks/guard.js';
 import { writeLateResult } from '../tasks/late-result.js';
-import { notifyTask, openChildCount, openDependencyCount } from '../tasks/lifecycle.js';
+import { hasOpenWork, notifyTask } from '../tasks/lifecycle.js';
 import { attemptEffectOf } from '../tasks/recovery.js';
 import { createAttemptRun, startNextForAttempt, startNextForPair } from './create.js';
 
@@ -90,8 +90,7 @@ export async function endRunInTx(tx: Tx, input: EndRunInput): Promise<boolean> {
     attemptTask.status === 'active' &&
     attempt.attempt_no === attemptTask.current_attempt_no &&
     (attempt.state === 'starting' || attempt.state === 'running') &&
-    (await openDependencyCount(tx, attemptTask.id)) + (await openChildCount(tx, attemptTask.id)) ===
-      0 &&
+    !(await hasOpenWork(tx, attemptTask.id)) &&
     !(await askedForInput(tx, attemptTask.id, run.id))
   ) {
     outcome = 'failed';

@@ -196,6 +196,37 @@ async function taskStaleBasis(db: Reader, taskId: string): Promise<StaleBasisDto
   return [...(await staleBasisOf(db, ids)).values()];
 }
 
+/**
+ * The asks a task made, by answering room (ruling 8 on #45): `waiting` until a publication is
+ * decided, then `released` or `rejected`. An answer still `pending` is `waiting`: showing "pending
+ * release" would reveal that an answer exists (V1-38).
+ */
+async function openAsksOf(db: Reader, taskId: string): Promise<TaskDto['openAsks']> {
+  const asks = await db
+    .selectFrom('task as a')
+    .innerJoin('room as r', 'r.id', 'a.room_id')
+    .select(['a.id', 'a.status', 'a.room_id', 'r.name'])
+    .where('a.asked_from_task_id', '=', taskId)
+    .orderBy('a.created_at')
+    .orderBy('a.id')
+    .execute();
+  const out: TaskDto['openAsks'] = [];
+  for (const a of asks) {
+    const states = (
+      await db.selectFrom('publication').select('state').where('task_id', '=', a.id).execute()
+    ).map((p) => p.state);
+    const state = states.some((s) =>
+      ['released', 'source_updated', 'superseded', 'withdrawn'].includes(s),
+    )
+      ? 'released'
+      : states.includes('rejected') || a.status === 'cancelled' || a.status === 'failed'
+        ? 'rejected'
+        : 'waiting';
+    out.push({ roomId: a.room_id, roomName: a.name, state });
+  }
+  return out;
+}
+
 export async function buildTaskDto(db: Reader, task: TaskRow, actor?: Actor): Promise<TaskDto> {
   const [self] = await summaries(db, task.workspace_id, [task]);
   if (!self) throw new KoinosError('internal', 'Task is missing');
@@ -255,6 +286,7 @@ export async function buildTaskDto(db: Reader, task: TaskRow, actor?: Actor): Pr
     children: await summaries(db, task.workspace_id, children),
     dependencies: await summaries(db, task.workspace_id, deps),
     queuedFor: await queuedFor(db, task),
+    openAsks: await openAsksOf(db, task.id),
     viewerCan: await viewerCan(db, task, actor),
   };
 }

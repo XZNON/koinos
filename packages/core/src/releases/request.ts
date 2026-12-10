@@ -94,7 +94,7 @@ async function isDirectMember(db: Db | Tx, actor: Actor, roomId: string): Promis
  * Declared cites must be approved or superseded revisions the source room may read: its own
  * decisions, or house-scope decisions of its House (#37 ruling 4). Anything else is `not_found`.
  */
-async function assertCitesReadable(
+export async function assertCitesReadable(
   tx: Tx,
   workspaceId: string,
   sourceRoomId: string,

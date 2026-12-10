@@ -46,7 +46,21 @@ export const IMPLEMENTED_TOOLS = [
   'propose_send',
   'checkpoint',
   'propose_decision',
+  'ask',
 ] as const;
+
+/** `ask` (07): a question to another room's agent; the answer comes back only as a released publication. */
+export const AskInput = z
+  .object({
+    room_id: z.string().uuid(),
+    question: z.string().trim().min(1).max(4_000),
+    agent_id: z.string().uuid().optional(),
+  })
+  .strict();
+export type AskInput = z.infer<typeof AskInput>;
+
+export const AskOutput = z.object({ task_id: z.string().uuid(), status: TaskStatus });
+export type AskOutput = z.infer<typeof AskOutput>;
 
 /** `propose_decision` (07): proposes a revision of a decision key in the run's room; only a person with the authority approves. */
 export const ProposeDecisionInput = z
@@ -143,11 +157,17 @@ export const ReportInput = z
     details: z.string().max(20_000).optional(),
     evidence_refs: z.array(z.string().max(500)).max(20).default([]),
     cited_decision_revision_ids: z.array(z.string().uuid()).max(20).default([]),
+    /** Required for an `ask` task (07): the answer becomes a pending publication for release. */
+    answer: z.string().trim().min(1).max(20_000).optional(),
   })
   .strict();
 export type ReportInput = z.infer<typeof ReportInput>;
 
-export const ReportOutput = z.object({ task_status: TaskStatus });
+export const ReportOutput = z.object({
+  task_status: TaskStatus,
+  /** Set for an `ask` task: the pending publication. Not released until the disclosure owner decides. */
+  publication_id: z.string().uuid().optional(),
+});
 export type ReportOutput = z.infer<typeof ReportOutput>;
 
 /** 07 `checkpoint`: the agent's progress note for the next attempt; the serialized value is at most 32 KB. */
