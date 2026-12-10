@@ -129,7 +129,8 @@ describe('DN-14 demo setup', () => {
       'decision_authority',
       'disclosure_owner',
     ]);
-    expect(await rolesIn(be, actor.principalId)).toBeUndefined();
+    // Asha may ask Backend (ask-only row, no roles), the seed's step-4 access; Casey has no row.
+    expect(await rolesIn(be, actor.principalId)).toEqual([]);
     expect(await rolesIn(be, casey.id)).toBeUndefined();
     expect(await rolesIn(qa, actor.principalId)).toEqual([]);
 
@@ -160,7 +161,11 @@ describe('DN-14 demo setup', () => {
       (await roomAccessOf(t.db, workspaceId, principalId, rooms[name]?.id as string)).access !==
       null;
     expect(await sees(ben.id, 'Backend')).toBe(true);
-    expect(await sees(actor.principalId, 'Backend')).toBe(false);
+    // The caller may ask Backend but never read it (INV-04): ask-only, not direct.
+    expect(
+      (await roomAccessOf(t.db, workspaceId, actor.principalId, rooms.Backend?.id as string))
+        .access,
+    ).toBe('ask_only');
     expect(await sees(casey.id, 'Frontend')).toBe(true);
     expect(await sees(casey.id, 'Backend')).toBe(false);
     expect(await sees(actor.principalId, 'Frontend')).toBe(true);

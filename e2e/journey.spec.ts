@@ -80,6 +80,9 @@ const roomId = async (name: string): Promise<string> => {
 const asPersona = async (label: string): Promise<void> => {
   await page.getByTestId('persona-switcher').selectOption({ label });
   await expect(page.getByTestId('persona-switcher').locator('option:checked')).toHaveText(label);
+  // The amber bar comes from the server's session: the switch has taken effect before the next page load.
+  if (label === ME) await expect(page.getByTestId('amber-bar')).toHaveCount(0);
+  else await expect(page.getByTestId('amber-bar')).toBeVisible();
   // Pace the script: a switch refetches every screen, and one person is limited to 300 requests a minute.
   await page.waitForTimeout(2000);
 };
