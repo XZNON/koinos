@@ -18,17 +18,8 @@ providers:
 routes:
   turns.default:
     kind: chat
-    provider: subq
-    # https://subq.ai/pricing and https://docs.subq.ai/using-the-api/models/
-    model: subq-savant-1.4
-    context_window: 128000
-    max_output_tokens: 16000
-    context_tokens: 32000
-    drop_params: [temperature]
-    price_usd_per_mtok: { input: 0.10, output: 0.50, cached_input: 0.01 }
-  turns.openrouter:
-    kind: chat
     provider: openrouter
+    # Agent turns (Q-10 fallback): this route called get and reply through OpenCode in S1c.
     # Pinned to one upstream so the cited price is the price billed (ruling 9 on #23).
     # Price read 2026-12-10 at https://openrouter.ai/anthropic/claude-haiku-5.5
     # (no cached-input price is shown, so cached tokens are charged at the input price).
@@ -39,6 +30,18 @@ routes:
     price_usd_per_mtok: { input: 0.10, output: 0.50 }
     request_extra:
       provider: { order: [Anthropic], allow_fallbacks: false }
+  turns.savant:
+    kind: chat
+    provider: subq
+    # Kept defined, not used for turns: through OpenCode Code Mode Savant answered in plain text with
+    # finish_reason stop and no tool_calls (S1c, 2026-12-10), so Q-10 moved agent turns to OpenRouter.
+    # https://subq.ai/pricing and https://docs.subq.ai/using-the-api/models/
+    model: subq-savant-1.4
+    context_window: 128000
+    max_output_tokens: 16000
+    context_tokens: 32000
+    drop_params: [temperature]
+    price_usd_per_mtok: { input: 0.10, output: 0.50, cached_input: 0.01 }
   judgments.snap:
     kind: systemone
     provider: subq
@@ -52,7 +55,7 @@ routes:
   judgments.openrouter:
     kind: systemone
     provider: openrouter
-    # Same pinned model and price as turns.openrouter: https://openrouter.ai/anthropic/claude-haiku-5.5 (read 2026-12-10).
+    # Same pinned model and price as turns.default: https://openrouter.ai/anthropic/claude-haiku-5.5 (read 2026-12-10).
     model: anthropic/claude-haiku-5.5
     timeout_ms: 5000
     price_usd_per_mtok: { input: 0.10, output: 0.50 }

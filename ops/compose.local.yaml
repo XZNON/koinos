@@ -16,6 +16,7 @@ services:
       KOINOS_COOKIE_SECURE: 'false'
       KOINOS_SERVICE_TOKEN: local-service-token
       SUBQ_API_KEY:
+      OPENROUTER_API_KEY:
   worker:
     environment:
       DATABASE_URL: postgres://postgres:local-postgres@postgres:5432/koinos
