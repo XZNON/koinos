@@ -1,0 +1,24 @@
+# Local acceptance overlay (S1c). Never used on the VM.
+#   docker compose -f ops/compose.yaml -f ops/compose.local.yaml up -d --build postgres web worker
+# No caddy: web is published on loopback only. Secrets are passed by name from the shell environment.
+# KOINOS_DOMAIN only satisfies the base file's required variable; caddy is never started here.
+services:
+  postgres:
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: local-postgres
+      POSTGRES_DB: koinos
+  web:
+    ports: ['127.0.0.1:8080:3000']
+    environment:
+      DATABASE_URL: postgres://postgres:local-postgres@postgres:5432/koinos
+      KOINOS_PUBLIC_URL: http://localhost:8080
+      KOINOS_COOKIE_SECURE: 'false'
+      KOINOS_SERVICE_TOKEN: local-service-token
+      SUBQ_API_KEY:
+      OPENROUTER_API_KEY:
+  worker:
+    environment:
+      DATABASE_URL: postgres://postgres:local-postgres@postgres:5432/koinos
+      KOINOS_SERVICE_TOKEN: local-service-token
+      KOINOS_INTERNAL_URL: http://web:3000

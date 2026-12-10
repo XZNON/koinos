@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/dist-forge
+.git
+.claude
+research
+docs
+**/test-results
+**/playwright-report
+# Secrets never enter an image layer: VM env files live in ops/env and ops/.env (12 §1).
+ops/env
+ops/.env
+**/.env
+**/.env.*
+**/*.env
+!**/.env.example
