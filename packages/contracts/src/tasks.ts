@@ -79,6 +79,8 @@ export const TaskViewerCan = z.object({
   review: z.boolean(),
   cancel: z.boolean(),
   fail: z.boolean(),
+  /** The task owner, with no open handoff on the task. */
+  offerControl: z.boolean().default(false),
 });
 export type TaskViewerCan = z.infer<typeof TaskViewerCan>;
 

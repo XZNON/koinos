@@ -8,12 +8,17 @@ import type { DB, Db, Tx } from '@koinos/db';
 import type { Selectable } from 'kysely';
 import { KoinosError } from '../errors.js';
 import { checkpointState } from './checkpoint.js';
+import { viewerCanOf } from './rules.js';
 import { principalRefs } from '../places/principals.js';
 
 export type HandoffRow = Selectable<DB['handoff']>;
 
 /** Builds the DTOs of handoff rows: target names and both parties in a few queries. */
-export async function toHandoffDtos(db: Db | Tx, rows: HandoffRow[]): Promise<HandoffDto[]> {
+export async function toHandoffDtos(
+  db: Db | Tx,
+  rows: HandoffRow[],
+  viewerId?: string,
+): Promise<HandoffDto[]> {
   const first = rows[0];
   if (!first) return [];
   const refs = await principalRefs(
@@ -62,16 +67,30 @@ export async function toHandoffDtos(db: Db | Tx, rows: HandoffRow[]): Promise<Ha
       from,
       to,
       state: HandoffState.parse(r.state),
+      expectedGeneration: r.expected_generation,
       offerExpiresAt: r.offer_expires_at.toISOString(),
       ...(r.lease_expires_at ? { leaseExpiresAt: r.lease_expires_at.toISOString() } : {}),
       ...(waiting.has(r.id) ? { waitingFor: waiting.get(r.id) } : {}),
       ...(r.decided_at ? { decidedAt: r.decided_at.toISOString() } : {}),
+      viewerCan: viewerCanOf(
+        {
+          kind: HandoffKind.parse(r.kind),
+          state: HandoffState.parse(r.state),
+          fromId: r.from_principal_id,
+          toId: r.to_principal_id,
+        },
+        viewerId,
+      ),
     };
   });
 }
 
-export async function toHandoffDto(db: Db | Tx, row: HandoffRow): Promise<HandoffDto> {
-  const [dto] = await toHandoffDtos(db, [row]);
+export async function toHandoffDto(
+  db: Db | Tx,
+  row: HandoffRow,
+  viewerId?: string,
+): Promise<HandoffDto> {
+  const [dto] = await toHandoffDtos(db, [row], viewerId);
   if (!dto) throw new KoinosError('internal', 'Handoff is missing');
   return dto;
 }

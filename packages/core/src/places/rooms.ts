@@ -75,7 +75,7 @@ export async function buildRoomDto(
   ];
   const refs = await principalRefs(db, workspaceId, ids);
   const ref = (id: string | null): PrincipalRef | null => (id ? (refs.get(id) ?? null) : null);
-  const openHandoff = await openHandoffFor(db, { roomId });
+  const openHandoff = await openHandoffFor(db, { roomId }, principalId);
   const fullSet = new Set(fullGrantIds);
   const members: RoomMemberDto[] = [];
   for (const m of rows) {
@@ -111,6 +111,12 @@ export async function buildRoomDto(
     judgmentsEnabled: room.judgments_enabled,
     lastSeq: int8ToNumber(room.last_seq),
     ...(openHandoff ? { openHandoff } : {}),
+    // The rule `offerHandoffCommand` checks: the lead of a non-Home room, with no open handoff.
+    viewerCan: {
+      offerControl:
+        room.kind !== 'home' && room.lead_principal_id === principalId && openHandoff === undefined,
+      control: effectiveController === principalId,
+    },
   };
 }
 
