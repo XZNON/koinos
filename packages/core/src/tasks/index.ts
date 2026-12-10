@@ -7,7 +7,7 @@ export {
   failTaskCommand,
   updateTaskCommand,
 } from './commands.js';
-export { getTask, listMyTasks, listTasks } from './read.js';
+export { getTask, listMyTasks, listTasks, taskBoardMeta } from './read.js';
 export { startInternalAttempt } from './attempt-start.js';
 export { endAttemptCompleted, type AttemptReport } from './attempt-end.js';
 export {

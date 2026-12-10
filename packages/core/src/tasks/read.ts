@@ -5,14 +5,16 @@ import {
   type QueuedFor,
   type TaskDto,
   type TaskSummaryDto,
+  type TaskViewerCan,
 } from '@koinos/contracts';
 import type { Db, Tx } from '@koinos/db';
 import { sql } from 'kysely';
 import type { Actor } from '../authz/actor.js';
 import { KoinosError } from '../errors.js';
 import { authorizeRoom } from '../places/rooms.js';
+import { controllerOf } from '../sends/guards.js';
 import { principalRefs } from '../places/principals.js';
-import type { TaskRow } from './guard.js';
+import { isOwnerOrLead, taskController, type TaskRow } from './guard.js';
 
 type Reader = Db | Tx;
 
@@ -79,7 +81,37 @@ async function queuedFor(db: Reader, task: TaskRow): Promise<QueuedFor | null> {
   };
 }
 
-export async function buildTaskDto(db: Reader, task: TaskRow): Promise<TaskDto> {
+const NOTHING: TaskViewerCan = {
+  manage: false,
+  respond: false,
+  report: false,
+  review: false,
+  close: false,
+};
+const FINISHED = ['done', 'cancelled', 'failed'];
+
+/** What `actor` may do to `task` now: the role checks the commands enforce, plus the status. */
+async function viewerCan(
+  db: Reader,
+  task: TaskRow,
+  actor: Actor | undefined,
+): Promise<TaskViewerCan> {
+  if (!actor) return NOTHING;
+  const open = !FINISHED.includes(task.status);
+  const assignee = task.assignee_principal_id === actor.principalId;
+  return {
+    manage:
+      open && taskController(task) === actor.principalId && (await isOwnerOrLead(db, actor, task)),
+    respond: assignee && task.status === 'offered',
+    report: assignee && task.status === 'active' && task.kind !== 'ask',
+    review:
+      task.status === 'review' &&
+      (task.reviewer_principal_id ?? task.owner_principal_id) === actor.principalId,
+    close: open && task.owner_principal_id === actor.principalId,
+  };
+}
+
+export async function buildTaskDto(db: Reader, task: TaskRow, actor?: Actor): Promise<TaskDto> {
   const [self] = await summaries(db, task.workspace_id, [task]);
   if (!self) throw new KoinosError('internal', 'Task is missing');
   const attempts = await db
@@ -137,6 +169,7 @@ export async function buildTaskDto(db: Reader, task: TaskRow): Promise<TaskDto> 
     children: await summaries(db, task.workspace_id, children),
     dependencies: await summaries(db, task.workspace_id, deps),
     queuedFor: await queuedFor(db, task),
+    viewerCan: await viewerCan(db, task, actor),
   };
 }
 
@@ -150,7 +183,7 @@ export async function getTask(db: Db, actor: Actor, taskId: string): Promise<Tas
     .executeTakeFirst();
   if (!task) throw new KoinosError('not_found', 'Not found');
   await authorizeRoom(db, actor, task.room_id, 'room.read');
-  return buildTaskDto(db, task);
+  return buildTaskDto(db, task, actor);
 }
 
 /** `GET /rooms/:id/tasks`: the board, newest first. */
@@ -199,4 +232,26 @@ export async function listMyTasks(db: Db, actor: Actor): Promise<TaskSummaryDto[
   }
   void sql;
   return summaries(db, actor.workspaceId, readable);
+}
+
+/** What the board needs to create a task: the room's generation and whether the viewer may (06 G). */
+export async function taskBoardMeta(
+  db: Db,
+  actor: Actor,
+  roomId: string,
+): Promise<{ controlGeneration: number; canCreate: boolean }> {
+  await authorizeRoom(db, actor, roomId, 'room.read');
+  const room = await db
+    .selectFrom('room')
+    .select('control_generation')
+    .where('id', '=', roomId)
+    .executeTakeFirstOrThrow();
+  const posts = await authorizeRoom(db, actor, roomId, 'room.post').then(
+    () => true,
+    () => false,
+  );
+  return {
+    controlGeneration: room.control_generation,
+    canCreate: posts && (await controllerOf(db, roomId)) === actor.principalId,
+  };
 }

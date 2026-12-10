@@ -48,6 +48,21 @@ export const QueuedFor = z.object({
 });
 export type QueuedFor = z.infer<typeof QueuedFor>;
 
+/**
+ * What the viewer may do now, decided by the server from role and status (the UI never guesses
+ * authority). `manage` covers edit, assign, dependencies and the Jira link (the owner or lead who is
+ * the task's controller). Command responses carry all false: they have no viewer context, so
+ * clients reload `GET /tasks/:id`.
+ */
+export const TaskViewerCan = z.object({
+  manage: z.boolean(),
+  respond: z.boolean(),
+  report: z.boolean(),
+  review: z.boolean(),
+  close: z.boolean(),
+});
+export type TaskViewerCan = z.infer<typeof TaskViewerCan>;
+
 export const TaskDto = TaskSummaryDto.extend({
   requestedInRoomId: Uuid,
   outputRoomId: Uuid,
@@ -70,6 +85,7 @@ export const TaskDto = TaskSummaryDto.extend({
   children: z.array(TaskSummaryDto),
   dependencies: z.array(TaskSummaryDto),
   queuedFor: QueuedFor.nullable(),
+  viewerCan: TaskViewerCan,
 });
 export type TaskDto = z.infer<typeof TaskDto>;
 
@@ -146,5 +162,10 @@ export const JiraLinkBody = z.object({
 });
 export type JiraLinkBody = z.infer<typeof JiraLinkBody>;
 
-export const TaskListDto = z.object({ items: z.array(TaskSummaryDto) });
+/** `GET /rooms/:id/tasks`: `canCreate` and `controlGeneration` are what `POST /rooms/:id/tasks` needs. */
+export const TaskListDto = z.object({
+  items: z.array(TaskSummaryDto),
+  controlGeneration: z.number().int().nonnegative(),
+  canCreate: z.boolean(),
+});
 export type TaskListDto = z.infer<typeof TaskListDto>;
