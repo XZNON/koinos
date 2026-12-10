@@ -1,3 +1,4 @@
+import { sql } from '@koinos/db';
 import { FaultStore, settleLateFaults } from '@koinos/core';
 import * as tk from '@koinos/testkit';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -40,7 +41,7 @@ const confirm = (d: DemoRoom, x: ProposedSend) =>
 const runJobs = async (): Promise<void> => {
   await kit.s.t.db
     .updateTable('job')
-    .set({ run_at: new Date(Date.now() - 1000) })
+    .set({ run_at: sql<Date>`now() - interval '1 second'` })
     .where('state', '=', 'queued')
     .execute();
   const loop = startJobLoop({

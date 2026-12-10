@@ -177,8 +177,19 @@ describe('INV-20: a failing internal attempt restarts once, then escalates', () 
 describe('INV-20: a person stop is confirmed by the process exit', () => {
   it('stop → stopping, token revoked, SIGTERM exit → ended(stopped) with evidence and one late result', async () => {
     const id = await createTask('Hang [fake:say=halfway there][fake:hang]');
-    const step = harness();
-    await until(step, async () => (await attempts(id))[0]?.state === 'running', 60);
+    // The attempt turns `running` when the bridge is first contacted, before the child prints its
+    // text. A stop sent in that gap leaves no output to keep, so wait until the text was seen.
+    let said = false;
+    const step = harness({
+      spawner: (input) => {
+        const proc = processSpawner(input);
+        proc.stdout.on('data', (chunk: Buffer | string) => {
+          if (chunk.toString().includes('halfway there')) said = true;
+        });
+        return proc;
+      },
+    });
+    await until(step, async () => (await attempts(id))[0]?.state === 'running' && said, 60);
     await withTx(t.db, (tx) =>
       requestAttemptStop(tx, r.workspaceId, id, 1, {
         principalId: r.person.actor.principalId,
