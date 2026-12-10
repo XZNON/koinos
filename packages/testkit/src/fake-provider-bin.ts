@@ -27,7 +27,11 @@ const log: Entry[] = [];
 
 const sse = (obj: unknown): string => `data: ${JSON.stringify(obj)}\n\n`;
 const chunk = (delta: object, finish: string | null = null): string =>
-  sse({ id: 'fake', object: 'chat.completion.chunk', choices: [{ index: 0, delta, finish_reason: finish }] });
+  sse({
+    id: 'fake',
+    object: 'chat.completion.chunk',
+    choices: [{ index: 0, delta, finish_reason: finish }],
+  });
 
 createServer((req, res) => {
   void (async () => {
@@ -60,17 +64,30 @@ createServer((req, res) => {
       step: next?.index ?? 0,
       startRace: next?.startRace ?? false,
       ...(lastResult
-        ? { lastToolResult: (typeof lastResult.content === 'string' ? lastResult.content : JSON.stringify(lastResult.content)).slice(0, 600) }
+        ? {
+            lastToolResult: (typeof lastResult.content === 'string'
+              ? lastResult.content
+              : JSON.stringify(lastResult.content)
+            ).slice(0, 600),
+          }
         : {}),
       ...(log.length === 0 && exec ? { executeSchema: exec.function?.parameters } : {}),
     });
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'x-request-id': `fake-${log.length}` });
+    res.writeHead(200, {
+      'content-type': 'text/event-stream',
+      'x-request-id': `fake-${log.length}`,
+    });
     const step = next?.step ?? { kind: 'text' as const, text: 'Here is the answer.' };
     if (step.kind === 'tool') {
       res.write(
         chunk({
           tool_calls: [
-            { index: 0, id: `call_${log.length}`, type: 'function', function: { name: step.name, arguments: JSON.stringify(step.args) } },
+            {
+              index: 0,
+              id: `call_${log.length}`,
+              type: 'function',
+              function: { name: step.name, arguments: JSON.stringify(step.args) },
+            },
           ],
         }),
       );
@@ -79,7 +96,14 @@ createServer((req, res) => {
       for (const word of step.text.split(/(?<= )/)) res.write(chunk({ content: word }));
       res.write(chunk({}, 'stop'));
     }
-    res.write(sse({ id: 'fake', object: 'chat.completion.chunk', choices: [], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } }));
+    res.write(
+      sse({
+        id: 'fake',
+        object: 'chat.completion.chunk',
+        choices: [],
+        usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+      }),
+    );
     res.end('data: [DONE]\n\n');
   })();
 }).listen(port, '0.0.0.0', () => {

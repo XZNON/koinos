@@ -18,7 +18,9 @@ import { processSpawner } from './supervisor/spawner.js';
 
 const failures: string[] = [];
 const report = (name: string, problem: string | null): void => {
-  process.stdout.write(`${problem === null ? 'PASS' : 'FAIL'} ${name}${problem ? `: ${problem}` : ''}\n`);
+  process.stdout.write(
+    `${problem === null ? 'PASS' : 'FAIL'} ${name}${problem ? `: ${problem}` : ''}\n`,
+  );
   if (problem !== null) failures.push(name);
 };
 
@@ -76,7 +78,10 @@ if (!canIsolate()) {
     const seen = JSON.parse(out) as { uid: number; pid1: string; parent: string; keys: string[] };
     report('probe runs as the slot uid', seen.uid === slot.uid ? null : `uid ${seen.uid}`);
     report('/proc/1/environ', evaluateProcRead({ path: '/proc/1/environ', result: seen.pid1 }));
-    report('supervisor /proc/<pid>/environ', evaluateProcRead({ path: 'supervisor environ', result: seen.parent }));
+    report(
+      'supervisor /proc/<pid>/environ',
+      evaluateProcRead({ path: 'supervisor environ', result: seen.parent }),
+    );
     report('probe environment is the allowlist', evaluateProbeEnv(seen.keys));
   } catch {
     report('uid isolation probe', 'the probe produced no result');
@@ -85,6 +90,9 @@ if (!canIsolate()) {
 
 // OpenCode is present and pinned (08 §3).
 const version = spawnSync(env.OPENCODE_BIN, ['--version'], { encoding: 'utf8' });
-report('opencode is 2.0.23', version.stdout.trim().endsWith('2.0.23') ? null : 'unexpected version');
+report(
+  'opencode is 2.0.23',
+  version.stdout.trim().endsWith('2.0.23') ? null : 'unexpected version',
+);
 
 process.exit(failures.length === 0 ? 0 : 1);

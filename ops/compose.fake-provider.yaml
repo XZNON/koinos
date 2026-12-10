@@ -6,7 +6,8 @@ services:
   fakeprovider:
     build: { context: .., dockerfile: ops/web.Dockerfile }
     working_dir: /app
-    command: ['node_modules/.bin/tsx', '--conditions=source', 'packages/testkit/src/fake-provider-bin.ts']
+    command:
+      ['node_modules/.bin/tsx', '--conditions=source', 'packages/testkit/src/fake-provider-bin.ts']
     environment: { PORT: '4010', KOINOS_FAKE_PROVIDER_KEY: fake-provider-key }
     ports: ['127.0.0.1:4010:4010']
     networks: [edge]

@@ -12,7 +12,10 @@ export interface ChatMessage {
   content?: unknown;
 }
 export interface ChatTool {
-  function?: { name?: string; parameters?: { properties?: Record<string, unknown>; required?: string[] } };
+  function?: {
+    name?: string;
+    parameters?: { properties?: Record<string, unknown>; required?: string[] };
+  };
 }
 export interface ChatBody {
   messages?: ChatMessage[];
@@ -20,8 +23,7 @@ export interface ChatBody {
 }
 
 export type G7Step =
-  | { kind: 'tool'; name: string; args: Record<string, string> }
-  | { kind: 'text'; text: string };
+  { kind: 'tool'; name: string; args: Record<string, string> } | { kind: 'text'; text: string };
 
 const PROBE = `
 const out = {};
@@ -60,6 +62,7 @@ export function g7Step(body: ChatBody): { step: G7Step; index: number; startRace
   const index = Math.max(0, results.length - Math.min(raced, 1));
   const exec = findExecute(body.tools);
   const code = CODES[index];
-  if (!exec || code === undefined) return { step: { kind: 'text', text: 'Done.' }, index, startRace };
+  if (!exec || code === undefined)
+    return { step: { kind: 'text', text: 'Done.' }, index, startRace };
   return { step: { kind: 'tool', name: exec.name, args: { [exec.arg]: code } }, index, startRace };
 }
