@@ -3,6 +3,8 @@ import { accountLinkRoutes } from './account-links.js';
 import { actionRoutes } from './actions.js';
 import { artifactRoutes } from './artifacts.js';
 import { authRoutes } from './auth.js';
+import { decisionRoutes } from './decisions.js';
+import { holdRoutes } from './holds.js';
 import { eventRoutes } from './events.js';
 import { invitationRoutes } from './invitations.js';
 import { jiraRoutes } from './jira.js';
@@ -38,6 +40,8 @@ export const API_ROUTES: readonly RouteRegistrar[] = [
   homeRoutes,
   artifactRoutes,
   actionRoutes,
+  decisionRoutes,
+  holdRoutes,
   taskRoutes,
   opsRoutes,
 ];

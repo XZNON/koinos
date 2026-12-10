@@ -30,6 +30,16 @@ export async function claimDispatch(
   actionId: string,
   approvalId: string,
 ): Promise<ActionRow> {
+  // Lock order task, room, action, approval (#36 Q7): the room first, as a hold or a save does.
+  const home = await tx
+    .selectFrom('action')
+    .select('room_id')
+    .where('id', '=', actionId)
+    .where('workspace_id', '=', actor.workspaceId)
+    .executeTakeFirst();
+  if (home) {
+    await tx.selectFrom('room').select('id').where('id', '=', home.room_id).forUpdate().execute();
+  }
   const action = await tx
     .selectFrom('action')
     .selectAll()

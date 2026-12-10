@@ -20,3 +20,5 @@ export * from './home.js';
 export * from './sends.js';
 export * from './mcp.js';
 export * from './tasks.js';
+export * from './decisions.js';
+export * from './holds.js';
