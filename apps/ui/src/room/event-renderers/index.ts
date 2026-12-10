@@ -14,11 +14,37 @@ const text = (event: EventDto, key: string): string | null => {
   return typeof value === 'string' ? value : null;
 };
 
+const ACTION_STATES: Record<string, string> = {
+  dispatching: 'is being sent',
+  posted: 'was posted',
+  failed: 'was refused by Jira',
+  unknown: 'has an unknown outcome',
+  retried: 'was sent again',
+  cancelled: 'was cancelled',
+  proposed: 'is waiting for a publisher',
+};
+
 /**
  * Append-only registry (11, shared-file rules): each slice registers the event kinds it can show
- * inline. Same shape as the registry S6c (#39) adds; whichever merges second keeps both entries.
+ * inline. Payloads carry ids and states only, so a line never repeats draft text (13).
  */
 export const EVENT_RENDERERS: Readonly<Record<string, EventRenderer>> = {
+  'action.proposed': (event, roomId) => {
+    const artifactId = text(event, 'artifactId');
+    return {
+      text: 'A send was proposed',
+      ...(artifactId
+        ? { to: `/rooms/${roomId}/artifacts/${artifactId}` }
+        : { to: `/actions/${event.subjectId}` }),
+    };
+  },
+  'action.state_changed': (event) => {
+    const to = text(event, 'to');
+    return {
+      text: `A send ${to ? (ACTION_STATES[to] ?? `moved to ${to}`) : 'changed'}`,
+      to: `/actions/${event.subjectId}`,
+    };
+  },
   // A report's result card (ruling 10 on #24): who reported, labelled as an agent, and the finding.
   'task.reported': (event) => {
     const who = attribute(event.actor);
@@ -34,6 +60,10 @@ export const EVENT_RENDERERS: Readonly<Record<string, EventRenderer>> = {
       to: `/tasks/${event.subjectId}`,
     };
   },
+  'approval.created': (event) => ({
+    text: 'A publisher approved a send',
+    to: `/actions/${text(event, 'actionId') ?? event.subjectId}`,
+  }),
 };
 
 /** The inline line for an event, or null when its kind has no renderer. */

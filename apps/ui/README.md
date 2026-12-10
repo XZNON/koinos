@@ -31,6 +31,8 @@ Imports `@koinos/contracts` only among workspace packages (02); `@forge/bridge` 
 - `src/forge/history.ts`: syncs the memory router with `view.createHistory()` (deep links, no echo loop).
 - `src/routes.tsx`: `standaloneOnly` routes (login, invite; later reset and link) are left out of `appRoutes('forge')`.
 - `src/lib/open-external.ts`: `<a target=_blank>` standalone, `router.open()` in Forge. The Shell hides sign-out in Forge and never redirects to `/login`.
+- `src/sends/`: the Send card (`SendCard.tsx`, pure `card-state.ts`), the P0 bar for unknown outcomes (`P0Bar.tsx`, pure `p0.ts`; no dismiss, mounted in the Shell) and the Send again dialog. Buttons come only from `ActionDto.viewer`; nothing resends on its own (D19).
+- `src/screens/Draft.tsx` (`/rooms/:roomId/artifacts/:artifactId`) and `ActionRedirect.tsx` (`/actions/:actionId`); the Room `drafts` panel; `src/room/event-renderers/index.ts`, an append-only registry of inline event lines by kind.
 
 ## Dev
 

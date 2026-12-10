@@ -19,6 +19,7 @@ import { authorizeHouse, authorizeRoom, loadRoomFacts, loadRoomResource } from '
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
+import { controllerOf } from '../sends/guards.js';
 import { principalRefs } from './principals.js';
 
 // S1 and S3 import these from here; the loaders live with the access rules.
@@ -62,7 +63,9 @@ export async function buildRoomDto(
             .execute()
         ).map((g) => g.principal_id)
       : [];
+  const effectiveController = await controllerOf(db, roomId);
   const ids = [
+    ...(effectiveController ? [effectiveController] : []),
     ...rows.map((m) => m.principal_id),
     ...fullGrantIds,
     ...[room.lead_principal_id, room.controller_principal_id, room.master_agent_id].filter(
@@ -96,7 +99,7 @@ export async function buildRoomDto(
     name: room.name,
     status: RoomStatus.parse(room.status),
     lead: ref(room.lead_principal_id),
-    controller: ref(room.controller_principal_id),
+    controller: ref(effectiveController),
     controlGeneration: room.control_generation,
     ownershipGeneration: room.ownership_generation,
     master: ref(room.master_agent_id),

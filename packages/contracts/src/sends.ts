@@ -73,6 +73,7 @@ export const ActionViewer = z.object({
   canConfirm: z.boolean(),
   canCancel: z.boolean(),
   canSendAgain: z.boolean(),
+  canCheckAgain: z.boolean(),
 });
 export type ActionViewer = z.infer<typeof ActionViewer>;
 

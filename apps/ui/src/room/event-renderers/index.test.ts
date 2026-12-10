@@ -2,9 +2,32 @@ import type { EventDto, PrincipalRef } from '@koinos/contracts';
 import { describe, expect, it } from 'vitest';
 import { EVENT_RENDERERS, renderEvent } from './index.js';
 
+const event = (kind: string, payload: Record<string, unknown> = {}): EventDto =>
+  ({ seq: 1, kind, subjectKind: 'action', subjectId: 'a1', payload }) as unknown as EventDto;
+
+describe('renderEvent', () => {
+  it('has a renderer for the send events and links to the draft', () => {
+    expect(Object.keys(EVENT_RENDERERS)).toEqual(
+      expect.arrayContaining(['action.proposed', 'action.state_changed', 'approval.created']),
+    );
+    expect(renderEvent(event('action.proposed', { artifactId: 'x1' }), 'r1')).toEqual({
+      text: 'A send was proposed',
+      to: '/rooms/r1/artifacts/x1',
+    });
+  });
+  it('describes a state change without draft text', () => {
+    expect(renderEvent(event('action.state_changed', { to: 'unknown' }), 'r1')?.text).toBe(
+      'A send has an unknown outcome',
+    );
+  });
+  it('returns null for kinds without a renderer', () => {
+    expect(renderEvent(event('message.created'), 'r1')).toBeNull();
+  });
+});
+
 const actor = (kind: string): PrincipalRef =>
   ({ id: 'a', kind, displayName: 'QA Agent', simulated: false, actsFor: null }) as PrincipalRef;
-const reported = (kind = 'agent', payload: Record<string, unknown> = {}): EventDto =>
+const reportedEvent = (kind = 'agent', payload: Record<string, unknown> = {}): EventDto =>
   ({
     seq: 3,
     kind: 'task.reported',
@@ -22,23 +45,25 @@ const reported = (kind = 'agent', payload: Record<string, unknown> = {}): EventD
 describe('task.reported result card', () => {
   it('is registered and links to the task', () => {
     expect(Object.keys(EVENT_RENDERERS)).toContain('task.reported');
-    expect(renderEvent(reported(), 'r1')?.to).toBe('/tasks/t1');
+    expect(renderEvent(reportedEvent(), 'r1')?.to).toBe('/tasks/t1');
   });
   it('labels the author as an agent and shows the finding', () => {
-    expect(renderEvent(reported(), 'r1')?.text).toBe(
+    expect(renderEvent(reportedEvent(), 'r1')?.text).toBe(
       'QA Agent (Agent) reported on "Check the form": fail. The submit button is hidden',
     );
   });
   it('labels an external agent, and does not label a person', () => {
-    expect(renderEvent(reported('external_agent'), 'r1')?.text).toContain('(Agent, External)');
-    expect(renderEvent(reported('user'), 'r1')?.text).toMatch(/^QA Agent reported on/);
+    expect(renderEvent(reportedEvent('external_agent'), 'r1')?.text).toContain('(Agent, External)');
+    expect(renderEvent(reportedEvent('user'), 'r1')?.text).toMatch(/^QA Agent reported on/);
   });
   it('omits the outcome when the report has none', () => {
-    expect(renderEvent(reported('agent', { outcome: 'none' }), 'r1')?.text).toBe(
+    expect(renderEvent(reportedEvent('agent', { outcome: 'none' }), 'r1')?.text).toBe(
       'QA Agent (Agent) reported on "Check the form". The submit button is hidden',
     );
   });
   it('returns null for kinds without a renderer', () => {
-    expect(renderEvent({ ...reported(), kind: 'message.created' } as EventDto, 'r1')).toBeNull();
+    expect(
+      renderEvent({ ...reportedEvent(), kind: 'message.created' } as EventDto, 'r1'),
+    ).toBeNull();
   });
 });

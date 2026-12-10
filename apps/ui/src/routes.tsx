@@ -1,5 +1,7 @@
 import { Navigate, type RouteObject } from 'react-router';
 import { Shell } from './shell/Shell.js';
+import { ActionRedirect } from './screens/ActionRedirect.js';
+import { Draft } from './screens/Draft.js';
 import { Admin } from './screens/Admin.js';
 import { Home } from './screens/Home.js';
 import { House } from './screens/House.js';
@@ -29,6 +31,8 @@ export const routeTable: AppRoute[] = [
       { path: '/home', element: <Home /> },
       { path: '/rooms/:roomId', element: <Room /> },
       { path: '/tasks/:taskId', element: <Task /> },
+      { path: '/rooms/:roomId/artifacts/:artifactId', element: <Draft /> },
+      { path: '/actions/:actionId', element: <ActionRedirect /> },
       { path: '/inbox', element: <Inbox /> },
       { path: '/houses/:houseId', element: <House /> },
       { path: '/admin', element: <Admin /> },
