@@ -4,7 +4,9 @@ import {
   DependencyBody,
   JiraLinkBody,
   ReportBody,
+  RestartTaskBody,
   ReviewBody,
+  StopTaskBody,
   TaskCommandBody,
   TaskGuardedBody,
   TaskStatus,
@@ -20,6 +22,8 @@ import {
   removeDependencyCommand,
   reportTaskCommand,
   requestRevisionCommand,
+  restartTaskCommand,
+  stopTaskCommand,
   unlinkJiraCommand,
   cancelTaskCommand,
   createTaskCommand,
@@ -81,6 +85,24 @@ export const taskRoutes: RouteRegistrar = (zodApp, { db }) => {
     { config: either, schema: { params: IdParams, body: AssignTaskBody } },
     async (req, reply) => {
       const out = await assignTaskCommand(db, requireAuth(req).actor, req.params.id, req.body);
+      return reply.code(out.status).send(out.body);
+    },
+  );
+
+  app.post(
+    '/tasks/:id/stop',
+    { config: either, schema: { params: IdParams, body: StopTaskBody } },
+    async (req, reply) => {
+      const out = await stopTaskCommand(db, requireAuth(req).actor, req.params.id, req.body);
+      return reply.code(out.status).send(out.body);
+    },
+  );
+
+  app.post(
+    '/tasks/:id/restart',
+    { config: either, schema: { params: IdParams, body: RestartTaskBody } },
+    async (req, reply) => {
+      const out = await restartTaskCommand(db, requireAuth(req).actor, req.params.id, req.body);
       return reply.code(out.status).send(out.body);
     },
   );

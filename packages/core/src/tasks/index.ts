@@ -11,6 +11,9 @@ export { getTask, listMyTasks, listTasks, taskBoardMeta } from './read.js';
 export { startInternalAttempt } from './attempt-start.js';
 export { endAttemptCompleted, finishAttempt, type AttemptReport } from './attempt-end.js';
 export { bridgeCheckpoint } from './checkpoint.js';
+export { restartTaskCommand, restartTaskInTx, stopTaskCommand } from './stop-restart.js';
+export { bridgeDirectTask } from './direct-task.js';
+export { recordBridgeLateResult } from './late-result.js';
 export { canStartAttempt } from './attempt-start.js';
 export { confirmAttemptStop, markAttemptUnresolved, requestAttemptStop } from './attempt-stop.js';
 export {
