@@ -42,7 +42,7 @@ Each block: capabilities · INV first · owns · depends on · frozen by · acce
 - Accept: a ceiling of $0.01 refuses the next call with no provider request; fake provider 503 → `Agent unavailable, retrying` → recovers; kill switch → "model access off"; ops view shows spend vs ceiling and queue age.
 
 **S5 · Tasks and delegation.** V1-21, V1-22, V1-23, V1-24, V1-27 (dependency), V1-28, V1-30 (task link). INV first: INV-07.
-- Owns: `core/tasks` (task rules, `controlGeneration` guard on task G routes), `/rooms/:id/tasks`, `/tasks/*` except stop/restart, `delegate` tool, router R4 (offer, dependency done, revision), QA agent definition, UI board and Task page (without attempts).
+- Owns: `core/tasks` (task rules, `controlGeneration` guard on task G routes), `/rooms/:id/tasks`, `/tasks/*` except stop/restart, `delegate` tool, router R4 (offer, dependency done, revision), QA agent definition (`team: qa`, `accepts: [verify]`; specialist templates match by kind and team), UI board and Task page (without attempts). Per ruling 1 on #24, S5 also owns the attempt-run claim with its task frame, `startInternalAttempt`, MCP `report` for `work`/`verify` (ends the attempt `completed` through `core/tasks/attempt-end.ts` and the empty `attempt-end-hooks.ts`), the person `report` and the reviewer's accept and revision.
 - Depends on S1, S2. Frozen by 05 Task; 06 §Tasks; 07 `delegate`.
 - Accept: an unsuitable assignment shows "Queued for <lead>"; the room master delegates `verify` to the QA agent and the finding shows in the requesting room; depth 3 → `limit_exceeded` with escalation; a dependency `done` wakes the waiting task; a person assignee accepts, reports over `POST /tasks/:id/report`, and the reviewer's accept makes the task `done`.
 
@@ -52,7 +52,7 @@ Each block: capabilities · INV first · owns · depends on · frozen by · acce
 - Accept: on a developer site the comment appears with the publisher as author and the `koinos.action` property; 20 concurrent confirms → 1 POST; a fake Jira that drops the reply → `unknown`, P0, reconcile finds the marker → `Posted`; standalone confirm → `forge_invocation_required` before any claim; `web` killed mid-confirm → after restart the action is `unknown` with a P0.
 
 **S7 · Attempts and recovery.** V1-20, V1-27 (input), V1-29. INV first: INV-18, INV-19, INV-20.
-- Owns: `core/tasks` recovery and attempt rules, attempt runs in the supervisor, `checkpoint`, `report`, `request_input`, `direct_task` tools, router R3, compiler section 4, `/tasks/:id/stop|restart`, `/runs/:id/stop`, `run.watchdog`, late results, Task page attempts panel.
+- Owns: `core/tasks` recovery and attempt rules, the other attempt outcomes (extending S5's `attempt-end.ts`), `checkpoint`, `request_input`, `direct_task` tools, late results for `report` (S5 owns its `completed` path), router R3, compiler section 4, `/tasks/:id/stop|restart`, `/runs/:id/stop`, `run.watchdog`, late results, Task page attempts panel.
 - Depends on S5. Frozen by 05 Attempt, Run; 08 §3 stop path and recovery; 07 attempt tools.
 - Accept: killing the OpenCode process → confirmed stop with evidence → one automatic restart from the checkpoint; a second failure escalates; a person's Stop waits for Restart; the room master's `direct_task` restart after escalation starts a new attempt; the old attempt's output appears as "Late result · evidence only"; worker restart leaves no run `running`.
 

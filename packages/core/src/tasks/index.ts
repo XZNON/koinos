@@ -17,3 +17,7 @@ export {
 } from './attempt-end-hooks.js';
 export { escalateLimit, type LimitEscalation } from './escalate.js';
 export { childDepth, childGrant, effectiveController, isSuitable, nextStatus } from './rules.js';
+export { bridgeDelegate, bridgeReport } from './delegate.js';
+export { reportTaskCommand, acceptResultCommand, requestRevisionCommand } from './review.js';
+export { addDependencyCommand, removeDependencyCommand } from './dependencies.js';
+export { linkJiraCommand, unlinkJiraCommand } from './jira-link.js';

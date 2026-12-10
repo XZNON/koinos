@@ -6,6 +6,7 @@ import { routeTaskLifecycle, type TaskLifecycleEvent } from '../chat/router.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { writeNotification } from '../notifications/write.js';
+import { createAttemptRun } from '../runs/create.js';
 import { startInternalAttempt } from './attempt-start.js';
 import { lockTask, type TaskRow } from './guard.js';
 import { isSuitable, nextStatus, type TaskEvent } from './rules.js';
@@ -187,7 +188,16 @@ export async function activate(
     }
     return;
   }
-  await startInternalAttempt(tx, task, who.principalId);
+  // A live current attempt (the task waited, 05 Run outcomes row 1) gets a new run; else a new attempt.
+  const live = await tx
+    .selectFrom('attempt')
+    .select('attempt_no')
+    .where('task_id', '=', task.id)
+    .where('attempt_no', '=', task.current_attempt_no)
+    .where('state', 'in', ['starting', 'running'])
+    .executeTakeFirst();
+  if (live) await createAttemptRun(tx, task, live.attempt_no);
+  else await startInternalAttempt(tx, task, who.principalId);
 }
 
 /** `offered → active`; with an open dependency it goes on to `waiting(dependency)` (ruling 7a). */
@@ -258,12 +268,35 @@ export async function wakeDependents(tx: Tx, doneTaskId: string, who: Who): Prom
     .where('t.waiting_kind', '=', 'dependency')
     .orderBy('t.id')
     .execute();
-  for (const w of waiters) {
-    const task = await lockTask(tx, w.workspace_id, w.id);
-    if (task.status !== 'waiting' || (await openDependencyCount(tx, task.id)) > 0) continue;
-    const active = await setStatus(tx, task, 'wake', who, { reason: 'dependency_done' });
-    await activate(tx, active, 'dependency_done', who);
+  for (const w of waiters) await wakeIfClear(tx, w.workspace_id, w.id, who);
+  const done = await tx
+    .selectFrom('task')
+    .select(['workspace_id', 'parent_task_id'])
+    .where('id', '=', doneTaskId)
+    .executeTakeFirst();
+  if (done?.parent_task_id) await wakeIfClear(tx, done.workspace_id, done.parent_task_id, who);
+}
+
+/** Children of `taskId` that are not finished (a `waiting` parent waits for them, ruling 7c). */
+export async function openChildCount(tx: Db | Tx, taskId: string): Promise<number> {
+  const rows = await tx
+    .selectFrom('task')
+    .select('id')
+    .where('parent_task_id', '=', taskId)
+    .where('status', '<>', 'done')
+    .execute();
+  return rows.length;
+}
+
+/** Wakes a task waiting on dependencies or children once none is open (R4, ruling 7d). */
+async function wakeIfClear(tx: Tx, workspaceId: string, taskId: string, who: Who): Promise<void> {
+  const task = await lockTask(tx, workspaceId, taskId);
+  if (task.status !== 'waiting' || task.waiting_kind !== 'dependency') return;
+  if ((await openDependencyCount(tx, task.id)) > 0 || (await openChildCount(tx, task.id)) > 0) {
+    return;
   }
+  const active = await setStatus(tx, task, 'wake', who, { reason: 'dependency_done' });
+  await activate(tx, active, 'dependency_done', who);
 }
 
 /** A dependency ended `cancelled` or `failed`: its dependents stay waiting; their owners get a P1. */
@@ -288,5 +321,23 @@ export async function notifyDependencyEnded(
       `task.dependency_${status}`,
       `task:${w.id}:dependency:${ended.id}:${status}`,
     );
+  }
+  // A child that ends cancelled or failed leaves its parent waiting, with a P1 to the parent's owner.
+  if (ended.parent_task_id) {
+    const parent = await tx
+      .selectFrom('task')
+      .selectAll()
+      .where('id', '=', ended.parent_task_id)
+      .executeTakeFirst();
+    if (parent && !['done', 'cancelled', 'failed'].includes(parent.status)) {
+      await notifyTask(
+        tx,
+        parent,
+        parent.owner_principal_id,
+        1,
+        `task.child_${status}`,
+        `task:${parent.id}:child:${ended.id}:${status}`,
+      );
+    }
   }
 }
