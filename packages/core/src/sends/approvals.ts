@@ -10,6 +10,7 @@ import { bindingEquals } from './binding.js';
 import { approvalDto } from './dto.js';
 import { assertRealPublisher } from './guards.js';
 import { activeHoldCount } from './holds.js';
+import { lockActionOrThrow } from './locks.js';
 import { loadActionRoom } from './load.js';
 
 export const APPROVE_ROUTE_ID = 'POST /actions/:id/approve';
@@ -101,13 +102,7 @@ export function approveCommand(
       body,
     },
     async (tx) => {
-      const action = await tx
-        .selectFrom('action')
-        .selectAll()
-        .where('id', '=', actionId)
-        .where('workspace_id', '=', actor.workspaceId)
-        .forUpdate()
-        .executeTakeFirstOrThrow();
+      const action = await lockActionOrThrow(tx, actionId, actor.workspaceId);
       if (action.state !== 'proposed') {
         throw new KoinosError('conflict', 'Only a proposed send can be approved');
       }

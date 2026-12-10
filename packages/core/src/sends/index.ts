@@ -1,6 +1,6 @@
 import './access-loss.js';
 
-export { proposeSendCommand, cancelActionCommand, getAction } from './actions.js';
+export { proposeSendCommand, proposeSendTx, cancelActionCommand, getAction } from './actions.js';
 export { approveCommand, retireActiveApprovals } from './approvals.js';
 export {
   createArtifactCommand,

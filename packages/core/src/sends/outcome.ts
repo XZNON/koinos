@@ -2,6 +2,7 @@ import type { ActionState, ProviderReceipt, SendOutcome } from '@koinos/contract
 import { enqueue, withTx, type Db, type Tx } from '@koinos/db';
 import { sql } from 'kysely';
 import type { Actor } from '../authz/actor.js';
+import { lockActionForWrite } from './locks.js';
 import { appendEvent } from '../feed/append.js';
 import { writeNotification } from '../notifications/write.js';
 import { actionDto, type ActionRow } from './dto.js';
@@ -29,12 +30,7 @@ const systemActor = (row: ActionRow): { actor: string; real: string } => {
 };
 
 export async function lockAction(tx: Tx, actionId: string): Promise<ActionRow | undefined> {
-  return tx
-    .selectFrom('action')
-    .selectAll()
-    .where('id', '=', actionId)
-    .forUpdate()
-    .executeTakeFirst();
+  return lockActionForWrite(tx, actionId);
 }
 
 async function stateEvent(tx: Tx, row: ActionRow, from: ActionState, to: ActionState) {

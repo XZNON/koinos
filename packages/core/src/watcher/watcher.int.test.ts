@@ -8,12 +8,16 @@ import { connectorRegistry } from '../connectors/registry.js';
 import {
   approveRevisionCommand,
   approveRevisionTx,
+  closeRevisionTx,
   getDecision,
   listRoomDecisions,
   proposeDecisionCommand,
 } from '../decisions/index.js';
 import { proposeSendCommand } from '../sends/actions.js';
 import { approveCommand } from '../sends/approvals.js';
+import { applySendOutcome } from '../sends/outcome.js';
+import { lockActionForWrite } from '../sends/locks.js';
+import { proposeSendTx } from '../sends/actions.js';
 import { createArtifactCommand, saveDraftCommand, saveDraftTx } from '../sends/artifacts.js';
 import { postMessageCommand } from '../chat/messages.js';
 import { claimRun } from '../runs/claim.js';
@@ -121,6 +125,7 @@ async function waitBlocked(): Promise<void> {
     if (Number(rows[0]?.n) > 0) return;
     await new Promise((res) => setTimeout(res, 50));
   }
+  throw new Error('the second transaction never blocked on a lock');
 }
 
 /** `first` runs in an open transaction; `second` starts, blocks on a lock, and `first` then commits. */
@@ -565,12 +570,83 @@ describe('08 §7 save and propose_send vs approve, both orders', () => {
     expect(actions).toHaveLength(2);
   });
 
-  it('propose_send: propose first, approve second: the action carries a stale hold', async () => {
+  it('propose_send: propose first (open transaction), approve second: the action carries a stale hold', async () => {
     const w = await world();
-    const second = (await propose(w.r, w.artifact.id)).body;
     const v2 = await decide(w.r, 'api', 'v2', 1);
-    await approve(w.r, v2.id, 1);
-    expect(await activeHolds(second.id)).toHaveLength(1);
+    let id = '';
+    const out = await interleave(
+      async (tx) => {
+        const res = await proposeSendTx(tx, w.r.lead.actor, connectors, w.artifact.id, {
+          commandKey: key(),
+          controlGeneration: 0,
+          connector: 'jira',
+          operation: 'comment.create',
+          target: { issueKey: 'CKO-4' },
+          audience: { issue: true },
+        });
+        id = res.body.id;
+      },
+      () => approve(w.r, v2.id, 1),
+    );
+    expect(out.b.ok).toBe(true);
+    expect(await activeHolds(id)).toHaveLength(1);
+  });
+});
+
+describe('lock order: outcome paths and decision commands', () => {
+  const receipt = {
+    commentId: 'c1',
+    issueKey: 'CKO-1',
+    authorAccountId: 'a',
+    created: new Date().toISOString(),
+    markerVerified: true,
+    url: 'https://example.test/c1',
+  };
+
+  it('claim first, outcome second: no deadlock, the action ends posted', async () => {
+    const w = await world();
+    const approval = await approveSend(w.r, w.action as never);
+    const out = await interleave(
+      (tx) => claimDispatch(tx, w.r.publisher.actor, w.action.id, approval.id),
+      () =>
+        applySendOutcome(t.db, { actionId: w.action.id, outcome: { kind: 'confirmed', receipt } }),
+    );
+    expect(out.b.ok).toBe(true);
+    expect((await getAction(t.db, w.r.lead.actor, w.action.id)).state).toBe('posted');
+  });
+
+  it('outcome lock first, hold second: the hold is 409 (not a deadlock) and the outcome stands', async () => {
+    const w = await world();
+    const approval = await approveSend(w.r, w.action as never);
+    await withTx(t.db, (tx) => claimDispatch(tx, w.r.publisher.actor, w.action.id, approval.id));
+    const out = await interleave(
+      async (tx) => {
+        await lockActionForWrite(tx, w.action.id);
+      },
+      () =>
+        placeHoldCommand(t.db, w.r.editor.actor, w.action.id, { commandKey: key(), reason: 'x' }),
+    );
+    expect(out.b).toMatchObject({ ok: false, e: { code: 'conflict' } });
+  });
+
+  it('first approve vs reject and propose on the same key: no deadlock, one head', async () => {
+    const r = await decisionRooms(t.db);
+    const v1 = await decide(r, 'api', 'v1', 0);
+    const other = await decide(r, 'other', 'x', 0);
+    const out = await interleave(
+      (tx) => approveRevisionTx(tx, r.authority.actor, v1.id, { expectedHeadRevNo: 0 }),
+      () =>
+        withTx(t.db, async (tx) => {
+          await closeRevisionTx(tx, r.authority.actor, other.id, 'rejected');
+        }),
+    );
+    expect(out.b.ok).toBe(true);
+    const first = await decide(r, 'k2', 'a', 0);
+    const out2 = await interleave(
+      (tx) => approveRevisionTx(tx, r.authority.actor, first.id, { expectedHeadRevNo: 0 }),
+      () => decide(r, 'k2', 'b', 0),
+    );
+    expect(out2.b).toMatchObject({ ok: false, e: { code: 'head_moved' } });
   });
 });
 

@@ -10,6 +10,7 @@ import { bindingEquals } from './binding.js';
 import { actionDto, type ActionRow } from './dto.js';
 import { assertRealPublisher, holdsPublisher } from './guards.js';
 import { activeHoldCount } from './holds.js';
+import { lockActionForWrite } from './locks.js';
 import { loadActionRoom } from './load.js';
 
 export const CONFIRM_ROUTE_ID = 'POST /actions/:id/confirm';
@@ -30,23 +31,7 @@ export async function claimDispatch(
   actionId: string,
   approvalId: string,
 ): Promise<ActionRow> {
-  // Lock order task, room, action, approval (#36 Q7): the room first, as a hold or a save does.
-  const home = await tx
-    .selectFrom('action')
-    .select('room_id')
-    .where('id', '=', actionId)
-    .where('workspace_id', '=', actor.workspaceId)
-    .executeTakeFirst();
-  if (home) {
-    await tx.selectFrom('room').select('id').where('id', '=', home.room_id).forUpdate().execute();
-  }
-  const action = await tx
-    .selectFrom('action')
-    .selectAll()
-    .where('id', '=', actionId)
-    .where('workspace_id', '=', actor.workspaceId)
-    .forUpdate()
-    .executeTakeFirst();
+  const action = await lockActionForWrite(tx, actionId, actor.workspaceId);
   if (!action) throw new KoinosError('not_found', 'Not found');
   if (action.state !== 'proposed') {
     throw new KoinosError('conflict', 'This send was already claimed or closed');

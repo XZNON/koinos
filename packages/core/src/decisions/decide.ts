@@ -14,6 +14,7 @@ import {
   scopeCovered,
   watcherScope,
 } from '../watcher/index.js';
+import { lockRoom } from '../sends/locks.js';
 import { revisionDto } from './read.js';
 import { assertApprovable, assertProposed } from './rules.js';
 
@@ -89,6 +90,8 @@ export async function approveRevisionTx(
     .where('decision_id', '=', found.decision_id)
     .where('status', '=', 'approved')
     .executeTakeFirst();
+  // Tasks, then rooms (the scope includes the decision's room); a first approval has no scope.
+  if (!peek) await lockRoom(tx, found.room_id);
   const locked = peek
     ? await lockWatcherScope(tx, actor.workspaceId, found.decision_id, peek.id)
     : { taskIds: [], roomIds: [] };

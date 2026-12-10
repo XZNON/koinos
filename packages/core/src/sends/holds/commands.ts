@@ -13,6 +13,7 @@ import { runCommand, type CommandOutcome } from '../../commands/receipts.js';
 import { KoinosError } from '../../errors.js';
 import { appendEvent } from '../../feed/append.js';
 import { authorizeRoom } from '../../places/rooms.js';
+import { actionRoomId, lockRoom } from '../locks.js';
 import { loadActionRoom } from '../load.js';
 import { holdDtos } from './dto.js';
 import { insertEditorialHold } from './place.js';
@@ -31,14 +32,9 @@ const forbidden = (m: string): KoinosError => new KoinosError('forbidden', m);
  * action itself. Returns the action row.
  */
 async function lockForHold(tx: Tx, workspaceId: string, actionId: string) {
-  const room = await tx
-    .selectFrom('action')
-    .select('room_id')
-    .where('id', '=', actionId)
-    .where('workspace_id', '=', workspaceId)
-    .executeTakeFirst();
-  if (!room) throw new KoinosError('not_found', 'Not found');
-  await tx.selectFrom('room').select('id').where('id', '=', room.room_id).forUpdate().execute();
+  const roomId = await actionRoomId(tx, actionId, workspaceId);
+  if (!roomId) throw new KoinosError('not_found', 'Not found');
+  await lockRoom(tx, roomId);
   await sql`SELECT d.id FROM decision d WHERE d.id IN (SELECT r.decision_id FROM decision_revision r WHERE r.id = ANY (SELECT unnest(based_on_decision_revision_ids) FROM artifact_revision WHERE id = (SELECT artifact_revision_id FROM action WHERE id = ${actionId}))) ORDER BY d.id FOR SHARE`.execute(
     tx,
   );
