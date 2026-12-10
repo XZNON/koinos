@@ -36,6 +36,7 @@ const none = {
   stop: false,
   restart: false,
   answer: false,
+  declineForAgent: false,
 };
 const task = (over: Partial<TaskDto>): TaskDto =>
   ({
