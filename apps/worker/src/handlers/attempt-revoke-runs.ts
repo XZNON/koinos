@@ -8,6 +8,10 @@ import type { JobHandler } from './index.js';
  */
 export const attemptRevokeRunsHandler: JobHandler = async ({ db, job }) => {
   const payload = job.payload as { task_id?: string; attempt_no?: number } | null;
-  if (!payload?.task_id || typeof payload.attempt_no !== 'number') return;
+  // A malformed job fails loudly (the jobs table records it, `ops jobs` shows it); a silent return
+  // would leave a stopped agent's token live.
+  if (!payload?.task_id || typeof payload.attempt_no !== 'number') {
+    throw new Error('attempt.revoke_runs needs task_id and attempt_no');
+  }
   await revokeAttemptRuns(db, payload.task_id, payload.attempt_no);
 };
