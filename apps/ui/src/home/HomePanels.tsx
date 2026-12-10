@@ -1,10 +1,19 @@
-import { Link } from 'react-router';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router';
 import { useHome } from '../api/places.js';
 import { notificationLine, sortNotifications } from '../inbox/sort.js';
+import { attribute } from '../lib/attribution.js';
+import { statusLabel } from '../tasks/task-view.js';
 
 /** Home side panels (10 §2): inbox top 5, my tasks, open handoff offers, places. */
 export function HomePanels() {
   const home = useHome();
+  const { hash } = useLocation();
+  const loaded = home.isSuccess;
+  // `/home#my-tasks` (ruling 17) lands on the My tasks list once Home has loaded.
+  useEffect(() => {
+    if (loaded && hash === '#my-tasks') document.getElementById('my-tasks')?.scrollIntoView?.();
+  }, [loaded, hash]);
   if (home.isPending) return <p className="p-3 text-sm text-gray-500">Loading…</p>;
   if (home.isError) return <p className="p-3 text-sm text-red-700">Could not load Home.</p>;
   const data = home.data;
@@ -38,15 +47,21 @@ export function HomePanels() {
           </ul>
         )}
       </section>
-      <section aria-label="My tasks">
+      <section id="my-tasks" aria-label="My tasks">
         <h2 className="mb-1 font-medium">My tasks</h2>
         {data.myTasks.length === 0 ? (
           <p className="text-gray-600">No tasks for you.</p>
         ) : (
-          <ul>
+          <ul className="flex flex-col gap-1">
             {data.myTasks.map((t) => (
-              <li key={t.id}>
-                {t.title} · {t.status}
+              <li key={t.id} data-testid="my-task">
+                <Link to={`/tasks/${t.id}`} className="underline">
+                  {t.title}
+                </Link>{' '}
+                <span className="text-xs text-gray-600">
+                  {statusLabel(t.status, null)} ·{' '}
+                  {t.assignee ? attribute(t.assignee).name : 'unassigned'}
+                </span>
               </li>
             ))}
           </ul>

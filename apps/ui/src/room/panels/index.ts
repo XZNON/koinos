@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { Audit } from './Audit.js';
 import { Members } from './Members.js';
+import { Tasks } from './Tasks.js';
 
 /** A side panel of the room screen, selected by `?panel=<id>` (10 §2). */
 export interface RoomPanel {
@@ -13,4 +14,5 @@ export interface RoomPanel {
 export const ROOM_PANELS: readonly RoomPanel[] = [
   { id: 'members', title: 'Members', component: Members },
   { id: 'audit', title: 'Audit', component: Audit },
+  { id: 'tasks', title: 'Tasks', component: Tasks },
 ];

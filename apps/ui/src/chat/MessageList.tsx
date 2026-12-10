@@ -2,6 +2,7 @@ import type { MessageDto, PrincipalRef } from '@koinos/contracts';
 import { useEffect, useRef } from 'react';
 import { useReplyRequests } from '../api/chat-queries.js';
 import { useSession } from '../api/queries.js';
+import { TimelineEvents } from './TimelineEvents.js';
 import { ReplyChip } from './ReplyChip.js';
 import { WhyPanel } from './WhyPanel.js';
 import { answerLabel, attachAnswers } from './attach.js';
@@ -47,10 +48,16 @@ function Item({ message, answerTo }: { message: MessageDto; answerTo?: string })
   );
 }
 
-export function MessageList({ messages }: { messages: MessageDto[] }) {
+export function MessageList({
+  messages,
+  roomId: roomIdProp,
+}: {
+  messages: MessageDto[];
+  roomId?: string;
+}) {
   const end = useRef<HTMLDivElement>(null);
   const count = messages.length;
-  const roomId = messages[0]?.roomId ?? '';
+  const roomId = messages[0]?.roomId ?? roomIdProp ?? '';
   const requests = useReplyRequests(roomId);
   const viewerId = useSession().data?.actor.id ?? '';
   useEffect(() => {
@@ -66,34 +73,37 @@ export function MessageList({ messages }: { messages: MessageDto[] }) {
     );
   }
   return (
-    <ol className="flex flex-col gap-3 p-4" aria-label="Messages">
-      {attachAnswers(messages).map(({ message, answers }) => (
-        <li key={message.id} className="text-sm">
-          <Item message={message} />
-          {(requests.get(message.id) ?? []).length > 0 && (
-            <div className="mt-1 flex flex-wrap gap-1">
-              {(requests.get(message.id) ?? []).map((request) => (
-                <ReplyChip
-                  key={request.id}
-                  request={request}
-                  viewerId={viewerId}
-                  answerId={answers.find((a) => a.author.id === request.agent.id)?.id}
-                />
-              ))}
-            </div>
-          )}
-          {answers.length > 0 && (
-            <ol className="ml-4 mt-2 flex flex-col gap-2 border-l border-gray-200 pl-3">
-              {answers.map((answer) => (
-                <li key={answer.id}>
-                  <Item message={answer} answerTo={authorName(message.author)} />
-                </li>
-              ))}
-            </ol>
-          )}
-        </li>
-      ))}
-      <div ref={end} />
-    </ol>
+    <>
+      <ol className="flex flex-col gap-3 p-4" aria-label="Messages">
+        {attachAnswers(messages).map(({ message, answers }) => (
+          <li key={message.id} className="text-sm">
+            <Item message={message} />
+            {(requests.get(message.id) ?? []).length > 0 && (
+              <div className="mt-1 flex flex-wrap gap-1">
+                {(requests.get(message.id) ?? []).map((request) => (
+                  <ReplyChip
+                    key={request.id}
+                    request={request}
+                    viewerId={viewerId}
+                    answerId={answers.find((a) => a.author.id === request.agent.id)?.id}
+                  />
+                ))}
+              </div>
+            )}
+            {answers.length > 0 && (
+              <ol className="ml-4 mt-2 flex flex-col gap-2 border-l border-gray-200 pl-3">
+                {answers.map((answer) => (
+                  <li key={answer.id}>
+                    <Item message={answer} answerTo={authorName(message.author)} />
+                  </li>
+                ))}
+              </ol>
+            )}
+          </li>
+        ))}
+        <div ref={end} />
+      </ol>
+      <TimelineEvents roomId={roomId} />
+    </>
   );
 }

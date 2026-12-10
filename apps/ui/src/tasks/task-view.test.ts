@@ -1,0 +1,112 @@
+import type { PrincipalRef, TaskDto, TaskSummaryDto } from '@koinos/contracts';
+import { describe, expect, it } from 'vitest';
+import { boardColumns, queuedLine, statusLabel, taskActions, waitingBanner } from './task-view.js';
+
+const person = (id: string, displayName: string): PrincipalRef =>
+  ({ id, kind: 'user', displayName, simulated: false, actsFor: null }) as PrincipalRef;
+const agent = person('a1', 'QA Agent');
+const base = {
+  status: 'active',
+  waiting: null,
+  queuedFor: null,
+  dependencies: [],
+  viewerCan: { manage: false, respond: false, report: false, review: false, close: false },
+} as unknown as TaskDto;
+const task = (over: Partial<TaskDto>): TaskDto => ({ ...base, ...over });
+
+describe('statusLabel', () => {
+  it('names each status, and what a waiting task waits for', () => {
+    expect(statusLabel('unassigned', null)).toBe('Queued');
+    expect(statusLabel('active', null)).toBe('Active');
+    expect(statusLabel('review', null)).toBe('In review');
+    expect(statusLabel('waiting', { kind: 'input', onPrincipalId: null })).toBe(
+      'Waiting for input',
+    );
+    expect(statusLabel('waiting', { kind: 'dependency', onPrincipalId: null })).toBe(
+      'Waiting for a dependency',
+    );
+  });
+});
+
+describe('queuedLine', () => {
+  it('says who the task is queued for and why (ruling 5)', () => {
+    expect(
+      queuedLine({
+        principal: person('p1', 'Lena Lead'),
+        agent,
+        kind: 'verify',
+        team: 'frontend',
+      }),
+    ).toBe('Queued for Lena Lead: QA Agent does not accept verify for team frontend');
+  });
+  it('omits the team when the task has none, and never invents a person', () => {
+    expect(queuedLine({ principal: null, agent, kind: 'work', team: null })).toBe(
+      'Queued: QA Agent does not accept work',
+    );
+  });
+});
+
+describe('waitingBanner', () => {
+  it('shows only for waiting tasks', () => {
+    expect(waitingBanner(task({ status: 'active' }))).toBeNull();
+    expect(
+      waitingBanner(task({ status: 'waiting', waiting: { kind: 'input', onPrincipalId: 'p1' } })),
+    ).toBe('Waiting for an answer');
+  });
+  it('counts the dependencies that are still open', () => {
+    const deps = [{ status: 'done' }, { status: 'active' }, { status: 'review' }];
+    expect(
+      waitingBanner(
+        task({
+          status: 'waiting',
+          waiting: { kind: 'dependency', onPrincipalId: null },
+          dependencies: deps as TaskDto['dependencies'],
+        }),
+      ),
+    ).toBe('Waiting for 2 dependencies to finish');
+  });
+});
+
+describe('taskActions', () => {
+  it('offers exactly what the server says the viewer may do, never a guess from role', () => {
+    expect(Object.values(taskActions(task({}))).every((a) => !a)).toBe(true);
+    const all = taskActions(
+      task({
+        viewerCan: { manage: true, respond: true, report: true, review: true, close: true },
+      }),
+    );
+    expect(all).toEqual({
+      assign: true,
+      edit: true,
+      links: true,
+      accept: true,
+      decline: true,
+      report: true,
+      acceptResult: true,
+      requestRevision: true,
+      cancel: true,
+      fail: true,
+    });
+  });
+});
+
+describe('boardColumns', () => {
+  const t = (id: string, status: string) => ({ id, status }) as unknown as TaskSummaryDto;
+  it('groups by status in lifecycle order and drops empty columns', () => {
+    const cols = boardColumns([
+      t('1', 'done'),
+      t('2', 'active'),
+      t('3', 'active'),
+      t('4', 'unassigned'),
+    ]);
+    expect(cols.map((c) => [c.status, c.items.map((i) => i.id)])).toEqual([
+      ['unassigned', ['4']],
+      ['active', ['2', '3']],
+      ['done', ['1']],
+    ]);
+  });
+  it('keeps the server order inside a column', () => {
+    const cols = boardColumns([t('b', 'active'), t('a', 'active')]);
+    expect(cols[0]?.items.map((i) => i.id)).toEqual(['b', 'a']);
+  });
+});
