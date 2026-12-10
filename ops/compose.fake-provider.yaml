@@ -8,7 +8,10 @@ services:
     working_dir: /app
     command:
       ['node_modules/.bin/tsx', '--conditions=source', 'packages/testkit/src/fake-provider-bin.ts']
-    environment: { PORT: '4010', KOINOS_FAKE_PROVIDER_KEY: fake-provider-key }
+    environment:
+      PORT: '4010'
+      KOINOS_FAKE_PROVIDER_KEY: fake-provider-key
+      MODE: ${KOINOS_FAKE_PROVIDER_MODE:-g7}
     ports: ['127.0.0.1:4010:4010']
     networks: [edge]
   web:
