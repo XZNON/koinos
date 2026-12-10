@@ -98,7 +98,7 @@ export async function closeHandoff(
   target: LockedTarget,
   to: HandoffState,
   by: By,
-  set: { leaseExpiresAt?: Date } = {},
+  set: { leaseExpiresAt?: Date; exceptTaskId?: string } = {},
 ): Promise<HandoffRow> {
   const now = new Date();
   const row = await tx
@@ -132,7 +132,7 @@ export async function closeHandoff(
       .execute();
   }
   // Leaving `pending_checkpoint` (settled, declined, cancelled, expired) lifts the freeze: start what it held.
-  if (h.state === 'pending_checkpoint') await resumeFrozenWork(tx, row, by);
+  if (h.state === 'pending_checkpoint') await resumeFrozenWork(tx, row, by, set.exceptTaskId);
   return row;
 }
 

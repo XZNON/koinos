@@ -17,6 +17,8 @@ export async function settleTransfer(
   h: HandoffRow,
   target: LockedTarget,
   by: By,
+  /** The task whose attempt ends in this transaction; resume leaves it alone. */
+  exceptTaskId?: string,
 ): Promise<HandoffRow> {
   if (target.kind === 'task') {
     await tx
@@ -72,5 +74,5 @@ export async function settleTransfer(
       });
     }
   }
-  return closeHandoff(tx, h, target, 'accepted', by);
+  return closeHandoff(tx, h, target, 'accepted', by, exceptTaskId ? { exceptTaskId } : {});
 }

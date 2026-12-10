@@ -14,6 +14,7 @@ import { ATTEMPT_END_HOOKS } from '../tasks/attempt-end-hooks.js';
 import { endAttemptCompleted, finishAttempt, type AttemptOutcome } from '../tasks/attempt-end.js';
 import { removeMemberCommand } from '../places/members.js';
 import { createTaskCommand } from '../tasks/commands.js';
+import { requestRevisionCommand } from '../tasks/review.js';
 import { lockTask } from '../tasks/guard.js';
 import { restartTaskCommand } from '../tasks/stop-restart.js';
 
@@ -271,6 +272,32 @@ describe('a resume the settle could not do is retried by a job, exactly once', (
     const after = await taskRow(b);
     expect(after.restart_count).toBe(1);
     expect(after.status).toBe('active');
+    expect(await attemptsOf(b)).toHaveLength(2);
+  });
+});
+
+describe('freeze: a task activated during pending_checkpoint starts at settle (Q5)', () => {
+  it('request-revision while frozen skips the start; settle starts the new attempt exactly once; redelivery does not repeat it', async () => {
+    const r = await taskRoom(t.db);
+    const x = await newTask(r, 'X');
+    const b = await newTask(r, 'B');
+    await t.db
+      .updateTable('task')
+      .set({ reviewer_principal_id: r.reviewer.principalId })
+      .where('id', '=', b)
+      .execute();
+    await endWith(r, b, 'completed');
+    expect((await taskRow(b)).status).toBe('review');
+    const h = await offer(r.person.actor, { roomId: r.roomId }, r.assignee.principalId);
+    expect((await accept(r.assignee.actor, h.id, 0)).status).toBe(202);
+    await requestRevisionCommand(t.db, r.reviewer.actor, b, { commandKey: key() });
+    expect((await taskRow(b)).status).toBe('active');
+    expect(await attemptsOf(b)).toHaveLength(1);
+    await endWith(r, x, 'completed');
+    expect((await handoffRow(h.id)).state).toBe('accepted');
+    expect(await attemptsOf(b)).toHaveLength(2);
+    expect(await attemptsOf(x)).toHaveLength(1);
+    await resumeSkippedTask(t.db, b);
     expect(await attemptsOf(b)).toHaveLength(2);
   });
 });

@@ -11,16 +11,14 @@ import type { By } from './shared.js';
 type Who = { principalId: string; realPrincipalId: string };
 
 /** Starts what the freeze held back for one locked task. */
-async function resumeTask(tx: Tx, task: TaskRow, who: Who): Promise<void> {
+async function resumeTask(tx: Tx, task: TaskRow, who: Who, exceptTaskId?: string): Promise<void> {
+  if (task.id === exceptTaskId) return;
   if (!task.assignee_principal_id || (await hasLiveAttempt(tx, task.id))) return;
   if (task.status === 'recovering') await resumeAutomaticRestart(tx, task, who);
-  // An `active` task with no attempt yet had its start skipped; one whose attempt just ended in this
-  // transaction (the attempt-end hook settling) is about to move on, so it is left alone.
-  else if (
-    task.status === 'active' &&
-    task.current_attempt_no === 0 &&
-    (await canStartAttempt(tx, { kind: 'task', id: task.id }))
-  ) {
+  // Every `active` task with an assignee and no live attempt had its start skipped while frozen (a first
+  // start, a revision, a reassignment). Only the task whose attempt ends in this very transaction is
+  // excluded (`exceptTaskId`): it is about to move on.
+  else if (task.status === 'active' && (await canStartAttempt(tx, { kind: 'task', id: task.id }))) {
     await activate(tx, task, 'accept', who);
   }
 }
@@ -34,7 +32,12 @@ async function resumeTask(tx: Tx, task: TaskRow, who: Who): Promise<void> {
  * before room, 04 Lock order): such a task is not skipped silently but gets an idempotent
  * `handoff.resume` job that retries it once the other transaction is done.
  */
-export async function resumeFrozenWork(tx: Tx, h: HandoffRow, by: By): Promise<void> {
+export async function resumeFrozenWork(
+  tx: Tx,
+  h: HandoffRow,
+  by: By,
+  exceptTaskId?: string,
+): Promise<void> {
   const who = { principalId: by.actorPrincipalId, realPrincipalId: by.realPrincipalId };
   const base = () => {
     const q = tx
@@ -48,7 +51,7 @@ export async function resumeFrozenWork(tx: Tx, h: HandoffRow, by: By): Promise<v
   };
   const locked = await base().forUpdate().skipLocked().execute();
   const got = new Set(locked.map((x) => x.id));
-  for (const task of locked) await resumeTask(tx, task, who);
+  for (const task of locked) await resumeTask(tx, task, who, exceptTaskId);
   for (const other of await base().select('id').execute()) {
     if (got.has(other.id)) continue;
     await enqueue(tx, {

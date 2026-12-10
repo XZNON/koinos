@@ -6,6 +6,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { postMessageCommand } from '../chat/messages.js';
 import { connectorRegistry } from '../connectors/registry.js';
+import '../sends/access-loss.js'; // registered before the handoff hook, as in the app (core index order)
 import { proposeSendCommand } from '../sends/actions.js';
 import { approveCommand } from '../sends/approvals.js';
 import { createArtifactCommand } from '../sends/artifacts.js';
@@ -235,9 +236,62 @@ describe('INV-22 race: transfer accept vs attempt end (room target)', () => {
   });
 });
 
+/** The recipient becomes a room publisher with an active approval, so losing access locks the room (sends hook). */
+async function publisherApproval(r: TaskRoom): Promise<void> {
+  const suffix = crypto.randomUUID().slice(0, 8);
+  await t.db
+    .insertInto('forge_installation')
+    .values({
+      installation_id: `inst-${suffix}`,
+      workspace_id: r.workspaceId,
+      cloud_id: `cloud-${suffix}`,
+      site_url: `https://site-${suffix}.atlassian.net`,
+      environment_id: 'env-1',
+    })
+    .execute();
+  await t.db
+    .updateTable('principal')
+    .set({ atlassian_account_id: `acct-${suffix}` })
+    .where('id', '=', r.assignee.principalId)
+    .execute();
+  await t.db
+    .updateTable('room_member')
+    .set({ roles: ['publisher'] })
+    .where('room_id', '=', r.roomId)
+    .where('principal_id', '=', r.assignee.principalId)
+    .execute();
+  const artifact = (
+    await createArtifactCommand(t.db, r.person.actor, r.roomId, {
+      commandKey: key(),
+      controlGeneration: 0,
+      title: 't',
+      body: 'hello',
+      basedOnDecisionRevisionIds: [],
+      citesPublicationIds: [],
+    })
+  ).body;
+  const action = (
+    await proposeSendCommand(t.db, r.person.actor, connectors, artifact.id, {
+      commandKey: key(),
+      controlGeneration: 0,
+      connector: 'jira',
+      operation: 'comment.create',
+      target: { issueKey: 'CKO-1' },
+      audience: { issue: true },
+    })
+  ).body;
+  await approveCommand(t.db, r.assignee.actor, action.id, {
+    commandKey: key(),
+    artifactRevisionId: action.artifactRevisionId,
+    target: action.target,
+    audience: action.audience,
+  });
+}
+
 describe('Q10 race: settle vs the recipient losing access (task, then room)', () => {
   it('the attempt end holds the task first; the member removal waits on the task, no 40P01; the settle wins and the removal then ends nothing', async () => {
     const r = await taskRoom(t.db);
+    await publisherApproval(r);
     const x = await taskWithLiveAttempt(r, 'X');
     const id = (
       await offerHandoffCommand(t.db, r.person.actor, {
@@ -264,6 +318,7 @@ describe('Q10 race: settle vs the recipient losing access (task, then room)', ()
   it('20 concurrent pairs: no deadlock, and exactly one of accepted or cancelled', async () => {
     for (let i = 0; i < 20; i++) {
       const r = await taskRoom(t.db);
+      await publisherApproval(r);
       const x = await taskWithLiveAttempt(r, 'X');
       const id = (
         await offerHandoffCommand(t.db, r.person.actor, {

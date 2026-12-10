@@ -17,7 +17,7 @@ import { closeHandoff, hasDirectAccess, lockHandoff, systemBy } from './shared.j
 export async function settleReadyTransfers(
   tx: Tx,
   workspaceId: string,
-  where: { taskId?: string | null; roomId?: string | null },
+  where: { taskId?: string | null; roomId?: string | null; endingTaskId?: string },
 ): Promise<void> {
   const { taskId, roomId } = where;
   if (!taskId && !roomId) return;
@@ -47,7 +47,8 @@ export async function settleReadyTransfers(
       await closeHandoff(tx, handoff, target, 'cancelled', by);
       continue;
     }
-    if (isQuiet(await checkpointState(tx, target))) await settleTransfer(tx, handoff, target, by);
+    if (isQuiet(await checkpointState(tx, target)))
+      await settleTransfer(tx, handoff, target, by, where.endingTaskId);
   }
 }
 
@@ -75,6 +76,7 @@ export function registerTransferHooks(): void {
     await settleReadyTransfers(tx, event.workspaceId, {
       taskId: event.taskId,
       roomId: task?.room_id ?? null,
+      endingTaskId: event.taskId,
     });
   });
   registerDispatchEndHook((tx, end) =>
