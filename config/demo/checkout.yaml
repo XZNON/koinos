@@ -35,6 +35,8 @@ rooms:
     specialist: { team: backend, display_name: Backend specialist }
     members:
       - { who: ben, roles: [disclosure_owner, decision_authority] }
+      # Asha may ask Backend but not read it (10 section 8 step 4); a private room needs a row.
+      - { who: asha, roles: [], access: ask_only }
   - key: qa
     name: QA
     kind: room

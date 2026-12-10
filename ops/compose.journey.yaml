@@ -16,11 +16,25 @@ services:
   fakeprovider:
     environment:
       MODE: journey
+  # Judgments (System One): the fake chat provider cannot answer the Decisions-API shape, so the primary
+  # fails and the fallback route (chat JSON) reaches this fake System One. Test only, on `edge` only.
+  fakesystemone:
+    build: { context: .., dockerfile: ops/web.Dockerfile }
+    working_dir: /app
+    command:
+      ['node_modules/.bin/tsx', '--conditions=source', 'packages/testkit/src/fake-systemone-bin.ts']
+    environment:
+      PORT: '4030'
+      KOINOS_FAKE_PROVIDER_KEY: fake-provider-key
+      KOINOS_FAKE_PROVIDER2_KEY: fake2-key
+    networks: [edge]
   web:
     environment:
       KOINOS_PUBLIC_URL: http://localhost:3000
       KOINOS_DEMO_MODE_ALLOWED: 'true'
       KOINOS_TRUST_PROXY_HOPS: '1'
+      KOINOS_FAKE_PROVIDER2_URL: http://fakesystemone:4031/v1
+      KOINOS_FAKE_PROVIDER2_KEY: fake2-key
       FORGE_APP_ID: 11111111-2222-4333-8444-555555555555
       FORGE_JWKS_URL: http://fakeforge:4020/.well-known/jwks.json
     depends_on: { fakeforge: { condition: service_started } }

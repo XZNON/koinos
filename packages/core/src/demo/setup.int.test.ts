@@ -351,4 +351,10 @@ describe('DN-14 seed config', () => {
     }
     expect(seed.rooms.every((r) => r.judgments_enabled)).toBe(true);
   });
+
+  it('the seed gives the caller ask-only access to private Backend, so the journey ask works (10 section 8 step 4)', () => {
+    const backend = loadDemoSeed().rooms.find((r) => r.key === 'backend')!;
+    expect(backend.members.find((m) => m.who === 'asha')).toMatchObject({ access: 'ask_only' });
+    expect(backend.members.find((m) => m.who === 'ben')).toMatchObject({ access: 'direct' });
+  });
 });

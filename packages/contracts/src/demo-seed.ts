@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { HouseLevel, RoomKind, RoomRole } from './states.js';
+import { HouseLevel, RoomAccess, RoomKind, RoomRole } from './states.js';
 
 const Key = z.string().regex(/^[a-z][a-z0-9-]*$/);
 
@@ -17,7 +17,11 @@ const Room = z
     judgments_enabled: z.boolean(),
     master: z.string().min(1),
     specialist: z.object({ team: z.string().min(1), display_name: z.string().min(1) }).strict(),
-    members: z.array(z.object({ who: Key, roles: z.array(RoomRole) }).strict()),
+    members: z.array(
+      z
+        .object({ who: Key, roles: z.array(RoomRole), access: RoomAccess.default('direct') })
+        .strict(),
+    ),
   })
   .strict();
 

@@ -155,16 +155,19 @@ async function seedWorkspace(
       .returning('id')
       .executeTakeFirstOrThrow();
     roomIds.set(r.key, room.id);
-    const rows = new Map<string, string[]>(r.members.map((m) => [person(m.who), [...m.roles]]));
-    if (r.lead && !rows.has(person(r.lead))) rows.set(person(r.lead), []);
+    const rows = new Map<string, { roles: string[]; access: 'direct' | 'ask_only' }>(
+      r.members.map((m) => [person(m.who), { roles: [...m.roles], access: m.access }]),
+    );
+    if (r.lead && !rows.has(person(r.lead)))
+      rows.set(person(r.lead), { roles: [], access: 'direct' });
     await tx
       .insertInto('room_member')
       .values([
-        ...[...rows].map(([principalId, roles]) => ({
+        ...[...rows].map(([principalId, { roles, access }]) => ({
           workspace_id: ws,
           room_id: room.id,
           principal_id: principalId,
-          access: 'direct' as const,
+          access,
           roles,
           added_by: actor.principalId,
         })),

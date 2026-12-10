@@ -148,24 +148,6 @@ test('3 mentions: Asha and then Ben mention the room master; both answers attach
 });
 
 test('4 ask: the Frontend master asks Backend, Ben releases, Frontend sees it; Why? names the unreadable request', async () => {
-  // Asha holds a full House grant, which cannot be limited to "ask only": the admin (Asha) first makes
-  // her own grant explicit, then Backend's lead (Ben) gives her ask-only access to Backend (INV-04).
-  await page.goto('/admin?tab=houses');
-  await page.getByTestId('admin-house').getByRole('link', { name: 'Checkout' }).click();
-  await page.getByLabel('Person').selectOption({ label: `Asha ${run}` });
-  await page.getByLabel('Level').selectOption('explicit');
-  await page.getByLabel('House admin').check();
-  await page.getByRole('button', { name: 'Set grant' }).click();
-  await expect(
-    page.getByTestId('grant-row').filter({ hasText: `Asha ${run} · Explicit` }),
-  ).toBeVisible();
-  await asPersona('Ben · Simulated');
-  await page.goto(`/rooms/${backend}?panel=members`);
-  await page.getByLabel('Add member').selectOption({ label: `Asha ${run}` });
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByLabel(`Access for Asha ${run}`).selectOption('ask_only');
-  await expect(page.getByLabel(`Access for Asha ${run}`)).toHaveValue('ask_only');
-  await asPersona(ME);
   await page.goto(`/rooms/${frontend}`);
   await say(`@Frontend master ask Backend about retries [fake:j-ask=${backend}]`);
   await asPersona('Ben · Simulated');
