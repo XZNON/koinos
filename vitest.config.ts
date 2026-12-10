@@ -33,8 +33,11 @@ export default defineConfig({
           include: ['**/*.int.test.ts'],
           exclude,
           globalSetup: ['./packages/db/src/testing/global-setup.ts'],
-          testTimeout: 30_000,
-          hookTimeout: 60_000,
+          // Measured on the dev machine: unloaded, the slowest tests take 10-14 s (20-pair races;
+          // 3 concurrent full-schema migrations 11.7 s) and gateway/judgment tests 1-5 s each. With
+          // 16 busy loops on 16 cores the same tests exceeded 30 s (hooks 60 s): a 10-20x slowdown.
+          testTimeout: 120_000,
+          hookTimeout: 120_000,
         },
       },
     ],

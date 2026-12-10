@@ -11,7 +11,7 @@ import {
   sweepDispatching,
   type DispatchEnd,
 } from '@koinos/core';
-import { withTx } from '@koinos/db';
+import { sql, withTx } from '@koinos/db';
 import {
   TEST_APP_ID,
   assertNoRowContains,
@@ -145,7 +145,7 @@ const notes = (actionId: string, kind: string) =>
 const runJobs = async (): Promise<void> => {
   await s.t.db
     .updateTable('job')
-    .set({ run_at: new Date(Date.now() - 1000) })
+    .set({ run_at: sql<Date>`now() - interval '1 second'` })
     .where('state', '=', 'queued')
     .execute();
   const loop = startJobLoop({
@@ -482,6 +482,7 @@ describe('09 §3.5 Retry-After', () => {
     const next = (await jobs('action.reconcile', x.action.id)).find(
       (j) => j.dedupe_key === `action.reconcile:${x.action.id}:1`,
     );
+    const t1 = Date.now();
     const diag = JSON.stringify({
       reqs: jira.requests.slice(-3),
       base: s.cache.getApiBaseUrl(x.r.installationId!),
@@ -491,8 +492,10 @@ describe('09 §3.5 Retry-After', () => {
       runAt: next!.run_at.getTime(),
       job: { s: next!.state, e: next!.last_error },
     });
-    expect(next!.run_at.getTime(), diag).toBeGreaterThanOrEqual(t0 + 6_000);
-    expect(next!.run_at.getTime()).toBeLessThan(t0 + 20_000);
+    // The handler stamps run_at = its own now + 7 s, with that now between t0 and t1 (its return).
+    // Bounds relative to the handler's run, not a fixed budget that a loaded machine overruns.
+    expect(next!.run_at.getTime(), diag).toBeGreaterThanOrEqual(t0 + 7_000);
+    expect(next!.run_at.getTime(), diag).toBeLessThanOrEqual(t1 + 7_000);
   });
 });
 
