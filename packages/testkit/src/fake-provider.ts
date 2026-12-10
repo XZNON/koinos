@@ -54,7 +54,9 @@ function firstOptionAnswers(body: Record<string, unknown>): string {
   try {
     const messages = body.messages as { content: string }[];
     const last = messages[messages.length - 1];
-    const parsed = JSON.parse(last?.content ?? '') as { questions: { id: string; options: string[] }[] };
+    const parsed = JSON.parse(last?.content ?? '') as {
+      questions: { id: string; options: string[] }[];
+    };
     return JSON.stringify({
       answers: parsed.questions.map((q) => ({ id: q.id, label: q.options[0], p: 0.9 })),
     });

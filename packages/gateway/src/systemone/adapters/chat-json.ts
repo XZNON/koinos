@@ -69,8 +69,7 @@ export const chatJsonAdapter: SystemOneAdapter = async (
   const answers = noAnswers(questions).map((blank, i) => {
     const q = questions[i];
     const item = items.find((x) => (x as { id?: unknown } | null)?.id === blank.id) as
-      | { label?: unknown; p?: unknown }
-      | undefined;
+      { label?: unknown; p?: unknown } | undefined;
     if (!q || !item) return blank;
     if (typeof item.label !== 'string' || !q.options.includes(item.label)) return blank;
     if (!isProbability(item.p)) return blank;

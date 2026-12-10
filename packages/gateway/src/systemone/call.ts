@@ -48,7 +48,9 @@ export async function runSystemOneCall(
   if (deps.killSwitch) throw new GatewayError('kill_switch', 'model access off');
   const primary = resolveRoute(deps.models, input.route);
   if (primary.route.kind !== 'systemone') throw new GatewayError('not_found', 'Unknown route');
-  const exists = await sql`SELECT 1 FROM workspace WHERE id = ${input.workspaceId}`.execute(deps.db);
+  const exists = await sql`SELECT 1 FROM workspace WHERE id = ${input.workspaceId}`.execute(
+    deps.db,
+  );
   if (exists.rows.length === 0) throw new GatewayError('not_found', 'Unknown workspace');
 
   const started = Date.now();

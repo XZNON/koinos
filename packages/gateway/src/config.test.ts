@@ -77,7 +77,7 @@ providers:
   p1: { kind: openai_compatible, base_url_env: P1_URL, base_url_default: 'https://a.test/v1', api_key_env: P1_KEY }
 routes:
   turns.default: { kind: chat, provider: p1, model: m1, price_usd_per_mtok: { input: 1, output: 2 } }
-  judgments.default: { kind: systemone, provider: p1, model: m2, ${timeout}, ${fb}, max_output_tokens: 512, price_usd_per_mtok: { input: 1, output: 0 }${extra} }
+  judgments.default: { kind: systemone, provider: p1, model: m2, ${timeout ? timeout + ', ' : ''}${fb}, max_output_tokens: 512, price_usd_per_mtok: { input: 1, output: 0 }${extra} }
   judgments.fallback: { kind: systemone, provider: p1, model: m3, timeout_ms: 500, price_usd_per_mtok: { input: 1, output: 2 } }
 `;
 
