@@ -148,10 +148,12 @@ const runJobs = async (): Promise<void> => {
     .set({ run_at: new Date(Date.now() - 1000) })
     .where('state', '=', 'queued')
     .execute();
-  await startJobLoop({
+  const loop = startJobLoop({
     deps: { db: s.t.db, registry, cache: s.cache },
     handlers: WEB_HANDLERS,
-  }).tick();
+  });
+  await loop.tick();
+  await loop.stop();
 };
 
 describe('confirm over HTTP', () => {
