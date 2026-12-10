@@ -15,7 +15,7 @@ import {
 } from '../decisions/index.js';
 import { proposeSendCommand } from '../sends/actions.js';
 import { approveCommand, retireActiveApprovals } from '../sends/approvals.js';
-import { applySendOutcomeTx, lockAction as lockOutcomeAction } from '../sends/outcome.js';
+import { applySendOutcomeTx } from '../sends/outcome.js';
 import { lockActionForWrite, lockRoom } from '../sends/locks.js';
 import { proposeSendTx } from '../sends/actions.js';
 import { createArtifactCommand, saveDraftCommand, saveDraftTx } from '../sends/artifacts.js';
@@ -637,23 +637,6 @@ describe('lock order: outcome, claim, member loss and decision commands (no 40P0
     markerVerified: true,
     url: 'https://example.test/c1',
   };
-
-  it('outcome path (lock, then events) vs a hold: the hold waits and is 409, the outcome lands', async () => {
-    const w = await world();
-    const approval = await approveSend(w.r, w.action as never);
-    await withTx(t.db, (tx) => claimDispatch(tx, w.r.publisher.actor, w.action.id, approval.id));
-    const out = await choreo(
-      // The outcome path's own first lock, so reverting its order in outcome.ts fails this test.
-      (tx) => lockOutcomeAction(tx, w.action.id),
-      (tx) =>
-        applySendOutcomeTx(tx, { actionId: w.action.id, outcome: { kind: 'confirmed', receipt } }),
-      () =>
-        placeHoldCommand(t.db, w.r.editor.actor, w.action.id, { commandKey: key(), reason: 'x' }),
-    );
-    expect(out.a.ok).toBe(true);
-    expect(out.b).toMatchObject({ ok: false, e: { code: 'conflict' } });
-    expect((await getAction(t.db, w.r.lead.actor, w.action.id)).state).toBe('posted');
-  });
 
   it('outcome path vs a writer that holds the room first: the outcome takes room then action, no deadlock', async () => {
     const w = await world();

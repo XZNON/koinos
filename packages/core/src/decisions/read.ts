@@ -9,6 +9,7 @@ import type { Selectable } from 'kysely';
 import type { Actor } from '../authz/actor.js';
 import { hasRoomRole } from '../authz/roles.js';
 import { KoinosError } from '../errors.js';
+import { principalRefs } from '../places/principals.js';
 import { authorizeRoom } from '../places/rooms.js';
 import { mayDecide } from './rules.js';
 
@@ -48,8 +49,16 @@ async function dto(
     actor.principalId,
     'decision_authority',
   );
+  const refs = await principalRefs(db, actor.workspaceId, [
+    ...revisions.map((r) => r.proposed_by),
+    ...revisions.flatMap((r) => (r.decided_by ? [r.decided_by] : [])),
+  ]);
   const mapped = revisions.map((r) => {
-    const base = revisionDto(r);
+    const base = {
+      ...revisionDto(r),
+      ...(refs.get(r.proposed_by) ? { proposer: refs.get(r.proposed_by) } : {}),
+      decider: r.decided_by ? (refs.get(r.decided_by) ?? null) : null,
+    };
     const open = r.status === 'proposed';
     const who = { authority, own: r.proposed_by === actor.principalId };
     return {
@@ -219,12 +228,22 @@ export async function staleBasisOf(
   return out;
 }
 
-/** The approved heads of a House's house-scope decisions; the caller has checked `house.read`. */
+/** The approved heads of a House's house-scope decisions, for a House grant holder only. */
 export async function listHouseDecisionHeads(
   db: Db,
-  workspaceId: string,
+  actor: Actor,
   houseId: string,
 ): Promise<HouseDecisionHeadDto[]> {
+  // I-1 and the #8 reader rule: only a House grant holder reads house-scope values; a workspace
+  // admin who may see the House without a grant gets none.
+  const granted = await db
+    .selectFrom('house_grant')
+    .select('principal_id')
+    .where('house_id', '=', houseId)
+    .where('principal_id', '=', actor.principalId)
+    .executeTakeFirst();
+  if (!granted) return [];
+  const workspaceId = actor.workspaceId;
   const rows = await db
     .selectFrom('decision as d')
     .innerJoin('room as ro', 'ro.id', 'd.room_id')

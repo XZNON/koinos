@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { isNotFound } from '../../api/client.js';
 import { useDecideRevision, useRoomDecisions, type RevisionVerb } from '../../api/decisions.js';
-import { decisionRows, WHO_CAN_CREATE } from '../../decisions/panel-state.js';
+import { decisionRows, revisionLine, WHO_CAN_CREATE } from '../../decisions/panel-state.js';
 import { RecordDecisionDialog } from '../../decisions/RecordDecisionDialog.js';
 
 const LABEL: Record<RevisionVerb, string> = {
@@ -41,7 +41,7 @@ export function Decisions({ roomId }: { roomId: string }) {
           {row.proposed.map(({ revision, buttons }) => (
             <div key={revision.id} data-testid="decision-proposal" className="mt-1">
               <p>
-                Proposed v{revision.revNo}: {revision.value}
+                {revisionLine(revision)}
                 {revision.proposedInRunId ? ' (proposed by an agent run)' : ''}
               </p>
               <div className="mt-1 flex gap-2">
@@ -75,9 +75,7 @@ export function Decisions({ roomId }: { roomId: string }) {
           {row.history.length > 0 && (
             <ul className="mt-1 text-xs text-gray-600">
               {row.history.map((r) => (
-                <li key={r.id}>
-                  v{r.revNo} {r.status}: {r.value}
-                </li>
+                <li key={r.id}>{revisionLine(r)}</li>
               ))}
             </ul>
           )}

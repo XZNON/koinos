@@ -374,6 +374,13 @@ describe('S9b read models', () => {
         is_admin: false,
       })
       .execute();
+    const [stranger] = (
+      await roomWithMaster(t.db, { workspaceId: run.fixture.workspaceId, extraMembers: 1 })
+    ).extraMembers;
+    if (!stranger) throw new Error('fixture');
+    // A workspace admin may see the House without a grant, but never its house-scope values (I-1).
+    const admin = await getHouse(t.db, { ...stranger.actor, isAdmin: true }, run.fixture.houseId);
+    expect(admin.decisionHeads).toEqual([]);
     const house = await getHouse(t.db, run.fixture.person.actor, run.fixture.houseId);
     expect(house.decisionHeads.map((d) => [d.key, d.revNo, d.value])).toEqual([
       ['shared', 1, 'one'],

@@ -1,4 +1,5 @@
-import type { DecisionDto, DecisionRevisionDto } from '@koinos/contracts';
+import type { DecisionDto, DecisionRevisionDto, PrincipalRef } from '@koinos/contracts';
+import { attribute } from '../lib/attribution.js';
 
 export type RevisionButtonId = 'approve' | 'reject' | 'withdraw';
 
@@ -38,6 +39,19 @@ export function decisionRows(decisions: readonly DecisionDto[]): DecisionRow[] {
       })),
     history: decision.revisions.filter((r) => r.status !== 'proposed'),
   }));
+}
+
+/** "Proposed v2 by Ben: value" or "v1 approved by Ben: value"; agents carry their label (10 §3). */
+export function revisionLine(revision: DecisionRevisionDto): string {
+  const who = (p: PrincipalRef | null | undefined): string => {
+    if (!p) return 'someone';
+    const a = attribute(p);
+    return a.labels.length > 0 ? `${a.name} (${a.labels.join(', ')})` : a.name;
+  };
+  if (revision.status === 'proposed') {
+    return `Proposed v${revision.revNo} by ${who(revision.proposer)}: ${revision.value}`;
+  }
+  return `v${revision.revNo} ${revision.status} by ${who(revision.decider)}, proposed by ${who(revision.proposer)}: ${revision.value}`;
 }
 
 export const WHO_CAN_CREATE =

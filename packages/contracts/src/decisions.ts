@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CommandKey, IsoTimestamp, Uuid } from './common.js';
+import { CommandKey, IsoTimestamp, PrincipalRef, Uuid } from './common.js';
 import { DecisionRevisionStatus } from './states.js';
 
 export const DecisionReleaseScope = z.enum(['room', 'house']);
@@ -49,6 +49,9 @@ export const DecisionRevisionDto = z.object({
   createdAt: IsoTimestamp,
   /** Present on the decision read models; absent on a command's own response. */
   viewerCan: RevisionViewerCan.optional(),
+  /** Who proposed and who decided, for attribution (10 §3); present on the read models. */
+  proposer: PrincipalRef.optional(),
+  decider: PrincipalRef.nullable().optional(),
 });
 export type DecisionRevisionDto = z.infer<typeof DecisionRevisionDto>;
 
