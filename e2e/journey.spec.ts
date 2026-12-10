@@ -158,24 +158,27 @@ const newTask = async (
   return /\/tasks\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
 };
 
-test('2 tasks: CKO-1 on a task, an unsuitable agent leaves it queued for the lead, then the Frontend agent takes work', async () => {
-  const unsuitable = await newTask(
-    `Verify checkout ${run}`,
-    'verify',
-    'Frontend specialist (Agent)',
-  );
-  expect(unsuitable).not.toBe('');
+test('2 tasks: CKO-1 on a task, an unsuitable agent leaves it queued for the lead, then the same task is assigned to the Frontend agent', async () => {
+  // The QA agent accepts only verify tasks, so a work task assigned to it is unsuitable (V1-22).
+  const workTask = await newTask(`Wire the form ${run} [fake:j-work]`, 'work', 'QA agent (Agent)');
+  expect(workTask).not.toBe('');
   await expect(page.getByTestId('queued-for')).toContainText('Queued for');
   await page.getByLabel('Jira issue key').fill('CKO-1');
   await page.getByRole('button', { name: /Link/ }).first().click();
   await expect(page.getByText('CKO-1').first()).toBeVisible();
   await expect(page.getByRole('link', { name: /Open in Jira/ })).toBeVisible();
 
-  const workTask = await newTask(
-    `Wire the form ${run} [fake:j-work]`,
-    'work',
-    'Frontend specialist (Agent)',
-  );
+  // The same task, reassigned: no new task is made.
+  const assign = page.getByRole('form', { name: 'Assign' });
+  const frontendAgent = await assign
+    .getByLabel('Assignee')
+    .locator('option')
+    .filter({ hasText: 'Frontend specialist' })
+    .first()
+    .getAttribute('value');
+  await assign.getByLabel('Assignee').selectOption(frontendAgent ?? '');
+  await assign.getByRole('button', { name: 'Assign' }).click();
+  expect(/\/tasks\/([0-9a-f-]{36})/.exec(page.url())?.[1]).toBe(workTask);
   try {
     await expect(page.getByTestId('task-status')).toContainText('Done', { timeout: 120_000 });
   } catch (err) {
@@ -186,15 +189,37 @@ test('2 tasks: CKO-1 on a task, an unsuitable agent leaves it queued for the lea
 
 test('3 mentions: Asha and then Ben mention the room master; both answers attach', async () => {
   await go(`/rooms/${frontend}`);
-  await say('@Frontend master what is the status of the form?');
-  await expect(page.getByText('Answer from the journey model.')).toHaveCount(1, {
-    timeout: 120_000,
-  });
+  // The chips are short-lived: record every chip label the page shows from here on.
+  // The browser code is a string: the e2e project has no DOM types.
+  const watchChips = async (): Promise<void> => {
+    await page.evaluate(`(() => {
+      const seen = new Set();
+      window.__chips = seen;
+      const scan = () => document.querySelectorAll('[data-testid="reply-chip"]').forEach((c) => seen.add(c.getAttribute('data-state')));
+      new MutationObserver(scan).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+      scan();
+    })()`);
+  };
+  const chips = async (): Promise<string[]> => page.evaluate<string[]>('[...window.__chips]');
+  const attached = async (question: string): Promise<void> => {
+    // The answer sits under its own question and nowhere else.
+    const item = page.locator('li').filter({ has: page.getByText(question, { exact: true }) });
+    await expect(item.getByTestId('answer')).toHaveCount(1, { timeout: 120_000 });
+    await expect(item.getByTestId('answer')).toContainText('Answer from the journey model.');
+  };
+  const q1 = '@Frontend master what is the status of the form?';
+  await watchChips();
+  await say(q1);
+  await attached(q1);
+  expect(await chips()).toEqual(expect.arrayContaining(['queued', 'running']));
   await asPersona('Ben · Simulated');
-  await say('@Frontend master and what about the mobile layout?');
-  await expect(page.getByText('Answer from the journey model.')).toHaveCount(2, {
-    timeout: 120_000,
-  });
+  await go(`/rooms/${frontend}`);
+  const q2 = '@Frontend master and what about the mobile layout?';
+  await watchChips();
+  await say(q2);
+  await attached(q2);
+  await expect(page.getByTestId('answer')).toHaveCount(2);
+  expect(await chips()).toEqual(expect.arrayContaining(['queued', 'running']));
   await asPersona(ME);
 });
 

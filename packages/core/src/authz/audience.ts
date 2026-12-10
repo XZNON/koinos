@@ -40,24 +40,12 @@ export async function allMayRead(
   return principalIds.every((p) => readers.has(p));
 }
 
-/**
- * The readers of a House's house-scope decisions (04: readable by every House member): principals
- * holding a grant on the House (full or explicit), and the agents that are members of its rooms (an
- * agent holds no grant, yet works in the House, and a run's audience includes it).
- */
+/** Principals holding a grant on a House (full or explicit): the readers of its house-scope decisions. */
 export async function houseGrantHolders(db: Db, houseId: string): Promise<Set<string>> {
   const rows = await db
     .selectFrom('house_grant')
     .select('principal_id')
     .where('house_id', '=', houseId)
     .execute();
-  const agents = await db
-    .selectFrom('room_member as m')
-    .innerJoin('room as r', 'r.id', 'm.room_id')
-    .innerJoin('principal as p', 'p.id', 'm.principal_id')
-    .select('m.principal_id')
-    .where('r.house_id', '=', houseId)
-    .where('p.kind', '=', 'agent')
-    .execute();
-  return new Set([...rows, ...agents].map((r) => r.principal_id));
+  return new Set(rows.map((r) => r.principal_id));
 }

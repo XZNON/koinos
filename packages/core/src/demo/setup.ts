@@ -156,6 +156,20 @@ async function seedWorkspace(
       })
       .returning('id')
       .executeTakeFirstOrThrow();
+    // 04: members hold a full or explicit grant. The room's agents hold the narrowest one (explicit), which
+    // makes them readers of house-scope decision heads (#37 ruling 3: grant holders plus room readers).
+    await tx
+      .insertInto('house_grant')
+      .values(
+        [master.principalId, specialist.principalId].map((principalId) => ({
+          workspace_id: ws,
+          house_id: houseRow.id,
+          principal_id: principalId,
+          level: 'explicit' as const,
+          is_admin: false,
+        })),
+      )
+      .execute();
     roomIds.set(r.key, room.id);
     masterIds.set(r.key, master.principalId);
     specialistIds.set(r.key, specialist.principalId);

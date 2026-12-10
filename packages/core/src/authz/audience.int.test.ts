@@ -1,7 +1,7 @@
 import { createTestDb, type TestDb } from '@koinos/db/testing';
 import { memberWithHome, roomWithMaster } from '@koinos/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { allMayRead, audiencePrincipals, houseGrantHolders, roomReaders } from './audience.js';
+import { allMayRead, audiencePrincipals, roomReaders } from './audience.js';
 
 let t: TestDb;
 beforeAll(async () => {
@@ -29,19 +29,6 @@ describe('audience (I-1 predicate)', () => {
     expect(
       await allMayRead(t.db, [f.person.principalId, granted.principalId], { roomId: f.roomId }),
     ).toBe(true);
-  });
-
-  it('INV-03 the readers of a house-scope decision include the agents working in the House rooms, not outsiders', async () => {
-    const f = await roomWithMaster(t.db);
-    const stranger = await memberWithHome(t.db, { workspaceId: f.workspaceId });
-    const holders = await houseGrantHolders(t.db, f.houseId);
-    const room = await t.db
-      .selectFrom('room')
-      .select('master_agent_id')
-      .where('id', '=', f.roomId)
-      .executeTakeFirstOrThrow();
-    expect(holders.has(room.master_agent_id as string)).toBe(true);
-    expect(holders.has(stranger.principalId)).toBe(false);
   });
 
   it('INV-05 a House member without a grant is not a reader', async () => {
