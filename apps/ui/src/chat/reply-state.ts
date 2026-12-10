@@ -2,7 +2,7 @@ import { ReplyRequestDto } from '@koinos/contracts';
 import type { EventDto, ReplyRequestState } from '@koinos/contracts';
 
 /** What a chip offers the viewer. */
-export type ChipAction = 'cancel' | 'retry';
+export type ChipAction = 'cancel' | 'retry' | 'stop';
 
 export interface Chip {
   label: string;
@@ -43,6 +43,8 @@ export function chipFor(request: ReplyRequestDto, viewerId: string): Chip {
   const actions: ChipAction[] = [];
   if (mine && request.state === 'queued') actions.push('cancel');
   if (mine && request.state === 'failed') actions.push('retry');
+  // The requester may stop their own running reply (06 `POST /runs/:id/stop`); the server decides.
+  if (mine && request.state === 'running' && request.runId) actions.push('stop');
   return {
     label: labelFor(request),
     linksToAnswer: request.state === 'answered',

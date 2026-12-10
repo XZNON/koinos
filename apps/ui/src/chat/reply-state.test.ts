@@ -28,6 +28,7 @@ const request = (
   pausedProvider: false,
   modelAccessOff: false,
   resumeAt: null,
+  runId: null,
   ...over,
 });
 const id = (n: number) => `018f0000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -85,6 +86,16 @@ describe('chipFor', () => {
   it('offers cancel and retry only to the requester', () => {
     expect(chipFor(request({ id: id(1), state: 'queued' }), OTHER).actions).toEqual([]);
     expect(chipFor(request({ id: id(2), state: 'failed' }), OTHER).actions).toEqual([]);
+  });
+
+  it('offers Stop on a running chip with a live run, to the requester only (Q19)', () => {
+    const running = request({ id: id(1), state: 'running', runId: id(9) });
+    expect(chipFor(running, ME).actions).toEqual(['stop']);
+    expect(chipFor(running, OTHER).actions).toEqual([]);
+    expect(chipFor(request({ id: id(2), state: 'running', runId: null }), ME).actions).toEqual([]);
+    expect(chipFor(request({ id: id(3), state: 'answered', runId: id(9) }), ME).actions).toEqual(
+      [],
+    );
   });
 
   it('links only an answered chip to the answer', () => {

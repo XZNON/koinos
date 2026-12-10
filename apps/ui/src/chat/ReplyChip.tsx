@@ -1,4 +1,5 @@
 import type { ReplyRequestDto } from '@koinos/contracts';
+import { useStopRun } from '../api/tasks.js';
 import { useReplyRequestAction } from '../api/chat-queries.js';
 import { chipFor } from './reply-state.js';
 
@@ -16,7 +17,8 @@ export function ReplyChip({
   const chip = chipFor(request, viewerId);
   const cancel = useReplyRequestAction(request.roomId, 'cancel');
   const retry = useReplyRequestAction(request.roomId, 'retry');
-  const failed = cancel.error ?? retry.error;
+  const stop = useStopRun();
+  const failed = cancel.error ?? retry.error ?? stop.error;
   const label =
     chip.linksToAnswer && answerId ? (
       <a href={`#message-${answerId}`} className="underline">
@@ -52,6 +54,16 @@ export function ReplyChip({
           onClick={() => retry.mutate(request.id)}
         >
           Retry
+        </button>
+      )}
+      {chip.actions.includes('stop') && request.runId && (
+        <button
+          type="button"
+          className="underline disabled:opacity-50"
+          disabled={stop.isPending}
+          onClick={() => stop.mutate(request.runId!)}
+        >
+          Stop
         </button>
       )}
       {failed && (

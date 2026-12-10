@@ -1,4 +1,4 @@
-import { TaskDto, TaskListDto } from '@koinos/contracts';
+import { AttemptDto, RunDto, TaskDto, TaskListDto } from '@koinos/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { createCommandKeys } from '../lib/command-key.js';
@@ -67,6 +67,46 @@ export function useTaskCommand(
         queryClient.invalidateQueries({ queryKey: ['tasks'] }),
         queryClient.invalidateQueries({ queryKey: homeKey }),
       ]);
+    },
+  });
+}
+
+/** `POST /tasks/:id/stop` fenced by the attempt number (06): 202 with the attempt, `stopping` until confirmed. */
+export function useStopAttempt(taskId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const keys = useRef(createCommandKeys());
+  return useMutation({
+    mutationFn: (attemptNo: number) =>
+      client.call({
+        method: 'POST',
+        path: `/tasks/${enc(taskId)}/stop`,
+        schema: AttemptDto,
+        body: { commandKey: keys.current.keyFor(String(attemptNo)), attemptNo },
+      }),
+    onSuccess: async () => {
+      keys.current.complete();
+      await queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    },
+  });
+}
+
+/** `POST /runs/:id/stop` (06): the chip's Stop; the run ends `stopped` once the supervisor confirms. */
+export function useStopRun() {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const keys = useRef(createCommandKeys());
+  return useMutation({
+    mutationFn: (runId: string) =>
+      client.call({
+        method: 'POST',
+        path: `/runs/${enc(runId)}/stop`,
+        schema: RunDto,
+        body: { commandKey: keys.current.keyFor(runId) },
+      }),
+    onSuccess: async () => {
+      keys.current.complete();
+      await queryClient.invalidateQueries({ queryKey: ['tasks'] });
     },
   });
 }

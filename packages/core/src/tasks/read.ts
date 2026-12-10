@@ -18,7 +18,8 @@ import { openHandoffFor } from '../handoffs/read.js';
 import { staleBasisOf } from '../decisions/read.js';
 import { principalRefs } from '../places/principals.js';
 import { canApply } from './rules.js';
-import { isOwnerOrLead, taskController, type TaskRow } from './guard.js';
+import { isOwnerOrLead, mayStop, taskController, type TaskRow } from './guard.js';
+import { canStartAttempt } from './attempt-start.js';
 
 type Reader = Db | Tx;
 
@@ -93,8 +94,23 @@ const NOTHING: TaskViewerCan = {
   respond: false,
   report: false,
   review: false,
+  stop: false,
+  restart: false,
+  answer: false,
 };
 const FINISHED = ['done', 'cancelled', 'failed'];
+
+/** The restart command's own guards that depend on more than the task row (assignee, pending handoff). */
+async function restartable(db: Reader, task: TaskRow): Promise<boolean> {
+  if (!task.assignee_principal_id) return false;
+  const assignee = await db
+    .selectFrom('principal')
+    .select('kind')
+    .where('id', '=', task.assignee_principal_id)
+    .executeTakeFirst();
+  if (assignee?.kind !== 'agent') return false;
+  return canStartAttempt(db as Tx, { kind: 'task', id: task.id });
+}
 
 /** What `actor` may do to `task` now: the role checks the commands enforce, plus the status. */
 async function viewerCan(
@@ -111,8 +127,32 @@ async function viewerCan(
     !FINISHED.includes(task.status) &&
     taskController(task) === actor.principalId &&
     (await isOwnerOrLead(db, actor, task));
+  const attempt = await db
+    .selectFrom('attempt')
+    .select(['state', 'executor_kind'])
+    .where('task_id', '=', task.id)
+    .where('attempt_no', '=', task.current_attempt_no)
+    .executeTakeFirst();
+  // The commands' own rules: stop needs an internal attempt that is starting or running; restart a
+  // recovering task whose attempts all ended (INV-19), with an agent assignee and nothing pending.
+  const stop =
+    attempt?.executor_kind === 'internal' &&
+    (attempt.state === 'starting' || attempt.state === 'running') &&
+    !FINISHED.includes(task.status) &&
+    (await mayStop(db, actor, task));
+  const restart =
+    taskController(task) === actor.principalId &&
+    canApply(status, 'restart') &&
+    (attempt === undefined || attempt.state === 'ended') &&
+    (await restartable(db, task));
   return {
     manage,
+    stop,
+    restart,
+    answer:
+      task.status === 'waiting' &&
+      task.waiting_kind === 'input' &&
+      task.waiting_on_principal_id === actor.principalId,
     assign: manage && canApply(status, 'assign'),
     respond: assignee && canApply(status, 'accept'),
     report: assignee && task.kind !== 'ask' && canApply(status, 'report_done'),
@@ -270,6 +310,20 @@ export async function buildTaskDto(db: Reader, task: TaskRow, actor?: Actor): Pr
           kind: task.waiting_kind as 'input' | 'dependency',
           onPrincipalId: task.waiting_on_principal_id,
           messageId: task.waiting_message_id,
+          onPerson: task.waiting_on_principal_id
+            ? ((await principalRefs(db, task.workspace_id, [task.waiting_on_principal_id])).get(
+                task.waiting_on_principal_id,
+              ) ?? null)
+            : null,
+          question: task.waiting_message_id
+            ? ((
+                await db
+                  .selectFrom('message')
+                  .select('body')
+                  .where('id', '=', task.waiting_message_id)
+                  .executeTakeFirst()
+              )?.body ?? null)
+            : null,
         }
       : null,
     result: (task.result as Record<string, unknown> | null) ?? null,
