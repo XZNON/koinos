@@ -250,7 +250,7 @@ async function seedWorkspace(
         key: d.key,
         value: rev.value,
         rationale: rev.rationale,
-        releaseScope: 'room',
+        releaseScope: d.release_scope,
         sourceMessageIds: [],
         expectedHeadRevNo: head,
       });

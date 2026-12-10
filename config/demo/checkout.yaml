@@ -53,6 +53,8 @@ rooms:
 decisions:
   - room: backend
     key: retry-rule
+    # House scope (10 section 8 step 7): the Frontend manifest then carries the rule, so approving v2 marks the draft Stale.
+    release_scope: house
     by: ben
     revisions:
       - value: Retry a failed payment call at most 3 times, with exponential backoff.

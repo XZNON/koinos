@@ -365,6 +365,14 @@ describe('DN-14 seed config', () => {
     expect(backend.ask_from).toEqual(['frontend']);
   });
 
+  it('the retry rule is house-scope (step 7 Stale through the manifest) and every other decision is room-scope', () => {
+    const seed = loadDemoSeed();
+    for (const d of seed.decisions) {
+      expect(d.release_scope).toBe(d.key === 'retry-rule' ? 'house' : 'room');
+    }
+    expect(seed.decisions.some((d) => d.key === 'retry-rule')).toBe(true);
+  });
+
   it('the QA agent also works in Frontend, so the room master can delegate a verify task to it (V1-24)', () => {
     const qa = loadDemoSeed().rooms.find((r) => r.key === 'qa')!;
     expect(qa.specialist_in).toEqual(['frontend']);

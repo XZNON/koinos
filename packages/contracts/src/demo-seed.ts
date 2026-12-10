@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { HouseLevel, RoomAccess, RoomKind, RoomRole } from './states.js';
+import { HouseLevel, ReleaseScope, RoomAccess, RoomKind, RoomRole } from './states.js';
 
 const Key = z.string().regex(/^[a-z][a-z0-9-]*$/);
 
@@ -34,6 +34,8 @@ const Decision = z
     room: Key,
     key: z.string().min(1),
     by: Key,
+    /** Who may read approved revisions: the room (default) or every member of the House. */
+    release_scope: ReleaseScope.default('room'),
     revisions: z
       .array(
         z
