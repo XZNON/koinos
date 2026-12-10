@@ -87,7 +87,7 @@ async function claimInTx(tx: Tx, runId: string, options: ClaimOptions): Promise<
     current =
       task?.status === 'active' &&
       task.current_attempt_no === run.attempt_no &&
-      attempt?.state === 'starting';
+      (attempt?.state === 'starting' || attempt?.state === 'running');
   }
   if (run.state !== 'queued' || !current) {
     if (run.state === 'queued') {

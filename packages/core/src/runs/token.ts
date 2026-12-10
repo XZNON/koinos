@@ -22,6 +22,8 @@ export interface RunAuth {
   audienceRoomId: string;
   roomId: string;
   replyRequestId: string | null;
+  taskId: string | null;
+  attemptNo: number | null;
   readOnly: boolean;
   toolGrant: string[];
   controlGeneration: number | null;
@@ -51,6 +53,8 @@ export async function authenticateRunToken(db: Db, token: string): Promise<RunAu
     audienceRoomId: row.audience_room_id,
     roomId: row.room_id,
     replyRequestId: row.reply_request_id,
+    taskId: row.task_id,
+    attemptNo: row.attempt_no,
     readOnly: row.read_only,
     toolGrant: row.tool_grant,
     controlGeneration: row.control_generation,

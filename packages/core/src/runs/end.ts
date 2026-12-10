@@ -2,6 +2,7 @@ import type { RunError } from '@koinos/contracts';
 import { enqueue, withTx, type Db, type Tx } from '@koinos/db';
 import { emitReplyRequestEvent } from '../chat/reply-requests.js';
 import { appendEvent } from '../feed/append.js';
+import { parkOnOpenWork } from '../tasks/attempt-end.js';
 import { startNextForPair } from './create.js';
 
 export interface EndRunInput {
@@ -58,6 +59,14 @@ export async function endRunInTx(tx: Tx, input: EndRunInput): Promise<boolean> {
     realPrincipalId: run.agent_principal_id,
     payload: { runId: run.id, error: input.error ?? null },
   });
+  if (run.task_id && input.outcome === 'completed') {
+    await parkOnOpenWork(tx, {
+      workspaceId: run.workspace_id,
+      taskId: run.task_id,
+      attemptNo: run.attempt_no,
+      agentPrincipalId: run.agent_principal_id,
+    });
+  }
   if (!run.reply_request_id) return true;
   let state: 'answered' | 'declined' | 'failed' | 'queued' = 'failed';
   let declineReason: string | null = null;

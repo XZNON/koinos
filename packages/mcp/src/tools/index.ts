@@ -1,6 +1,7 @@
 import type { Db, RunAuth } from '@koinos/core';
 import type { CallId } from '../receipts.js';
 import { getTool } from './get.js';
+import { delegateTool, reportTool } from './delegate.js';
 import { replyTool } from './reply.js';
 
 export interface ToolContext {
@@ -19,7 +20,7 @@ export interface Tool {
 }
 
 /** Append-only registry (11, shared-file rules): each slice registers the tools it implements. */
-export const TOOLS: readonly Tool[] = [getTool, replyTool];
+export const TOOLS: readonly Tool[] = [getTool, replyTool, delegateTool, reportTool];
 
 /** `tools/list` for a run: the implemented tools ∩ the run's tool grant (07). */
 export function toolsFor(grant: readonly string[]): Tool[] {

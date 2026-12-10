@@ -1,14 +1,26 @@
 import {
   AssignTaskBody,
   CreateTaskBody,
+  DependencyBody,
+  JiraLinkBody,
+  ReportBody,
+  ReviewBody,
   TaskCommandBody,
+  TaskGuardedBody,
   TaskStatus,
   UpdateTaskBody,
   Uuid,
 } from '@koinos/contracts';
 import {
+  acceptResultCommand,
   acceptTaskCommand,
+  addDependencyCommand,
   assignTaskCommand,
+  linkJiraCommand,
+  removeDependencyCommand,
+  reportTaskCommand,
+  requestRevisionCommand,
+  unlinkJiraCommand,
   cancelTaskCommand,
   createTaskCommand,
   declineTaskCommand,
@@ -84,4 +96,73 @@ export const taskRoutes: RouteRegistrar = (zodApp, { db }) => {
       },
     );
   }
+
+  app.post(
+    '/tasks/:id/report',
+    { config: either, schema: { params: IdParams, body: ReportBody } },
+    async (req, reply) => {
+      const out = await reportTaskCommand(db, requireAuth(req).actor, req.params.id, req.body);
+      return reply.code(out.status).send(out.body);
+    },
+  );
+
+  const reviews = [
+    ['accept-result', acceptResultCommand],
+    ['request-revision', requestRevisionCommand],
+  ] as const;
+  for (const [name, command] of reviews) {
+    app.post(
+      `/tasks/:id/${name}`,
+      { config: either, schema: { params: IdParams, body: ReviewBody } },
+      async (req, reply) => {
+        const out = await command(db, requireAuth(req).actor, req.params.id, req.body);
+        return reply.code(out.status).send(out.body);
+      },
+    );
+  }
+
+  app.post(
+    '/tasks/:id/dependencies',
+    { config: either, schema: { params: IdParams, body: DependencyBody } },
+    async (req, reply) => {
+      const out = await addDependencyCommand(db, requireAuth(req).actor, req.params.id, req.body);
+      return reply.code(out.status).send(out.body);
+    },
+  );
+
+  app.delete(
+    '/tasks/:id/dependencies/:depId',
+    {
+      config: either,
+      schema: { params: z.object({ id: Uuid, depId: Uuid }), body: TaskGuardedBody },
+    },
+    async (req, reply) => {
+      const out = await removeDependencyCommand(
+        db,
+        requireAuth(req).actor,
+        req.params.id,
+        req.params.depId,
+        req.body,
+      );
+      return reply.code(out.status).send(out.body);
+    },
+  );
+
+  app.post(
+    '/tasks/:id/jira-link',
+    { config: either, schema: { params: IdParams, body: JiraLinkBody } },
+    async (req, reply) => {
+      const out = await linkJiraCommand(db, requireAuth(req).actor, req.params.id, req.body);
+      return reply.code(out.status).send(out.body);
+    },
+  );
+
+  app.delete(
+    '/tasks/:id/jira-link',
+    { config: either, schema: { params: IdParams, body: TaskGuardedBody } },
+    async (req, reply) => {
+      const out = await unlinkJiraCommand(db, requireAuth(req).actor, req.params.id, req.body);
+      return reply.code(out.status).send(out.body);
+    },
+  );
 };

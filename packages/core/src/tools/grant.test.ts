@@ -49,9 +49,12 @@ describe('replyRunGrant', () => {
 describe('INV-07 attemptRunGrant', () => {
   const def = ['get', 'reply', 'report', 'checkpoint', 'request_input', 'delegate', 'direct_task'];
   it('is a subset of the task grant when set, and of the definition grant always', () => {
-    expect(attemptRunGrant(def, ['get', 'report', 'propose_send'], true).sort()).toEqual([
+    // Attempt-only tools are structural, not authority: they stay whatever the task grant lists.
+    expect(attemptRunGrant(def, ['get', 'propose_send'], true).sort()).toEqual([
+      'checkpoint',
       'get',
       'report',
+      'request_input',
     ]);
     expect(attemptRunGrant(['get'], ['get', 'delegate'], false)).toEqual(['get']);
   });
