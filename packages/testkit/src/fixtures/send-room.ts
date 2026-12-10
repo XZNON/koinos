@@ -71,6 +71,7 @@ export async function sendRoom(db: Db, options: SendRoomOptions = {}): Promise<S
         house_id: house.id,
         principal_id: m.principalId,
         level: 'explicit' as const,
+        is_admin: m === lead,
       })),
     )
     .execute();

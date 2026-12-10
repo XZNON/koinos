@@ -165,6 +165,33 @@ describe('INV-13 the dispatch claim', () => {
   });
 });
 
+describe('DN-4 error order', () => {
+  it('a confirm without a Forge user token is forge_invocation_required after 404 and 403, before any claim', async () => {
+    const r = await sendRoom(t.db, { installation: true });
+    const { action, approval } = await approvedAction(r);
+    const body = { commandKey: key(), approvalId: approval.id };
+    const no = { hasForgeUserToken: false };
+    await expect(
+      confirmClaimCommand(t.db, r.publisher.actor, action.id, body, no),
+    ).rejects.toMatchObject({ code: 'forge_invocation_required' });
+    await expect(
+      confirmClaimCommand(t.db, r.editor.actor, action.id, body, no),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      confirmClaimCommand(t.db, r.askOnly.actor, action.id, body, no),
+    ).rejects.toMatchObject({ code: 'not_found' });
+    const row = await t.db
+      .selectFrom('action')
+      .select('state')
+      .where('id', '=', action.id)
+      .executeTakeFirstOrThrow();
+    expect(row.state).toBe('proposed');
+    expect(
+      await t.db.selectFrom('job').select('id').where('workspace_id', '=', r.workspaceId).execute(),
+    ).toHaveLength(0);
+  });
+});
+
 describe('08 §7 stale flag', () => {
   it('a save on a based_on revision superseded by a committed approval is stale', async () => {
     const r = await sendRoom(t.db, { installation: true });

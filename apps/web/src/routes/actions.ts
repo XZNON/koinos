@@ -1,5 +1,5 @@
-import { ApproveBody, CancelActionBody, ConfirmBody, Uuid } from '@koinos/contracts';
-import { approveCommand, cancelActionCommand, confirmClaimCommand, getAction } from '@koinos/core';
+import { ApproveBody, CancelActionBody, Uuid } from '@koinos/contracts';
+import { approveCommand, cancelActionCommand, getAction } from '@koinos/core';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireAuth } from '../plugins/auth.js';
@@ -20,19 +20,6 @@ export const actionRoutes: RouteRegistrar = (zodApp, { db }) => {
     { config: either, schema: { params: IdParams, body: ApproveBody } },
     async (req, reply) => {
       const out = await approveCommand(db, requireAuth(req).actor, req.params.id, req.body);
-      return reply.code(out.status).send(out.body);
-    },
-  );
-
-  // Claim half only (S6a); S6b adds the connector call after the claim commits.
-  app.post(
-    '/actions/:id/confirm',
-    { config: either, schema: { params: IdParams, body: ConfirmBody } },
-    async (req, reply) => {
-      const auth = requireAuth(req);
-      const out = await confirmClaimCommand(db, auth.actor, req.params.id, req.body, {
-        hasForgeUserToken: auth.forge?.user !== undefined,
-      });
       return reply.code(out.status).send(out.body);
     },
   );

@@ -381,28 +381,58 @@ describe('INV-12 approvals', () => {
   });
 });
 
-describe('INV-13 claim over HTTP', () => {
-  it('DN-4 a standalone confirm is 403 forge_invocation_required and claims nothing', async () => {
-    const { action } = await proposed();
-    const ap = ApprovalDto.parse((await approve(action)).body);
-    const res = await api(s.app, 'POST', `/actions/${action.id}/confirm`, {
-      session: sessions.publisher!,
-      body: { commandKey: commandKey(), approvalId: ap.id },
-    });
-    expect(res.status).toBe(403);
-    expect(errorCode(res)).toBe('forge_invocation_required');
+describe('INV-12 grant revoke', () => {
+  it('DELETE /houses/:id/grants retires the publisher approvals (grant_revoked)', async () => {
+    const room = await sendRoom(s.t.db, { installation: true });
+    const lead = await sessionFor(s.t, room.lead);
+    const pub = await sessionFor(s.t, room.publisher);
+    const art = ArtifactDto.parse(
+      (
+        await api(s.app, 'POST', `/rooms/${room.roomId}/artifacts`, {
+          session: lead,
+          body: { commandKey: commandKey(), controlGeneration: 0, title: 't', body: 'b' },
+        })
+      ).body,
+    );
+    const act = ActionDto.parse(
+      (
+        await api(s.app, 'POST', `/artifacts/${art.id}/actions`, {
+          session: lead,
+          body: {
+            commandKey: commandKey(),
+            controlGeneration: 0,
+            connector: 'jira',
+            operation: 'comment.create',
+            target: { issueKey: 'CKO-1' },
+            audience: { issue: true },
+          },
+        })
+      ).body,
+    );
+    const ap = ApprovalDto.parse(
+      (
+        await api(s.app, 'POST', `/actions/${act.id}/approve`, {
+          session: pub,
+          body: approveBody(act),
+        })
+      ).body,
+    );
+    const del = await api(
+      s.app,
+      'DELETE',
+      `/houses/${room.houseId}/grants/${room.publisher.principalId}`,
+      {
+        session: lead,
+        body: { commandKey: commandKey() },
+      },
+    );
+    expect(del.status, del.raw).toBe(204);
     const row = await s.t.db
-      .selectFrom('action')
-      .select('state')
-      .where('id', '=', action.id)
+      .selectFrom('approval')
+      .select(['state', 'retired_reason'])
+      .where('id', '=', ap.id)
       .executeTakeFirstOrThrow();
-    expect(row.state).toBe('proposed');
-    const jobs = await s.t.db
-      .selectFrom('job')
-      .select('id')
-      .where('dedupe_key', '=', `action.dispatch_timeout:${action.id}`)
-      .execute();
-    expect(jobs).toHaveLength(0);
+    expect(row).toEqual({ state: 'retired', retired_reason: 'grant_revoked' });
   });
 });
 

@@ -32,4 +32,4 @@ S3c: `POST /account-links` (FIT only; a cookie is 401) and `GET /jira/issues/:ke
 
 People (S2b): `POST|GET /invitations`, `DELETE /invitations/:id` (member and `password_reset`; `link` only in the 201), `GET /home`, `GET /notifications`, `POST /notifications/:id/open`. CLI `reset-link --workspace <id> --email <e>` prints `<KOINOS_PUBLIC_URL>/reset#<token>` (1 h) once.
 
-Routes of S6a: `artifacts.ts` (`/rooms/:id/artifacts`, `/artifacts/*`) and `actions.ts` (`/actions/*`: get, approve, confirm (claim only), cancel).
+Routes of S6a: `artifacts.ts` (`/rooms/:id/artifacts`, `/artifacts/*`) and `actions.ts` (`/actions/*`: get, approve, cancel; confirm arrives with S6b).
