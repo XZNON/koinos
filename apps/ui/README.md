@@ -8,6 +8,10 @@ Imports `@koinos/contracts` only among workspace packages (02); `@forge/bridge` 
 
 `/login`, `/invite#<token>`, `/home` (the Home room chat), `/rooms/:roomId`, and a not-found page. `src/routes.tsx` is an append-only registry.
 
+## Places and people (S2c)
+
+`/reset#<token>`, `/inbox`, `/houses/:houseId`, `/admin?tab=people|houses`. Home shows the inbox top 5, tasks, handoffs and places beside the chat; the nav lists each House with its rooms (ask-only rooms marked) and the header bell shows unread and P0 counts. Room side panels register in `src/room/panels/index.ts` (`members`, `audit`). `src/api/places.ts` holds the query hooks over `ApiClient.call`; one-time links (`src/admin/once-link.ts`) live in component state only (DN-1). `e2e/places.spec.ts` is local only; its header lists the environment.
+
 ## Behaviour
 
 - `src/api/client.ts`: one `ApiClient` interface and its `fetch` implementation (cookie credentials, `X-Koinos-Csrf: 1` on mutations, error envelope to a typed `ApiError`).

@@ -2,6 +2,7 @@ import { useParams } from 'react-router';
 import { useRoomChat } from '../api/queries.js';
 import { Composer } from '../chat/Composer.js';
 import { MessageList } from '../chat/MessageList.js';
+import { RoomFrame } from '../room/RoomSide.js';
 import { NotFound } from './NotFound.js';
 
 /** Chat part of a room: header, message list in server order, composer, feed poll. */
@@ -37,5 +38,9 @@ export function RoomChat({ roomId }: { roomId: string }) {
 export function Room() {
   const { roomId } = useParams();
   if (!roomId) return <NotFound />;
-  return <RoomChat key={roomId} roomId={roomId} />;
+  return (
+    <RoomFrame key={roomId} roomId={roomId}>
+      <RoomChat roomId={roomId} />
+    </RoomFrame>
+  );
 }
