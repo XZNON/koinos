@@ -207,7 +207,7 @@ describe('INV-07/INV-18 PAT delegate', () => {
     expect(child.depth).toBe(1);
     expect(child.owner_principal_id).toBe(r.person.principalId);
     // requested ∩ PAT tool set ∩ the assignee's grant: `report` is not in the PAT set, `delegate` not the assignee's.
-    expect([...child.tool_grant].sort()).toEqual(['get', 'reply']);
+    expect([...(child.tool_grant ?? [])].sort()).toEqual(['get', 'reply']);
   });
 
   it('is fenced on attempt_no and keeps the refused call as late evidence', async () => {
