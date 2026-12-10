@@ -64,16 +64,30 @@ describe('holdRows', () => {
     ]);
   });
 
-  it('clearance rows are text only, and cleared holds are not shown', () => {
+  it('a clearance row names the source room; Grant clearance only when the server says so', () => {
     const clearance = hold({
       kind: 'clearance',
       reason: 'cites a private source',
-      viewer: viewer({ canGrantClearance: true }),
+      publicationId: id(7),
+      publication: { id: id(7), sourceRoomId: id(8), sourceRoomName: 'Backend' },
     });
     expect(holdRows([clearance])[0]).toMatchObject({
-      text: 'Needs clearance: cites a private source',
+      text: 'Guest clearance needed from Backend',
       buttons: [],
     });
+    const owner = holdRows([{ ...clearance, viewer: viewer({ canGrantClearance: true }) }])[0];
+    expect(owner?.buttons).toEqual([
+      { id: 'grant_clearance', label: 'Grant clearance', needsReason: false },
+    ]);
+  });
+
+  it('a clearance row without a readable source room falls back to the hold reason', () => {
+    expect(holdRows([hold({ kind: 'clearance', reason: 'needs clearance' })])[0]?.text).toBe(
+      'Guest clearance needed: needs clearance',
+    );
+  });
+
+  it('cleared holds are not shown', () => {
     expect(holdRows([hold({ state: 'cleared' })])).toEqual([]);
   });
 

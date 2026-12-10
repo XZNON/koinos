@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useProvenance } from '../api/chat-queries.js';
+import { deniedLine, hiddenLine, sourceLine } from './why-lines.js';
 
 /** "Why?" on an agent message: the manifest sources the viewer may read, and how many they may not (10 §4, INV-04). */
 export function WhyPanel({ messageId }: { messageId: string }) {
@@ -24,15 +25,15 @@ export function WhyPanel({ messageId }: { messageId: string }) {
               <ul className="list-disc pl-4">
                 {why.data.sources.map((s) => (
                   <li key={`${s.kind}:${s.id}:${s.revision}`} data-testid="why-source">
-                    {s.kind.replace('_', ' ')} · revision {s.revision} · {s.reason}
+                    {sourceLine(s)}
                   </li>
                 ))}
               </ul>
-              {why.data.hiddenCount > 0 && (
-                <p data-testid="why-hidden">
-                  {why.data.hiddenCount} {why.data.hiddenCount === 1 ? 'source' : 'sources'} not
-                  shown
-                </p>
+              {hiddenLine(why.data.hiddenCount) && (
+                <p data-testid="why-hidden">{hiddenLine(why.data.hiddenCount)}</p>
+              )}
+              {deniedLine(why.data.deniedReadCount) && (
+                <p data-testid="why-denied">{deniedLine(why.data.deniedReadCount)}</p>
               )}
             </>
           )}
