@@ -1,4 +1,5 @@
 import type { Tx } from '@koinos/db';
+import { sql } from 'kysely';
 import { houseGrantHolders, roomReaders } from '../authz/audience.js';
 import { KoinosError } from '../errors.js';
 import { attemptRunGrant, replyRunGrant } from '../tools/grant.js';
@@ -157,6 +158,41 @@ export async function loadSnapshot(
       readers: decisionReaders.get(h.id) ?? new Set<string>(),
     }));
 
+  // Section 4: the question this task waited on and the answer that woke it (wake event payload).
+  let inputExchange: CompileSnapshot['inputExchange'];
+  if (task) {
+    const wake = await tx
+      .selectFrom('event')
+      .select('payload')
+      .where('kind', '=', 'task.status_changed')
+      .where('subject_id', '=', task.id)
+      .where(sql<boolean>`payload @> ${JSON.stringify({ event: 'wake', reason: 'input' })}::jsonb`)
+      .orderBy('seq', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    const ids = wake?.payload as { waitingMessageId?: string; replyMessageId?: string } | undefined;
+    if (ids?.waitingMessageId && ids.replyMessageId) {
+      const rows = await tx
+        .selectFrom('message')
+        .select(['id', 'author_principal_id', 'body'])
+        .where('id', 'in', [ids.waitingMessageId, ids.replyMessageId])
+        .where('room_id', '=', task.room_id)
+        .execute();
+      const taskRoomReaders =
+        (await roomReaders(tx, [task.room_id])).get(task.room_id) ?? new Set<string>();
+      const load = async (id: string) =>
+        (
+          await toHistory(
+            rows.filter((m) => m.id === id),
+            taskRoomReaders,
+          )
+        )[0];
+      const question = await load(ids.waitingMessageId);
+      const answer = await load(ids.replyMessageId);
+      if (question && answer) inputExchange = { question, answer };
+    }
+  }
+
   const isMaster = room.master_agent_id === run.agent_principal_id;
   const toolGrant = task
     ? attemptRunGrant(definition.tool_grant, task.tool_grant, isMaster)
@@ -199,6 +235,7 @@ export async function loadSnapshot(
             },
           }
         : {}),
+      ...(inputExchange ? { inputExchange } : {}),
       decisions,
       history,
     },

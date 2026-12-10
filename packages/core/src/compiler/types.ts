@@ -52,6 +52,8 @@ export interface CompileSnapshot {
   trigger: HistoryMessage | null;
   /** The task an attempt run works on (05 Run, 08 §2 frame). */
   task?: TaskFrame;
+  /** A woken attempt run: the question the task waited on and the person's answer (R3). */
+  inputExchange?: { question: HistoryMessage; answer: HistoryMessage };
   decisions: readonly DecisionHead[];
   /** Oldest first, trigger excluded. */
   history: readonly HistoryMessage[];
