@@ -15,7 +15,7 @@ import {
 } from '../decisions/index.js';
 import { proposeSendCommand } from '../sends/actions.js';
 import { approveCommand, retireActiveApprovals } from '../sends/approvals.js';
-import { applySendOutcomeTx } from '../sends/outcome.js';
+import { applySendOutcomeTx, lockAction as lockOutcomeAction } from '../sends/outcome.js';
 import { lockActionForWrite } from '../sends/locks.js';
 import { proposeSendTx } from '../sends/actions.js';
 import { createArtifactCommand, saveDraftCommand, saveDraftTx } from '../sends/artifacts.js';
@@ -643,7 +643,8 @@ describe('lock order: outcome, claim, member loss and decision commands (no 40P0
     const approval = await approveSend(w.r, w.action as never);
     await withTx(t.db, (tx) => claimDispatch(tx, w.r.publisher.actor, w.action.id, approval.id));
     const out = await choreo(
-      (tx) => lockActionForWrite(tx, w.action.id),
+      // The outcome path's own first lock, so reverting its order in outcome.ts fails this test.
+      (tx) => lockOutcomeAction(tx, w.action.id),
       (tx) =>
         applySendOutcomeTx(tx, { actionId: w.action.id, outcome: { kind: 'confirmed', receipt } }),
       () =>

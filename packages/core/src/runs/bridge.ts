@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import type { GetInput, GetOutput, ReplyInput, ReplyOutput } from '@koinos/contracts';
 import { int8ToNumber, type Db } from '@koinos/db';
 import { runCommand } from '../commands/receipts.js';
@@ -63,7 +64,7 @@ function page(ref: string, kind: string, rows: PageRow[], limit: number): GetOut
 export async function bridgeGet(db: Db, auth: RunAuth, input: GetInput): Promise<GetOutput> {
   const manifest = await db
     .selectFrom('manifest')
-    .select(['sources', 'context'])
+    .select(['sources', 'context', 'decision_revision_ids'])
     .where('run_id', '=', auth.runId)
     .where('workspace_id', '=', auth.workspaceId)
     .executeTakeFirst();
@@ -98,6 +99,22 @@ export async function bridgeGet(db: Db, auth: RunAuth, input: GetInput): Promise
       .executeTakeFirst();
     if (!m) throw notFound();
     return { ref, kind: 'message', revision: 1, markdown: wrapUntrusted(m.body) };
+  }
+  if (kind === 'decision' && UUID.test(rest)) {
+    // Only an approved head that is a source of this run's manifest (already I-1 checked at compile
+    // time); any other decision is indistinguishable from a random ID (INV-04).
+    const head = await db
+      .selectFrom('decision_revision as r')
+      .innerJoin('decision as d', 'd.id', 'r.decision_id')
+      .select(['d.key', 'r.rev_no', 'r.value', 'r.rationale'])
+      .where('d.id', '=', rest)
+      .where('d.workspace_id', '=', auth.workspaceId)
+      .where('r.status', '=', 'approved')
+      .where('r.id', '=', sql<string>`ANY(${manifest.decision_revision_ids}::uuid[])`)
+      .executeTakeFirst();
+    if (!head) throw notFound();
+    const text = `${head.key} (revision ${head.rev_no}): ${head.value}${head.rationale ? `\n\nWhy: ${head.rationale}` : ''}`;
+    return { ref, kind: 'decision', revision: head.rev_no, markdown: wrapUntrusted(text) };
   }
   if (kind === 'thread' && UUID.test(rest) && sourceIds.includes(rest)) {
     const rows = await db

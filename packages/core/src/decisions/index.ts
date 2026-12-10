@@ -1,3 +1,4 @@
+export { bridgeProposeDecision } from './bridge.js';
 export { proposeDecisionCommand, proposeDecisionTx } from './propose.js';
 export {
   approveRevisionCommand,
