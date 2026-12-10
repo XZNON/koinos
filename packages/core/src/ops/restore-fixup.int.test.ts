@@ -138,7 +138,7 @@ describe('restore-fixup (12 section 5, D19, INV-30)', () => {
       .execute();
     await t.db
       .updateTable('run')
-      .set({ state: 'completed', ended_at: new Date() })
+      .set({ state: 'completed', ended_at: new Date(), token_revoked_at: new Date() })
       .where('id', '=', done)
       .execute();
 

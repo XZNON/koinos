@@ -76,6 +76,11 @@ const REDACT = [
   'req.headers["x-koinos-csrf"]',
 ];
 
+/** `false` for 0 hops; else trusts the first `hops` addresses of the chain (socket first). */
+function hopsTrust(hops: number): false | ((address: string, i: number) => boolean) {
+  return hops > 0 ? (_address, i) => i < hops : false;
+}
+
 export async function buildServer(opts: ServerOptions): Promise<FastifyInstance> {
   const level = opts.logLevel ?? 'info';
   const app = Fastify({
@@ -85,7 +90,8 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
         : { level, redact: REDACT, ...(opts.logStream ? { stream: opts.logStream } : {}) },
     // Requests are logged by the onResponse hook below: route pattern, never the raw URL.
     disableRequestLogging: true,
-    trustProxy: opts.trustProxyHops ?? 0,
+    // Fastify fails closed on a bare number, so count hops here: the socket and the next N-1 entries.
+    trustProxy: hopsTrust(opts.trustProxyHops ?? 0),
     genReqId: () => crypto.randomUUID(),
   });
 

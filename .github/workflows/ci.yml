@@ -51,3 +51,40 @@ jobs:
       - run: pnpm test:unit
       - run: pnpm test:integration
       - run: pnpm build
+
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      KOINOS_DOMAIN: localhost
+      COMPOSE: >-
+        docker compose -f ops/compose.yaml -f ops/compose.local.yaml
+        -f ops/compose.fake-provider.yaml -f ops/compose.tunnel.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: $COMPOSE build
+      - run: $COMPOSE up -d --wait postgres
+      - run: $COMPOSE run --rm --no-deps web koinos migrate
+      - run: $COMPOSE up -d --wait --wait-timeout 180
+      - name: Services are healthy
+        run: |
+          $COMPOSE ps --format '{{.Service}} {{.Health}}'
+          for s in web worker postgres; do
+            $COMPOSE ps --format '{{.Service}} {{.Health}}' | grep -q "^$s healthy$" || { echo "FAIL $s"; exit 1; }
+          done
+      - name: Edge answers
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/gateway/v1/chat/completions)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/healthz)" = 200
+      - name: koinos is on PATH in the web image
+        run: |
+          set +e
+          $COMPOSE exec -T web koinos > /dev/null 2>&1
+          test $? -eq 2
+      - run: node scripts/smoke-egress.mjs --local
+      - run: node scripts/restore-rehearsal.mjs
+      - if: always()
+        run: $COMPOSE down -v

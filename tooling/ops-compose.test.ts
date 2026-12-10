@@ -2,7 +2,20 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-type Doc = Record<string, any>;
+interface Svc {
+  ports?: string[];
+  networks?: string[];
+  image?: string;
+  volumes?: string[];
+  healthcheck?: { test: string[] };
+  cap_drop?: string[];
+  security_opt?: string[];
+}
+type Name = 'web' | 'worker' | 'postgres' | 'caddy';
+interface Doc {
+  services: Partial<Record<Name, Svc>>;
+  networks: { internal: { internal?: boolean } };
+}
 
 const read = (rel: string): string => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 // Compose tags such as `!override` are not YAML core; the plain value is what the assertions read.
@@ -15,19 +28,19 @@ const overlays = ['compose.local.yaml', 'compose.fake-provider.yaml', 'compose.t
 
 describe('ops/compose.yaml (unit)', () => {
   it('INV-27 worker joins only internal, and internal is internal: true', () => {
-    expect(base.services.worker.networks).toEqual(['internal']);
+    expect(base.services.worker!.networks).toEqual(['internal']);
     expect(base.networks.internal.internal).toBe(true);
   });
 
   it('postgres and web publish no ports; only caddy publishes ports', () => {
-    for (const [name, svc] of Object.entries<Doc>(base.services)) {
+    for (const [name, svc] of Object.entries<Svc>(base.services)) {
       if (name === 'caddy') expect(svc.ports).toBeDefined();
       else expect(svc.ports, name).toBeUndefined();
     }
   });
 
   it('every image: is pinned by sha256 digest', () => {
-    for (const [name, svc] of Object.entries<Doc>(base.services)) {
+    for (const [name, svc] of Object.entries<Svc>(base.services)) {
       if (svc.image) expect(svc.image, name).toMatch(/@sha256:[0-9a-f]{64}$/);
     }
   });
@@ -43,18 +56,18 @@ describe('ops/compose.yaml (unit)', () => {
   });
 
   it('worker drops all capabilities and sets no-new-privileges', () => {
-    expect(base.services.worker.cap_drop).toEqual(['ALL']);
-    expect(base.services.worker.security_opt).toContain('no-new-privileges:true');
+    expect(base.services.worker!.cap_drop).toEqual(['ALL']);
+    expect(base.services.worker!.security_opt).toContain('no-new-privileges:true');
   });
 
   it('web, worker and postgres have healthchecks', () => {
     for (const s of ['web', 'worker', 'postgres']) {
-      expect(base.services[s].healthcheck?.test, s).toBeDefined();
+      expect(base.services[s as Name]!.healthcheck?.test, s).toBeDefined();
     }
   });
 
   it('the worker healthcheck runs a file the worker build produces', () => {
-    const test: string[] = base.services.worker.healthcheck.test;
+    const test = base.services.worker!.healthcheck?.test ?? [];
     expect(test).toContain('dist/healthcheck.js');
     expect(existsSync(new URL('../apps/worker/src/healthcheck.ts', import.meta.url))).toBe(true);
   });
@@ -68,25 +81,25 @@ describe('ops/compose.yaml (unit)', () => {
 
 describe('compose overlays (unit)', () => {
   it('the tunnel overlay publishes caddy only on 127.0.0.1', () => {
-    const ports: string[] = yaml('ops/compose.tunnel.yaml').services.caddy.ports;
+    const ports = yaml('ops/compose.tunnel.yaml').services.caddy?.ports ?? [];
     expect(ports.length).toBeGreaterThan(0);
     for (const p of ports) expect(p).toMatch(/^127\.0\.0\.1:/);
   });
 
   it('the tunnel overlay mounts the tunnel Caddyfile', () => {
-    const vols: string[] = yaml('ops/compose.tunnel.yaml').services.caddy.volumes;
+    const vols = yaml('ops/compose.tunnel.yaml').services.caddy?.volumes ?? [];
     expect(vols.some((v) => v.startsWith('./Caddyfile.tunnel:/etc/caddy/Caddyfile'))).toBe(true);
   });
 
   it('INV-27 no overlay adds a network or a published port to worker', () => {
     for (const [name, o] of overlays) {
-      expect(o.services?.worker?.networks, name).toBeUndefined();
-      expect(o.services?.worker?.ports, name).toBeUndefined();
+      expect(o.services.worker?.networks, name).toBeUndefined();
+      expect(o.services.worker?.ports, name).toBeUndefined();
     }
   });
 
   it('no overlay publishes a port for postgres', () => {
-    for (const [name, o] of overlays) expect(o.services?.postgres?.ports, name).toBeUndefined();
+    for (const [name, o] of overlays) expect(o.services.postgres?.ports, name).toBeUndefined();
   });
 });
 
