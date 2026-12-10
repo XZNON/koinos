@@ -1,6 +1,8 @@
 import type {
   CheckpointOutput,
+  DelegateOutput,
   PatCheckpointInput,
+  PatDelegateInput,
   PatReportInput,
   PatRequestInputInput,
   ReportOutput,
@@ -14,6 +16,7 @@ import { appendEvent } from '../feed/append.js';
 import type { PatAuth } from '../pat/token.js';
 import { endAttemptCompleted } from './attempt-end.js';
 import { authorizePatTask, lockCurrentExternalAttempt } from './external.js';
+import { delegateChild } from './delegate.js';
 import { notifyTask, setStatus } from './lifecycle.js';
 import { recordPatLateResult } from './late-result.js';
 
@@ -245,6 +248,58 @@ export function patRequestInput(
           `task:${task.id}:input:${messageId}`,
         );
         return { status: 200, body: { message_id: messageId } };
+      },
+    );
+    return result.body;
+  });
+}
+
+/** The caller grant of a PAT `delegate` (ruling 12 on #46): the PAT tool set a child may hold. */
+export const PAT_DELEGATE_GRANT: readonly string[] = [
+  'get',
+  'reply',
+  'save_draft',
+  'propose_send',
+  'delegate',
+];
+
+/**
+ * 07 `delegate` for a PAT: a child of the task the agent holds, fenced on the attempt and its lease.
+ * The person's room access is checked; the child's grant is requested ∩ the PAT tool set ∩ the
+ * assignee's (INV-07), and the child is created by the agent for the task's owner.
+ */
+export function patDelegate(
+  db: Db,
+  auth: PatAuth,
+  input: PatDelegateInput,
+  now: Date,
+): Promise<DelegateOutput> {
+  return withLateResult(db, auth, 'delegate', input, async () => {
+    const { command_key, task_id, attempt_no, ...fields } = input;
+    const result = await runCommand<DelegateOutput>(
+      db,
+      {
+        principalId: auth.agent.principalId,
+        commandKey: command_key,
+        routeId: 'mcp pat delegate',
+        authorize: async (d) => {
+          await authorizePatTask(d, auth, task_id);
+        },
+        body: { task_id, attempt_no, ...fields },
+      },
+      async (tx) => {
+        const { task } = await lockCurrentExternalAttempt(tx, auth, task_id, attempt_no, now);
+        return delegateChild(db, tx, {
+          workspaceId: auth.workspaceId,
+          roomId: task.room_id,
+          parent: task,
+          ownerId: task.owner_principal_id,
+          agentPrincipalId: auth.agent.principalId,
+          realPrincipalId: auth.agent.principalId,
+          callerGrant: PAT_DELEGATE_GRANT,
+          commandKey: command_key,
+          input: fields,
+        });
       },
     );
     return result.body;

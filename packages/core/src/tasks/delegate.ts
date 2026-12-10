@@ -107,123 +107,151 @@ export async function bridgeDelegate(
         : undefined;
       const ownerId = parent?.owner_principal_id ?? request?.requested_by;
       if (!ownerId) throw new KoinosError('forbidden', 'This run has no accountable owner');
-      let depth = 0;
-      if (parent) {
-        try {
-          depth = childDepth(parent.depth);
-        } catch (err) {
-          await escalateLimit(db, {
-            workspaceId: auth.workspaceId,
-            roomId: auth.audienceRoomId,
-            ownerId,
-            subjectKind: 'task',
-            subjectId: parent.id,
-            commandKey,
-          });
-          throw err;
-        }
-      }
-      const roomId = auth.audienceRoomId;
-      const assignee = await requireReader(
-        tx,
-        auth.workspaceId,
-        roomId,
-        input.assignee_id,
-        'assignee',
-      );
-      if (input.reviewer_id) {
-        const reviewer = await requireReader(
-          tx,
-          auth.workspaceId,
-          roomId,
-          input.reviewer_id,
-          'reviewer',
-        );
-        if (reviewer.kind !== 'user') {
-          throw new KoinosError('validation_failed', 'A reviewer is a person');
-        }
-      }
-      const deps = [...new Set(input.depends_on ?? [])];
-      if (deps.length > 0) {
-        const found = await tx
-          .selectFrom('task')
-          .select('id')
-          .where('id', 'in', deps)
-          .where('workspace_id', '=', auth.workspaceId)
-          .where('room_id', '=', roomId)
-          .forShare()
-          .execute();
-        if (found.length !== deps.length) {
-          throw new KoinosError('validation_failed', 'A dependency is not a task of this room');
-        }
-      }
-      // INV-07: requested ∩ caller ∩ assignee. A person or an unsuitable agent adds no limit of its own.
-      const definition =
-        assignee.kind === 'agent' ? await latestDefinition(tx, assignee.id) : undefined;
-      // The attempt-only tools act on the child's own task, so a reply run (which lacks them) may pass them on.
-      const delegable = (grant: readonly string[]): string[] =>
-        grant.filter((tool) => !ATTEMPT_ONLY.includes(tool));
-      const toolGrant = childGrant(
-        input.tool_grant,
-        delegable(auth.toolGrant),
-        delegable(definition ? definition.tool_grant : auth.toolGrant),
-      );
-      const row = await tx
-        .insertInto('task')
-        .values({
-          workspace_id: auth.workspaceId,
-          room_id: roomId,
-          requested_in_room_id: roomId,
-          output_room_id: roomId,
-          parent_task_id: parent?.id ?? null,
-          depth,
-          kind: input.kind,
-          team: null,
-          title: input.title,
-          brief: input.brief,
-          expected_result: input.expected_result,
-          completion_requires: input.completion_requires ?? ['work'],
-          created_by: auth.agentPrincipalId,
-          owner_principal_id: ownerId,
-          assignee_principal_id: assignee.id,
-          reviewer_principal_id: input.reviewer_id ?? null,
-          status: 'offered',
-          tool_grant: toolGrant,
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow();
-      if (deps.length > 0) {
-        await tx
-          .insertInto('task_dependency')
-          .values(deps.map((d) => ({ task_id: row.id, depends_on_task_id: d })))
-          .execute();
-      }
-      await appendEvent(tx, {
+      return delegateChild(db, tx, {
         workspaceId: auth.workspaceId,
-        roomId,
-        kind: 'task.created',
-        subjectKind: 'task',
-        subjectId: row.id,
-        actorPrincipalId: auth.agentPrincipalId,
+        roomId: auth.audienceRoomId,
+        parent,
+        ownerId,
+        agentPrincipalId: auth.agentPrincipalId,
         realPrincipalId: auth.actingForPrincipalId,
-        payload: { taskId: row.id, kind: row.kind, parentTaskId: row.parent_task_id, depth },
+        callerGrant: auth.toolGrant,
+        commandKey,
+        input,
       });
-      const settled = await offerTo(tx, row, {
-        principalId: auth.agentPrincipalId,
-        realPrincipalId: auth.agentPrincipalId,
-      });
-      const final = await tx
-        .selectFrom('task')
-        .select('status')
-        .where('id', '=', settled.id)
-        .executeTakeFirstOrThrow();
-      return {
-        status: 200,
-        body: { task_id: row.id, status: final.status as DelegateOutput['status'], depth },
-      };
     },
   );
   return result.body;
+}
+
+export interface ChildContext {
+  workspaceId: string;
+  roomId: string;
+  parent: TaskRow | undefined;
+  ownerId: string;
+  agentPrincipalId: string;
+  /** The `real_principal_id` of the child's `task.created` event. */
+  realPrincipalId: string;
+  /** The caller's tool grant; the child's grant is requested ∩ this ∩ the assignee's (INV-07). */
+  callerGrant: readonly string[];
+  commandKey: string;
+  input: DelegateInput;
+}
+
+/** Creates the child task and offers it; shared by the run and the PAT forms of `delegate` (INV-07). */
+export async function delegateChild(
+  db: Db,
+  tx: Tx,
+  c: ChildContext,
+): Promise<{ status: number; body: DelegateOutput }> {
+  const { parent, ownerId, commandKey } = c;
+  let depth = 0;
+  if (parent) {
+    try {
+      depth = childDepth(parent.depth);
+    } catch (err) {
+      await escalateLimit(db, {
+        workspaceId: c.workspaceId,
+        roomId: c.roomId,
+        ownerId,
+        subjectKind: 'task',
+        subjectId: parent.id,
+        commandKey,
+      });
+      throw err;
+    }
+  }
+  const roomId = c.roomId;
+  const assignee = await requireReader(tx, c.workspaceId, roomId, c.input.assignee_id, 'assignee');
+  if (c.input.reviewer_id) {
+    const reviewer = await requireReader(
+      tx,
+      c.workspaceId,
+      roomId,
+      c.input.reviewer_id,
+      'reviewer',
+    );
+    if (reviewer.kind !== 'user') {
+      throw new KoinosError('validation_failed', 'A reviewer is a person');
+    }
+  }
+  const deps = [...new Set(c.input.depends_on ?? [])];
+  if (deps.length > 0) {
+    const found = await tx
+      .selectFrom('task')
+      .select('id')
+      .where('id', 'in', deps)
+      .where('workspace_id', '=', c.workspaceId)
+      .where('room_id', '=', roomId)
+      .forShare()
+      .execute();
+    if (found.length !== deps.length) {
+      throw new KoinosError('validation_failed', 'A dependency is not a task of this room');
+    }
+  }
+  // INV-07: requested ∩ caller ∩ assignee. A person or an unsuitable agent adds no limit of its own.
+  const definition =
+    assignee.kind === 'agent' ? await latestDefinition(tx, assignee.id) : undefined;
+  // The attempt-only tools act on the child's own task, so a reply run (which lacks them) may pass them on.
+  const delegable = (grant: readonly string[]): string[] =>
+    grant.filter((tool) => !ATTEMPT_ONLY.includes(tool));
+  const toolGrant = childGrant(
+    c.input.tool_grant,
+    delegable(c.callerGrant),
+    delegable(definition ? definition.tool_grant : c.callerGrant),
+  );
+  const row = await tx
+    .insertInto('task')
+    .values({
+      workspace_id: c.workspaceId,
+      room_id: roomId,
+      requested_in_room_id: roomId,
+      output_room_id: roomId,
+      parent_task_id: parent?.id ?? null,
+      depth,
+      kind: c.input.kind,
+      team: null,
+      title: c.input.title,
+      brief: c.input.brief,
+      expected_result: c.input.expected_result,
+      completion_requires: c.input.completion_requires ?? ['work'],
+      created_by: c.agentPrincipalId,
+      owner_principal_id: ownerId,
+      assignee_principal_id: assignee.id,
+      reviewer_principal_id: c.input.reviewer_id ?? null,
+      status: 'offered',
+      tool_grant: toolGrant,
+    })
+    .returningAll()
+    .executeTakeFirstOrThrow();
+  if (deps.length > 0) {
+    await tx
+      .insertInto('task_dependency')
+      .values(deps.map((d) => ({ task_id: row.id, depends_on_task_id: d })))
+      .execute();
+  }
+  await appendEvent(tx, {
+    workspaceId: c.workspaceId,
+    roomId,
+    kind: 'task.created',
+    subjectKind: 'task',
+    subjectId: row.id,
+    actorPrincipalId: c.agentPrincipalId,
+    realPrincipalId: c.realPrincipalId,
+    payload: { taskId: row.id, kind: row.kind, parentTaskId: row.parent_task_id, depth },
+  });
+  const settled = await offerTo(tx, row, {
+    principalId: c.agentPrincipalId,
+    realPrincipalId: c.agentPrincipalId,
+  });
+  const final = await tx
+    .selectFrom('task')
+    .select('status')
+    .where('id', '=', settled.id)
+    .executeTakeFirstOrThrow();
+  return {
+    status: 200,
+    body: { task_id: row.id, status: final.status as DelegateOutput['status'], depth },
+  };
 }
 
 /**

@@ -43,6 +43,6 @@ export { reportTaskCommand, acceptResultCommand, requestRevisionCommand } from '
 export { addDependencyCommand, removeDependencyCommand } from './dependencies.js';
 export { linkJiraCommand, unlinkJiraCommand } from './jira-link.js';
 export { claimTask, expireLease, releaseTask, renewLease, leaseJobKey } from './external.js';
-export { patCheckpoint, patReport, patRequestInput } from './pat-bridge.js';
+export { patCheckpoint, patDelegate, patReport, patRequestInput } from './pat-bridge.js';
 export { recordPatLateResult } from './late-result.js';
 export { bridgeRequestInput, lockWaitingTasks, wakeWaitingTask } from './request-input.js';

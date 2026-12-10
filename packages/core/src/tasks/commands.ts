@@ -36,6 +36,7 @@ import {
   setStatus,
   type Who,
 } from './lifecycle.js';
+import { actsForAssignee } from './agent-offer.js';
 import { buildTaskDto } from './read.js';
 import { childDepth, childGrant } from './rules.js';
 
@@ -263,8 +264,20 @@ export function assignTaskCommand(
 
 function assigneeCommand(
   route: typeof ROUTES.accept | typeof ROUTES.decline,
-  run: (tx: Tx, task: TaskRow, actor: Actor) => Promise<TaskRow>,
+  run: (tx: Tx, task: TaskRow, who: Who) => Promise<TaskRow>,
 ) {
+  /** The assignee, or (decline only) the person an external agent assignee acts for (S11c). */
+  const resolveWho = async (db: Db | Tx, actor: Actor, task: TaskRow): Promise<Who> => {
+    if (task.assignee_principal_id === actor.principalId) return whoOf(actor);
+    if (
+      route === ROUTES.decline &&
+      task.assignee_principal_id &&
+      (await actsForAssignee(db, actor, task))
+    ) {
+      return { principalId: task.assignee_principal_id, realPrincipalId: actor.principalId };
+    }
+    throw new KoinosError('forbidden', 'Only the assignee can do this');
+  };
   return (
     db: Db,
     actor: Actor,
@@ -278,33 +291,30 @@ function assigneeCommand(
         commandKey: body.commandKey,
         routeId: route,
         authorize: async (d) => {
-          const task = await readableTask(d, actor, taskId);
-          if (task.assignee_principal_id !== actor.principalId) {
-            throw new KoinosError('forbidden', 'Only the assignee can do this');
-          }
+          await resolveWho(d, actor, await readableTask(d, actor, taskId));
         },
         params: { id: taskId },
         body,
       },
       async (tx) => {
         const task = await lockTask(tx, actor.workspaceId, taskId);
-        if (task.assignee_principal_id !== actor.principalId) {
-          throw new KoinosError('forbidden', 'Only the assignee can do this');
-        }
-        const settled = await run(tx, task, actor);
+        const settled = await run(tx, task, await resolveWho(tx, actor, task));
         return { status: 200, body: await buildTaskDto(tx, await reload(tx, settled.id)) };
       },
     );
 }
 
 /** `POST /tasks/:id/accept`: the person assignee takes an offered task; no attempt is created. */
-export const acceptTaskCommand = assigneeCommand(ROUTES.accept, (tx, task, actor) =>
-  acceptTask(tx, task, whoOf(actor)),
+export const acceptTaskCommand = assigneeCommand(ROUTES.accept, (tx, task, who) =>
+  acceptTask(tx, task, who),
 );
 
-/** `POST /tasks/:id/decline`: `offered → unassigned`; owner and lead get a P1. */
-export const declineTaskCommand = assigneeCommand(ROUTES.decline, async (tx, task, actor) => {
-  const next = await setStatus(tx, task, 'decline', whoOf(actor), {
+/**
+ * `POST /tasks/:id/decline`: `offered → unassigned`; owner and lead get a P1. The assignee, or the
+ * person an offered external agent acts for (recorded as that person acting for the agent), may decline.
+ */
+export const declineTaskCommand = assigneeCommand(ROUTES.decline, async (tx, task, who) => {
+  const next = await setStatus(tx, task, 'decline', who, {
     reason: 'declined',
     set: { assignee_principal_id: null },
   });

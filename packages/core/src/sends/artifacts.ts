@@ -238,7 +238,9 @@ export function createArtifactCommand(
   roomId: string,
   body: CreateArtifactBody,
   run?: RunWrite,
+  person?: Actor,
 ): Promise<CommandOutcome<ArtifactDto>> {
+  const who = person ?? actor;
   return runCommand<ArtifactDto>(
     db,
     {
@@ -247,8 +249,8 @@ export function createArtifactCommand(
       routeId: CREATE_ARTIFACT_ROUTE_ID,
       authorize: async (d) => {
         if (run) return authorizeRunRoom(roomId, run);
-        await authorizeRoom(d, actor, roomId, 'room.read');
-        await assertController(d, actor, roomId);
+        await authorizeRoom(d, who, roomId, 'room.read');
+        await assertController(d, who, roomId);
       },
       params: { id: roomId },
       body,
@@ -314,7 +316,9 @@ export function saveDraftCommand(
   artifactId: string,
   body: SaveDraftBody,
   run?: RunWrite,
+  person?: Actor,
 ): Promise<CommandOutcome<ArtifactDto>> {
+  const who = person ?? actor;
   return runCommand<ArtifactDto>(
     db,
     {
@@ -322,10 +326,10 @@ export function saveDraftCommand(
       commandKey: body.commandKey,
       routeId: SAVE_DRAFT_ROUTE_ID,
       authorize: async (d) => {
-        const roomId = await loadArtifactRoom(d, actor, artifactId);
+        const roomId = await loadArtifactRoom(d, who, artifactId);
         if (run) return authorizeRunRoom(roomId, run);
-        await authorizeRoom(d, actor, roomId, 'room.read');
-        await assertController(d, actor, roomId);
+        await authorizeRoom(d, who, roomId, 'room.read');
+        await assertController(d, who, roomId);
       },
       params: { id: artifactId },
       body,

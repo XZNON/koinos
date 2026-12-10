@@ -75,6 +75,8 @@ export const TaskViewerCan = z.object({
   manage: z.boolean(),
   assign: z.boolean(),
   respond: z.boolean(),
+  /** The viewer is the person an offered external agent acts for: they may decline the offer for it. */
+  declineForAgent: z.boolean(),
   report: z.boolean(),
   review: z.boolean(),
   cancel: z.boolean(),

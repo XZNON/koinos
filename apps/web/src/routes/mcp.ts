@@ -37,6 +37,7 @@ export function mcpRoutes(
           {
             db: deps.db,
             limiter: patLimiter,
+            ...(deps.connectors ? { connectors: deps.connectors } : {}),
             log: (entry) => {
               req.log.info(entry, 'mcp call');
             },
