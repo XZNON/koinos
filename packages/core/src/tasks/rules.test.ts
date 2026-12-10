@@ -79,6 +79,7 @@ describe('05 task transition table', () => {
     'active:report_done',
     'review:accept_result',
     'review:request_revision',
+    'review:reoffer',
     'active:fail',
     'recovering:fail',
     'active:recover',
@@ -86,6 +87,7 @@ describe('05 task transition table', () => {
     'recovering:restart',
     'recovering:assign',
     'active:release',
+    'waiting:release',
   ]);
   const events: TaskEvent[] = [
     'assign',
@@ -98,6 +100,7 @@ describe('05 task transition table', () => {
     'report_done',
     'accept_result',
     'request_revision',
+    'reoffer',
     'fail',
     'recover',
     'restart',

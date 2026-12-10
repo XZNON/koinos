@@ -62,6 +62,7 @@ export const EVENT_KINDS = [
   'attempt.ended',
   'attempt.unresolved',
   'attempt.checkpoint_saved',
+  'attempt.lease_renewed',
   'task.escalated',
   'hold.cleared',
   'judgment.decided',
