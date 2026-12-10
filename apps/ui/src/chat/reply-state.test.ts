@@ -121,4 +121,16 @@ describe('applyRequest and requestsByMessage', () => {
         ?.map((r) => r.id),
     ).toEqual([a.id, b.id]);
   });
+
+  it('after a retry only the newest request of that agent keeps a chip, so one Retry', () => {
+    const failed = request({ id: id(1), state: 'failed' });
+    const retried = request({
+      id: id(2),
+      state: 'queued',
+      createdAt: '2026-12-10T10:05:00.000Z',
+    });
+    const map = applyReplyEvents(new Map(), [event(1, failed), event(2, retried)]);
+    const chips = requestsByMessage(map).get(failed.messageId) ?? [];
+    expect(chips.map((r) => r.id)).toEqual([retried.id]);
+  });
 });

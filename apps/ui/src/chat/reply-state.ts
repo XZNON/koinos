@@ -65,15 +65,30 @@ export function applyReplyEvents(map: RequestMap, events: readonly EventDto[]): 
   return out;
 }
 
-/** The requests per question message, oldest first, so independent questions keep their own chips. */
+/**
+ * The requests per question message, oldest first, one per addressed agent: a retry replaces the
+ * failed request it retried, so only the newest chip (and one Retry) remains.
+ */
 export function requestsByMessage(map: RequestMap): Map<string, ReplyRequestDto[]> {
-  const out = new Map<string, ReplyRequestDto[]>();
   const all = [...map.values()].map((t) => t.request);
-  all.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  const newest = new Map<string, ReplyRequestDto>();
   for (const request of all) {
+    const key = `${request.messageId}:${request.agent.id}`;
+    const held = newest.get(key);
+    if (!held || newer(request, held)) newest.set(key, request);
+  }
+  const out = new Map<string, ReplyRequestDto[]>();
+  const kept = [...newest.values()].sort(
+    (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+  );
+  for (const request of kept) {
     const list = out.get(request.messageId) ?? [];
     list.push(request);
     out.set(request.messageId, list);
   }
   return out;
 }
+
+const newer = (a: ReplyRequestDto, b: ReplyRequestDto) =>
+  a.createdAt.localeCompare(b.createdAt) > 0 ||
+  (a.createdAt === b.createdAt && a.id.localeCompare(b.id) > 0);

@@ -4,7 +4,7 @@ import { useReplyRequests } from '../api/chat-queries.js';
 import { useSession } from '../api/queries.js';
 import { ReplyChip } from './ReplyChip.js';
 import { WhyPanel } from './WhyPanel.js';
-import { attachAnswers } from './attach.js';
+import { answerLabel, attachAnswers } from './attach.js';
 
 /** 10 §3: people by display name; agents carry a label; system is "Koinos". */
 export function authorName(author: PrincipalRef): string {
@@ -21,14 +21,15 @@ function labels(author: PrincipalRef): string[] {
   return out;
 }
 
-function Item({ message, nested }: { message: MessageDto; nested?: boolean }) {
+function Item({ message, answerTo }: { message: MessageDto; answerTo?: string }) {
   return (
     <div
       id={`message-${message.id}`}
-      data-testid={nested ? 'answer' : 'message'}
+      data-testid={answerTo ? 'answer' : 'message'}
       data-seq={message.seq}
       data-author-kind={message.author.kind}
     >
+      {answerTo && <p className="text-xs text-gray-500">{answerLabel(answerTo)}</p>}
       <div className="flex items-baseline gap-2 text-xs text-gray-600">
         <span className="font-medium text-gray-900">{authorName(message.author)}</span>
         {labels(message.author).map((label) => (
@@ -85,7 +86,7 @@ export function MessageList({ messages }: { messages: MessageDto[] }) {
             <ol className="ml-4 mt-2 flex flex-col gap-2 border-l border-gray-200 pl-3">
               {answers.map((answer) => (
                 <li key={answer.id}>
-                  <Item message={answer} nested />
+                  <Item message={answer} answerTo={authorName(message.author)} />
                 </li>
               ))}
             </ol>

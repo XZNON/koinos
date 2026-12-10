@@ -29,3 +29,8 @@ export function attachAnswers(messages: readonly MessageDto[]): MessageGroup[] {
   }
   return out;
 }
+
+/** The label above an attached answer (10 §3). */
+export function answerLabel(questionAuthorName: string): string {
+  return `Answer to ${questionAuthorName}`;
+}

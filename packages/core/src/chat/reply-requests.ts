@@ -201,6 +201,17 @@ export function retryReplyRequestCommand(
       if (row.state !== 'failed') {
         throw new KoinosError('conflict', 'Only a failed request can be retried');
       }
+      const newer = await tx
+        .selectFrom('reply_request')
+        .select('id')
+        .where('message_id', '=', row.message_id)
+        .where('agent_principal_id', '=', row.agent_principal_id)
+        .where('created_at', '>', (eb) =>
+          eb.selectFrom('reply_request').select('created_at').where('id', '=', id),
+        )
+        .limit(1)
+        .executeTakeFirst();
+      if (newer) throw new KoinosError('conflict', 'This request was already retried');
       const [dto] = await createReplyRequests(tx, actor, {
         roomId: row.room_id,
         messageId: row.message_id,

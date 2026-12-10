@@ -1,6 +1,6 @@
 import type { MessageDto } from '@koinos/contracts';
 import { describe, expect, it } from 'vitest';
-import { attachAnswers } from './attach.js';
+import { answerLabel, attachAnswers } from './attach.js';
 
 const principal = (kind: 'person' | 'agent') => ({
   id: kind === 'agent' ? 'a' : 'p',
@@ -44,5 +44,11 @@ describe('attachAnswers', () => {
       msg('r9', 3, 'agent', 'missing'),
     ]);
     expect(groups.map((g) => g.message.id)).toEqual(['q1', 'p2', 'r9']);
+  });
+});
+
+describe('answerLabel', () => {
+  it('names the question author', () => {
+    expect(answerLabel('Asha')).toBe('Answer to Asha');
   });
 });
