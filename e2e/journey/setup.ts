@@ -93,7 +93,7 @@ export async function accountLink(
   accountId: string,
 ): Promise<string> {
   const res = await forgeCall(webUrl, forgeUrl, site, accountId, 'POST', '/account-links', {
-    commandKey: crypto.randomUUID(),
+    commandKey: `01900000-0000-7000-8000-${crypto.randomUUID().slice(-12)}`,
   });
   if (res.status !== 201) throw new Error(`account-links answered ${res.status}`);
   return (res.body as { url: string }).url;

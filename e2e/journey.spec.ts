@@ -25,6 +25,7 @@ const site: Site = {
   cloudId: `cloud-${run}`,
   siteUrl: `https://journey-${run}.atlassian.net`,
 };
+const ME = `You (Asha ${run}, as Asha)`;
 const PASSWORD = 'journey-password-123';
 
 test.describe.configure({ mode: 'serial' });
@@ -89,7 +90,77 @@ test('1 Home: Demo badge and persona switcher', async () => {
     'Casey · Simulated',
   ]);
   frontend = await roomId('Frontend');
+  // Backend is private: its id is visible to Ben, its lead.
+  await asPersona('Ben · Simulated');
   backend = await roomId('Backend');
+  await asPersona(ME);
   expect(frontend).not.toBe('');
   expect(backend).not.toBe('');
+});
+
+const newTask = async (
+  title: string,
+  kind: 'work' | 'verify',
+  assignee: string,
+): Promise<string> => {
+  await page.goto(`/rooms/${frontend}?panel=tasks`);
+  const panel = page.getByRole('complementary', { name: 'Tasks' });
+  await panel.getByLabel('Title').fill(title);
+  await panel.getByLabel('Brief').fill('Do the task');
+  await panel.getByLabel('Expected result').fill('A finding');
+  await panel.getByLabel('Kind').selectOption(kind);
+  await panel.getByLabel('Assignee').selectOption({ label: assignee });
+  await panel.getByRole('button', { name: 'Create task' }).click();
+  await panel.getByRole('link', { name: title }).click();
+  await expect(page.getByTestId('task-status')).toBeVisible();
+  return /\/tasks\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
+};
+
+test('2 tasks: CKO-1 on a task, an unsuitable agent leaves it queued for the lead, then the Frontend agent takes work', async () => {
+  const unsuitable = await newTask(
+    `Verify checkout ${run}`,
+    'verify',
+    'Frontend specialist (Agent)',
+  );
+  expect(unsuitable).not.toBe('');
+  await expect(page.getByTestId('queued-for')).toContainText('Queued for');
+  await page.getByLabel('Jira issue key').fill('CKO-1');
+  await page.getByRole('button', { name: /Link/ }).first().click();
+  await expect(page.getByText('CKO-1').first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /Open in Jira/ })).toBeVisible();
+
+  await newTask(`Wire the form ${run} [fake:j-work]`, 'work', 'Frontend specialist (Agent)');
+  await expect(page.getByTestId('task-status')).toContainText('Done', { timeout: 120_000 });
+});
+
+test('3 mentions: Asha and then Ben mention the room master; both answers attach', async () => {
+  await page.goto(`/rooms/${frontend}`);
+  await say('@Frontend master what is the status of the form?');
+  await expect(page.getByText('Answer from the journey model.')).toHaveCount(1, {
+    timeout: 120_000,
+  });
+  await asPersona('Ben · Simulated');
+  await say('@Frontend master and what about the mobile layout?');
+  await expect(page.getByText('Answer from the journey model.')).toHaveCount(2, {
+    timeout: 120_000,
+  });
+  await asPersona(ME);
+});
+
+test('4 ask: the Frontend master asks Backend, Ben releases, Frontend sees it; Why? names the unreadable request', async () => {
+  await page.goto(`/rooms/${frontend}`);
+  await say(`@Frontend master ask Backend about retries [fake:j-ask=${backend}]`);
+  await asPersona('Ben · Simulated');
+  await page.goto(`/rooms/${backend}?panel=releases`);
+  const row = page.getByTestId('release-row').first();
+  await expect(row).toBeVisible({ timeout: 120_000 });
+  await row.getByRole('button', { name: 'Release' }).click();
+  await expect(page.getByTestId('release-status').first()).toHaveText('Released');
+  await asPersona(ME);
+  await page.goto(`/rooms/${frontend}`);
+  await expect(page.getByTestId('release-label').first()).toContainText('Released from Backend');
+  await page.getByText('Why?', { exact: true }).last().click();
+  await expect(page.getByRole('region', { name: 'Why this answer' })).toContainText(
+    '1 request could not be read here',
+  );
 });

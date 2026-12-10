@@ -14,6 +14,7 @@ export default defineConfig({
   retries: 0,
   forbidOnly: true,
   reporter: [['list']],
-  use: { baseURL: webUrl, trace: 'retain-on-failure' },
+  use: { baseURL: webUrl, trace: 'retain-on-failure', actionTimeout: 20_000 },
+  expect: { timeout: 15_000 },
   projects: [{ name: 'journey', use: { browserName: 'chromium' } }],
 });
