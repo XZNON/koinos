@@ -1,4 +1,4 @@
-import { claimRun, postMessageCommand } from '../../core/src/index.js';
+import { claimRun, postMessageCommand, type ConnectorRegistry } from '../../core/src/index.js';
 import type { Db, DbHandle } from '@koinos/db';
 import {
   loadModelsConfig,
@@ -36,6 +36,7 @@ export async function startWebApp(
   handle: DbHandle,
   options: {
     models?: ModelsConfig;
+    connectors?: ConnectorRegistry;
     logStream?: NodeJS.WritableStream;
     /** Pause settings of the gateway; tests inject a fast sleep. */
     gateway?: GatewayPauseOptions;
@@ -54,6 +55,7 @@ export async function startWebApp(
       ? { logLevel: 'info', logStream: options.logStream }
       : { logLevel: 'silent' }),
     ...(options.models ? { models: options.models } : {}),
+    ...(options.connectors ? { connectors: options.connectors } : {}),
     ...(options.spend ? { spend: options.spend } : {}),
     ...(options.gateway ? { gateway: options.gateway } : {}),
   });

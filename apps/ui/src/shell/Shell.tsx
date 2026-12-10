@@ -4,6 +4,7 @@ import { useApiClient } from '../api/context.js';
 import { useSession } from '../api/queries.js';
 import { ApiError } from '../api/client.js';
 import { isForge } from '../lib/runtime.js';
+import { P0Bar } from '../sends/P0Bar.js';
 import { InboxBell } from './InboxBell.js';
 import { Nav } from './Nav.js';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher.js';
@@ -52,6 +53,7 @@ export function Shell() {
           )}
         </span>
       </header>
+      <P0Bar />
       <div className="flex min-h-0 flex-1">
         <Nav />
         <main className="min-w-0 flex-1">

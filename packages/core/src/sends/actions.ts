@@ -12,6 +12,7 @@ import { actionDto } from './dto.js';
 import { assertController, holdsPublisher, isRealPerson, lockRoomGeneration } from './guards.js';
 import { placeSourceHolds } from './holds.js';
 import { authorizeAction, loadArtifactRoom } from './load.js';
+import { assertRunGeneration, authorizeRunRoom, type RunWrite } from './run-guards.js';
 
 export const PROPOSE_ROUTE_ID = 'POST /artifacts/:id/actions';
 export const CANCEL_ROUTE_ID = 'POST /actions/:id/cancel';
@@ -27,6 +28,7 @@ export function proposeSendCommand(
   connectors: ConnectorRegistry,
   artifactId: string,
   body: ProposeSendBody,
+  run?: RunWrite,
 ): Promise<CommandOutcome<ActionDto>> {
   return runCommand<ActionDto>(
     db,
@@ -36,6 +38,7 @@ export function proposeSendCommand(
       routeId: PROPOSE_ROUTE_ID,
       authorize: async (d) => {
         const roomId = await loadArtifactRoom(d, actor, artifactId);
+        if (run) return authorizeRunRoom(roomId, run);
         await authorizeRoom(d, actor, roomId, 'room.read');
         await assertController(d, actor, roomId);
       },
@@ -50,7 +53,10 @@ export function proposeSendCommand(
         .where('workspace_id', '=', actor.workspaceId)
         .forUpdate()
         .executeTakeFirstOrThrow();
-      await lockRoomGeneration(tx, actor.workspaceId, artifact.room_id, body.controlGeneration);
+      if (run) await assertRunGeneration(tx, run.auth, artifact.room_id);
+      else {
+        await lockRoomGeneration(tx, actor.workspaceId, artifact.room_id, body.controlGeneration);
+      }
       const installation = await tx
         .selectFrom('forge_installation')
         .select('cloud_id')

@@ -65,7 +65,8 @@ describe('revoking a grant and leadership', () => {
       (await api(s.app, 'GET', `/rooms/${f.room.id}`, { session: member })).body,
     );
     expect(dto.lead?.id).toBe(f.houseAdmin.principalId);
-    expect(dto.controller).toBeNull();
+    // RoomDto.controller is the effective controller: no explicit one, so the new lead (#25 ruling).
+    expect(dto.controller?.id).toBe(f.houseAdmin.principalId);
     // The new lead manages the room.
     const ok = await api(s.app, 'PUT', `/rooms/${f.room.id}/members/${f.agentId}`, {
       session: admin,

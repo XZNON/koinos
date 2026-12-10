@@ -141,6 +141,7 @@ export async function actionDtos(
           live.publisher_principal_id === actor.principalId,
         canCancel: proposed && (row.created_by === actor.principalId || isPublisher),
         canSendAgain: row.state === 'unknown' && isPublisher,
+        canCheckAgain: row.state === 'unknown' && isPublisher,
       },
       version: row.version,
       createdAt: row.created_at.toISOString(),

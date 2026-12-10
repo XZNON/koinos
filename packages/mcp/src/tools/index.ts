@@ -1,8 +1,10 @@
-import type { Db, RunAuth } from '@koinos/core';
+import type { ConnectorRegistry, Db, RunAuth } from '@koinos/core';
 import type { CallId } from '../receipts.js';
 import { getTool } from './get.js';
+import { proposeSendTool } from './propose-send.js';
 import { delegateTool, reportTool } from './delegate.js';
 import { replyTool } from './reply.js';
+import { saveDraftTool } from './save-draft.js';
 
 export interface ToolContext {
   db: Db;
@@ -10,6 +12,7 @@ export interface ToolContext {
   args: unknown;
   /** JSON-RPC `id` of the `tools/call`; the idempotency sequence (INV-24). */
   callId: CallId;
+  connectors: ConnectorRegistry;
 }
 
 export interface Tool {
@@ -20,7 +23,14 @@ export interface Tool {
 }
 
 /** Append-only registry (11, shared-file rules): each slice registers the tools it implements. */
-export const TOOLS: readonly Tool[] = [getTool, replyTool, delegateTool, reportTool];
+export const TOOLS: readonly Tool[] = [
+  getTool,
+  replyTool,
+  delegateTool,
+  reportTool,
+  saveDraftTool,
+  proposeSendTool,
+];
 
 /** `tools/list` for a run: the implemented tools ∩ the run's tool grant (07). */
 export function toolsFor(grant: readonly string[]): Tool[] {
