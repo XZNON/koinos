@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { HouseGrants } from '../admin/HouseGrants.js';
 import { InviteForm } from '../admin/InviteForm.js';
+import { DemoTab } from '../admin/DemoTab.js';
 import { OpsTab } from '../admin/OpsTab.js';
 import { OnceLinkDialog } from '../admin/OnceLinkDialog.js';
 import { closeLink, noLink, showLink, type OnceLinkState } from '../admin/once-link.js';
@@ -17,6 +18,7 @@ import {
 } from '../api/places.js';
 import { useSession } from '../api/queries.js';
 import { attribute } from '../lib/attribution.js';
+import { demoTabVisible } from '../lib/persona.js';
 import { NotFound } from './NotFound.js';
 
 function ResetLinkForm() {
@@ -195,18 +197,21 @@ const TABS = [
   { id: 'ops', title: 'Ops' },
 ] as const;
 
-/** Admin (10 §2): tabs `people`, `houses` and `ops` (S4);  `demo` (S13) add theirs later. */
+/** Admin (10 §2): tabs `people`, `houses`, `ops` (S4) and `demo` (S13c, only from the server's demo flags). */
 export function Admin() {
   const session = useSession();
   const [params] = useSearchParams();
   if (session.data && !session.data.isAdmin) return <NotFound />;
+  const showDemo = session.data ? demoTabVisible(session.data) : false;
+  const tabs = showDemo ? [...TABS, { id: 'demo', title: 'Demo' }] : TABS;
   const wanted = params.get('tab');
-  const tab = wanted === 'houses' || wanted === 'ops' ? wanted : 'people';
+  const tab =
+    wanted === 'houses' || wanted === 'ops' || (wanted === 'demo' && showDemo) ? wanted : 'people';
   return (
     <section className="p-4">
       <h1 className="mb-3 text-lg font-semibold">Admin</h1>
       <div role="tablist" className="mb-4 flex gap-4 border-b border-gray-200 text-sm">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <Link
             key={t.id}
             role="tab"
@@ -221,6 +226,7 @@ export function Admin() {
       {tab === 'people' && <PeopleTab />}
       {tab === 'houses' && <HousesTab />}
       {tab === 'ops' && <OpsTab />}
+      {tab === 'demo' && <DemoTab />}
     </section>
   );
 }

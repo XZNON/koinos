@@ -5,6 +5,8 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 import { ApiClientContext } from '../api/context.js';
 import { createForgeClient } from '../api/forge-client.js';
+import { PersonaRefetch, PersonaStoreContext } from '../api/persona-context.js';
+import { createPersonaStore } from '../api/persona-store.js';
 import { appRoutes } from '../routes.js';
 import '../styles.css';
 import { pathOf, syncHistory } from './history.js';
@@ -15,7 +17,8 @@ async function start() {
     initialEntries: [pathOf(history.location)],
   });
   syncHistory(router, history);
-  const client = createForgeClient((input) => invokeRemote(input));
+  const persona = createPersonaStore();
+  const client = createForgeClient((input) => invokeRemote(input), persona);
   const queryClient = new QueryClient();
 
   const root = document.getElementById('root');
@@ -24,7 +27,10 @@ async function start() {
     <StrictMode>
       <ApiClientContext.Provider value={client}>
         <QueryClientProvider client={queryClient}>
-          <RouterProvider router={router} />
+          <PersonaStoreContext.Provider value={persona}>
+            <PersonaRefetch store={persona} />
+            <RouterProvider router={router} />
+          </PersonaStoreContext.Provider>
         </QueryClientProvider>
       </ApiClientContext.Provider>
     </StrictMode>,

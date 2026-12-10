@@ -50,7 +50,10 @@ export function Inbox() {
                   open.mutate(n.id, {
                     onSuccess: (result) => {
                       const roomId = result.subject.roomId;
-                      if (roomId) void navigate(`/rooms/${roomId}`);
+                      if (roomId)
+                        void navigate(
+                          `/rooms/${roomId}${result.subject.kind === 'publication' ? '?panel=releases' : ''}`,
+                        );
                     },
                   })
                 }

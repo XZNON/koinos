@@ -1,7 +1,7 @@
 import type { HoldDto } from '@koinos/contracts';
 import { attribute } from '../../lib/attribution.js';
 
-export type HoldButtonId = 'mark_ready' | 'backup_clear' | 'override_stale';
+export type HoldButtonId = 'mark_ready' | 'backup_clear' | 'override_stale' | 'grant_clearance';
 
 export interface HoldButton {
   id: HoldButtonId;
@@ -26,7 +26,8 @@ function buttonsOf(hold: HoldDto): HoldButton[] {
     out.push({ id: 'backup_clear', label: 'Clear as backup…', needsReason: true });
   if (hold.kind === 'stale' && hold.viewer.canOverrideStale)
     out.push({ id: 'override_stale', label: 'Override…', needsReason: true });
-  // Clearance rows are text only until S10 adds the grant button.
+  if (hold.kind === 'clearance' && hold.viewer.canGrantClearance)
+    out.push({ id: 'grant_clearance', label: 'Grant clearance', needsReason: false });
   return out;
 }
 
@@ -41,7 +42,9 @@ function textOf(hold: HoldDto): string {
         : `Stale: ${hold.reason}`;
     }
     case 'clearance':
-      return `Needs clearance: ${hold.reason}`;
+      return hold.publication
+        ? `Guest clearance needed from ${hold.publication.sourceRoomName}`
+        : `Guest clearance needed: ${hold.reason}`;
   }
 }
 

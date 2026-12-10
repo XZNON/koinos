@@ -7,6 +7,7 @@ import { TimelineEvents } from './TimelineEvents.js';
 import { ReplyChip } from './ReplyChip.js';
 import { WhyPanel } from './WhyPanel.js';
 import { answerLabel, attachAnswers } from './attach.js';
+import { releaseLabel } from '../releases/release-label.js';
 import { MESSAGE_ACTIONS } from './message-actions/index.js';
 
 /** 10 §3: people by display name; agents carry a label; system is "Koinos". */
@@ -42,6 +43,11 @@ export function Item({ message, answerTo }: { message: MessageDto; answerTo?: st
         ))}
         <time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleTimeString()}</time>
       </div>
+      {releaseLabel(message.release) && (
+        <p data-testid="release-label" className="text-xs font-medium text-gray-700">
+          {releaseLabel(message.release)}
+        </p>
+      )}
       <p className="whitespace-pre-wrap">{message.body}</p>
       {message.author.kind === 'agent' && message.runId !== null && (
         <WhyPanel messageId={message.id} />

@@ -5,8 +5,11 @@ import { useSession } from '../api/queries.js';
 import { ApiError } from '../api/client.js';
 import { isForge } from '../lib/runtime.js';
 import { P0Bar } from '../sends/P0Bar.js';
+import { AmberBar } from './AmberBar.js';
+import { DemoBadge } from './DemoBadge.js';
 import { InboxBell } from './InboxBell.js';
 import { Nav } from './Nav.js';
+import { PersonaSwitcher } from './PersonaSwitcher.js';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher.js';
 
 /** Signed-in frame (10 §1): workspace name, left nav with Home, sign out. */
@@ -38,6 +41,8 @@ export function Shell() {
       <header className="flex items-center justify-between border-b border-gray-200 px-4 py-2">
         <span className="font-semibold">{session.data.workspace.name}</span>
         <span className="flex items-center gap-3 text-sm">
+          <DemoBadge />
+          <PersonaSwitcher />
           <InboxBell />
           <WorkspaceSwitcher />
           {session.data.actor.displayName}
@@ -53,6 +58,7 @@ export function Shell() {
           )}
         </span>
       </header>
+      <AmberBar />
       <P0Bar />
       <div className="flex min-h-0 flex-1">
         <Nav />

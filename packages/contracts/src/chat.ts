@@ -96,6 +96,8 @@ export const ProvenanceSourceDto = z.object({
   id: Uuid,
   revision: z.number().int().nonnegative(),
   reason: z.string(),
+  /** A `publication` source: the room it was released from; null for every other kind. */
+  sourceRoomName: z.string().nullable().default(null),
 });
 export type ProvenanceSourceDto = z.infer<typeof ProvenanceSourceDto>;
 
