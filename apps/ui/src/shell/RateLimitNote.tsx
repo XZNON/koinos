@@ -6,7 +6,10 @@ import { throttle } from '../lib/throttle.js';
  * so the countdown is what the tab will really do (issue #76).
  */
 export function RateLimitNote() {
-  const active = useSyncExternalStore(throttle.subscribe, () => throttle.waitMs() > 0);
+  const active = useSyncExternalStore(
+    (cb) => throttle.subscribe(cb),
+    () => throttle.waitMs() > 0,
+  );
   const [, tick] = useState(0);
   useEffect(() => {
     if (!active) return;
