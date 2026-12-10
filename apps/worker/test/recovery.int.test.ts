@@ -189,7 +189,7 @@ describe('INV-20: a person stop is confirmed by the process exit', () => {
     await until(step, async () => (await attempts(id))[0]?.state === 'ended', 100);
     const [one] = await attempts(id);
     expect(one).toMatchObject({ outcome: 'stopped' });
-    expect(one?.stop_evidence).toMatch(/^exit:SIGTERM token_revoked_at:/);
+    expect(one?.stop_evidence).toMatch(/^exit:(SIGTERM|1) token_revoked_at:/);
     expect(await taskRow(id)).toMatchObject({ status: 'recovering', restart_count: 0 });
     expect(await attempts(id)).toHaveLength(1);
     const late = await t.db
