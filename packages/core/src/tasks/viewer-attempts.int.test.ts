@@ -1,6 +1,6 @@
 import { withTx } from '@koinos/db';
 import { createTestDb, type TestDb } from '@koinos/db/testing';
-import { taskRoom, type TaskRoom } from '@koinos/testkit';
+import { memberWithHome, taskRoom, type TaskRoom } from '@koinos/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { viewerCanStopRun } from '../runs/stop.js';
 import { claimRun } from '../runs/claim.js';
@@ -99,5 +99,20 @@ describe('viewerCan stop, restart and answer', () => {
     await stopTaskCommand(t.db, r.person.actor, a.taskId, { commandKey: key(), attemptNo: 1 });
     await withTx(t.db, (tx) => confirmAttemptStop(tx, a.runId, { code: null, signal: 'SIGTERM' }));
     expect(await viewerCanStopRun(t.db, r.person.actor, a.runId)).toBe(false);
+  });
+
+  it('INV-02/04: a missing, other-workspace or unreadable run is not_found, never {stop:false}', async () => {
+    const a = await running();
+    const elsewhere = await memberWithHome(t.db);
+    const missing = '01900000-0000-7000-8000-00000000dead';
+    for (const [actor, id] of [
+      [r.person.actor, missing],
+      [elsewhere.actor, a.runId],
+      [r.stranger.actor, a.runId],
+    ] as const) {
+      await expect(viewerCanStopRun(t.db, actor, id)).rejects.toMatchObject({ code: 'not_found' });
+    }
+    // Visible but not allowed: false, not an error.
+    expect(await viewerCanStopRun(t.db, r.reviewer.actor, a.runId)).toBe(false);
   });
 });

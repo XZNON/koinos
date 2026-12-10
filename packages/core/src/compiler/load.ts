@@ -248,7 +248,11 @@ export async function loadSnapshot(
     if (typeof cp.next_step === 'string' && cp.next_step) lines.push(`Next: ${cp.next_step}`);
     if (list(cp.open_questions).length) lines.push(`Open: ${list(cp.open_questions).join('; ')}`);
     if (list(cp.evidence_refs).length) lines.push(`Evidence: ${list(cp.evidence_refs).join('; ')}`);
-    if (typeof cp.notes === 'string' && cp.notes) lines.push(`Direction: ${cp.notes}`);
+    // `direction` is only what a person gave this attempt's restart; agent-written notes are labelled as such.
+    if (typeof cp.direction === 'string' && cp.direction) lines.push(`Direction: ${cp.direction}`);
+    if (typeof cp.notes === 'string' && cp.notes && cp.notes !== cp.direction) {
+      lines.push(`Notes: ${cp.notes}`);
+    }
     if (lines.length) {
       checkpoint = {
         attemptNo: attemptNo,

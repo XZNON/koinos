@@ -50,6 +50,17 @@ describe('attempt script', () => {
     expect(attemptStep(body(p, [`[fake:ask=${PERSON}]`, '{}'])).kind).toBe('text');
   });
 
+  it('direct: the master restarts the named task with direct_task, then replies', () => {
+    const id = '01900000-0000-7000-8000-0000000000aa';
+    const p = `@master [fake:direct=${id}]`;
+    const m = `[fake:direct=${id}]`;
+    expect(modeOf(body(p, []).messages)).toBe('direct');
+    expect(JSON.stringify(attemptStep(body(p, [m])))).toContain(
+      `direct_task({ task_id: '${id}', action: 'restart'`,
+    );
+    expect(JSON.stringify(attemptStep(body(p, [m, '{}'])))).toContain('koinos.reply');
+  });
+
   it('repeats a step that hit the start race', () => {
     const b = body('Verify [fake:hang]', ["Unknown tool 'koinos.get'"]);
     expect(JSON.stringify(attemptStep(b))).toContain('koinos.get');

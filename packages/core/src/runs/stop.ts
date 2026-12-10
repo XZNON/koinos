@@ -53,18 +53,19 @@ async function assertMayStopRun(db: Db | Tx, actor: Actor, runId: string): Promi
   throw new KoinosError('forbidden', 'Only the requester, a controller or the task owner can stop');
 }
 
-/** Whether `actor` may stop the run and it still has something to stop: the rule the command enforces. `false` for a run the actor may not see. */
+/**
+ * `GET /runs/:id/viewer` `stop`: the rule `POST /runs/:id/stop` enforces, plus `false` once the run has
+ * nothing to stop. A run that is missing, in another workspace or unreadable is `not_found` (INV-02, INV-04).
+ */
 export async function viewerCanStopRun(db: Db, actor: Actor, runId: string): Promise<boolean> {
+  const run = await loadRun(db, actor.workspaceId, runId);
   try {
-    const run = await loadRun(db, actor.workspaceId, runId);
-    if (!['queued', ...LIVE_PROCESS].includes(run.state)) return false;
     await assertMayStopRun(db, actor, runId);
-    return true;
   } catch (e) {
-    if (e instanceof KoinosError && (e.code === 'forbidden' || e.code === 'not_found'))
-      return false;
+    if (e instanceof KoinosError && e.code === 'forbidden') return false;
     throw e;
   }
+  return ['queued', ...LIVE_PROCESS].includes(run.state);
 }
 
 /**

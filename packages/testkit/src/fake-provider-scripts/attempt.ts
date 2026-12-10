@@ -8,6 +8,7 @@
  *
  * - `[fake:report]` (for example in a restart direction) or `[fake:answered]` (in the person's reply):
  *   save a checkpoint, then `report` a pass.
+ * - `[fake:direct=<task id>]` (a message to the room master): `direct_task` restart of that task, then `reply`.
  * - `[fake:ask=<person id>]`: `request_input` to that person, then close with text.
  * - `[fake:hang]`: save a checkpoint, then stall so the attempt stays running until a person stops it.
  * - None: close with text.
@@ -19,20 +20,24 @@ export type AttemptStep =
   | { kind: 'text'; text: string }
   | { kind: 'stall' };
 
-const GET = `const r = await tools.koinos.get({ ref: 'context' }); const s = JSON.stringify(r); const out = []; for (const m of ['[fake:report]', '[fake:answered]', '[fake:hang]']) if (s.includes(m)) out.push(m); const a = s.match(/\\[fake:ask=[0-9a-f-]{36}\\]/); if (a) out.push(a[0]); return out.join(' ') || 'no markers';`;
+const GET = `const r = await tools.koinos.get({ ref: 'context' }); const s = JSON.stringify(r); const out = []; for (const m of ['[fake:report]', '[fake:answered]', '[fake:hang]']) if (s.includes(m)) out.push(m); for (const k of ['ask', 'direct']) { const a = s.match(new RegExp('\\[fake:' + k + '=[0-9a-f-]{36}\\]')); if (a) out.push(a[0]); } return out.join(' ') || 'no markers';`;
 const CHECKPOINT = `const r = await tools.koinos.checkpoint({ completed_steps: ['read the brief'], next_step: 'verify the form', open_questions: [], evidence_refs: [] }); return JSON.stringify(r);`;
 const REPORT = `const r = await tools.koinos.report({ summary: 'Verified by the scripted attempt model.', outcome: 'pass' }); return JSON.stringify(r);`;
+const direct = (taskId: string): string =>
+  `const r = await tools.koinos.direct_task({ task_id: '${taskId}', action: 'restart', direction: '[fake:report] restarted by the master' }); return JSON.stringify(r);`;
+const REPLY = `const r = await tools.koinos.reply({ body: 'Restarted the task as directed.' }); return JSON.stringify(r);`;
 const ask = (personId: string): string =>
   `const r = await tools.koinos.request_input({ person_id: '${personId}', question: 'Which environment should I use?' }); return JSON.stringify(r);`;
 
 const text = (m: ChatMessage): string =>
   typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? '');
 
-export type AttemptMode = 'report' | 'ask' | 'hang' | 'none';
+export type AttemptMode = 'direct' | 'report' | 'ask' | 'hang' | 'none';
 
 /** The mode the conversation asks for; an answer or a report marker wins so a later attempt can redirect. */
 export function modeOf(messages: readonly ChatMessage[]): AttemptMode {
   const all = messages.map(text).join('\n');
+  if (/\[fake:direct=[0-9a-f-]{36}\]/.test(all)) return 'direct';
   if (all.includes('[fake:report]') || all.includes('[fake:answered]')) return 'report';
   if (/\[fake:ask=[0-9a-f-]{36}\]/.test(all)) return 'ask';
   if (all.includes('[fake:hang]')) return 'hang';
@@ -52,6 +57,12 @@ export function attemptStep(body: ChatBody): AttemptStep {
       : { kind: 'text', text: 'Done.' };
   if (done === 0) return call(GET);
   if (mode === 'none') return { kind: 'text', text: 'Done.' };
+  if (mode === 'direct') {
+    // The room master (a reply run) restarts the named task with `direct_task`, then answers.
+    const id = /\[fake:direct=([0-9a-f-]{36})\]/.exec(messages.map(text).join('\n'))?.[1] ?? '';
+    if (done === 1) return call(direct(id));
+    return done === 2 ? call(REPLY) : { kind: 'text', text: 'Done.' };
+  }
   if (mode === 'ask') {
     const id = /\[fake:ask=([0-9a-f-]{36})\]/.exec(messages.map(text).join('\n'))?.[1] ?? '';
     return done === 1 ? call(ask(id)) : { kind: 'text', text: 'Waiting for the answer.' };
