@@ -5,6 +5,7 @@ import { emitReplyRequestEvent, refreshQueuedPositions } from '../chat/reply-req
 import { appendEvent } from '../feed/append.js';
 import { finishAttempt, parkOnOpenWork } from '../tasks/attempt-end.js';
 import { lockTask } from '../tasks/guard.js';
+import { writeLateResult } from '../tasks/late-result.js';
 import { notifyTask, openChildCount, openDependencyCount } from '../tasks/lifecycle.js';
 import { attemptEffectOf } from '../tasks/recovery.js';
 import { createAttemptRun, startNextForAttempt, startNextForPair } from './create.js';
@@ -31,9 +32,6 @@ export interface EndRunInput {
 export function nextUtcResume(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 5));
 }
-
-/** Longest late-result text kept (08 §3 step 5). */
-export const LATE_RESULT_MAX_BYTES = 8 * 1024;
 
 const LIVE = ['queued', 'starting', 'running', 'paused_provider'];
 
@@ -272,21 +270,15 @@ async function applyAttemptEffect(
     }
   }
   if (input.lateTail && late) {
-    await appendEvent(tx, {
+    await writeLateResult(tx, {
       workspaceId: run.workspace_id,
       roomId: task.room_id,
-      kind: 'attempt.late_result',
-      subjectKind: 'attempt',
-      subjectId: task.id,
-      actorPrincipalId: run.agent_principal_id,
-      realPrincipalId: run.agent_principal_id,
-      payload: {
-        taskId: task.id,
-        attemptNo,
-        runId: run.id,
-        source: 'supervisor',
-        text: Buffer.from(input.lateTail).subarray(-LATE_RESULT_MAX_BYTES).toString(),
-      },
+      taskId: task.id,
+      attemptNo,
+      agentPrincipalId: run.agent_principal_id,
+      runId: run.id,
+      source: 'supervisor',
+      text: input.lateTail,
     });
   }
   await startNextForAttempt(tx, run.workspace_id, task.id, attemptNo);

@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { postMessageCommand } from '@koinos/core';
+import { gatewayRunOutcomes, postMessageCommand, stopRunCommand } from '@koinos/core';
 import {
   FAKE_OPENCODE_PATH,
   roomWithMaster,
@@ -351,5 +351,42 @@ describe('agent turn, end to end with the fake OpenCode and fake provider', () =
     expect([row.state, row.error]).toEqual(['failed', 'worker_restart']);
     expect(row.token_revoked_at).not.toBeNull();
     expect(await requestState(run.requestId)).toBe('failed');
+  });
+});
+
+async function untilRunning(h: Harness, runId: string): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    await h.step();
+    if ((await runRow(runId)).state === 'running') return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error('run did not start');
+}
+
+describe('S7b: stopping a reply run', () => {
+  it('POST /runs/:id/stop on a live reply run revokes the token; the exit ends it stopped and its request failed', async () => {
+    const f = await roomWithMaster(t.db);
+    const { requestId, runId } = await mention(f, 'hang please [fake:hang]');
+    const h = harness();
+    await untilRunning(h, runId);
+    const out = await stopRunCommand(t.db, f.person.actor, runId, { commandKey: key() });
+    expect(out.status).toBe(202);
+    expect((await runRow(runId)).token_revoked_at).not.toBeNull();
+    await untilEnded(h, runId);
+    await h.drain();
+    expect(await runRow(runId)).toMatchObject({ state: 'stopped' });
+    expect(await requestState(requestId)).toBe('failed');
+  });
+
+  it('a gateway kill-switch refusal still ends the reply run failed(kill_switch); the later exit is a no-op', async () => {
+    const f = await roomWithMaster(t.db);
+    const { requestId, runId } = await mention(f, 'hang please [fake:hang]');
+    const h = harness();
+    await untilRunning(h, runId);
+    await gatewayRunOutcomes(t.db).refuse(runId, 'kill_switch');
+    await untilEnded(h, runId);
+    await h.drain();
+    expect(await runRow(runId)).toMatchObject({ state: 'failed', error: 'kill_switch' });
+    expect(await requestState(requestId)).toBe('failed');
   });
 });

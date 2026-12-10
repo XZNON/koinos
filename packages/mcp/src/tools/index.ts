@@ -2,6 +2,7 @@ import type { ConnectorRegistry, Db, RunAuth } from '@koinos/core';
 import type { CallId } from '../receipts.js';
 import { getTool } from './get.js';
 import { checkpointTool } from './checkpoint.js';
+import { directTaskTool } from './direct-task.js';
 import { proposeSendTool } from './propose-send.js';
 import { delegateTool, reportTool } from './delegate.js';
 import { replyTool } from './reply.js';
@@ -32,6 +33,7 @@ export const TOOLS: readonly Tool[] = [
   checkpointTool,
   saveDraftTool,
   proposeSendTool,
+  directTaskTool,
 ];
 
 /** `tools/list` for a run: the implemented tools ∩ the run's tool grant (07). */

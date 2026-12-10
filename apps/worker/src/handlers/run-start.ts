@@ -117,6 +117,24 @@ export function runStartHandler(deps: RunStartDeps): JobHandler {
             return;
           }
         }
+        // A reply run (no attempt) stopped by a person (`POST /runs/:id/stop` revokes its token): the
+        // exit ends it `stopped`. An attempt run's revoked token is its attempt's business above (a
+        // kill switch leaves the attempt as it is, ruling 17 on #35).
+        if (exit.reason === 'revoked' || exit.reason === 'stopped') {
+          const reply = await db
+            .selectFrom('run')
+            .select('task_id')
+            .where('id', '=', runId)
+            .executeTakeFirst();
+          if (reply && reply.task_id === null) {
+            await endRun(db, {
+              runId,
+              outcome: 'stopped',
+              exit: { code: exit.code, signal: exit.signal },
+            });
+            return;
+          }
+        }
         const ending = outcomeOf(exit);
         if (ending) {
           await endRun(db, {

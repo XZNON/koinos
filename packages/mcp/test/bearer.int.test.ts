@@ -90,7 +90,7 @@ describe('readiness and tool list', () => {
         .executeTakeFirstOrThrow()
     ).tool_grant;
     expect(names).toEqual(
-      ['get', 'reply', 'delegate', 'report', 'save_draft', 'propose_send']
+      ['get', 'reply', 'delegate', 'report', 'save_draft', 'propose_send', 'direct_task']
         .filter((n) => grant.includes(n))
         .sort(),
     );
@@ -99,7 +99,7 @@ describe('readiness and tool list', () => {
 
   it('INV-07 a call to a tool outside the grant → forbidden', async () => {
     const run = await claimedRun(t.db);
-    const out = await callTool(web.url, run.token, 'direct_task', {});
+    const out = await callTool(web.url, run.token, 'report', { summary: 'x' });
     expect(out.body.result?.isError).toBe(true);
     expect(out.body.result?.structuredContent?.error?.code).toBe('forbidden');
     const narrowed = await claimedRun(t.db);

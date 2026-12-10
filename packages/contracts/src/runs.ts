@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { IsoTimestamp, Uuid } from './common.js';
+import { CommandKey, IsoTimestamp, Uuid } from './common.js';
 import { RunError, RunState } from './states.js';
 
 /** A run as shown to the room (`run.*` events carry it; tokens and hashes never leave the server). */
@@ -15,3 +15,7 @@ export const RunDto = z.object({
   endedAt: IsoTimestamp.nullable(),
 });
 export type RunDto = z.infer<typeof RunDto>;
+
+/** `POST /runs/:id/stop` (06). */
+export const StopRunBody = z.object({ commandKey: CommandKey });
+export type StopRunBody = z.infer<typeof StopRunBody>;
