@@ -94,7 +94,10 @@ export interface WaitingInputBanner {
 export function waitingInputBanner(task: TaskDto): WaitingInputBanner | null {
   if (task.status !== 'waiting' || task.waiting?.kind !== 'input') return null;
   const who = task.waiting.onPerson?.displayName ?? 'an answer';
-  const question = task.waiting.question;
+  // The question message names its addressee ("For Asha: ..."); the banner says that once.
+  const prefix = `For ${who}: `;
+  const asked = task.waiting.question;
+  const question = asked?.startsWith(prefix) ? asked.slice(prefix.length) : asked;
   return {
     text: question ? `Waiting for ${who}: ${question}` : `Waiting for ${who}`,
     threadRootId: task.waiting.messageId,

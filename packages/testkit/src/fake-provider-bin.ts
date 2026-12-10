@@ -87,6 +87,7 @@ createServer((req, res) => {
     }
     const step = scripted ?? next?.step ?? { kind: 'text' as const, text: 'Here is the answer.' };
     if (step.kind === 'tool') {
+      if ('say' in step && step.say) res.write(chunk({ content: step.say }));
       res.write(
         chunk({
           tool_calls: [

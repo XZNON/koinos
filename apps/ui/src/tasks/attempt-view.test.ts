@@ -140,7 +140,7 @@ describe('waitingInputBanner', () => {
     onPrincipalId: 'p1',
     messageId: 'm1',
     onPerson: { id: 'p1', kind: 'user', displayName: 'Asha', simulated: false, actsFor: null },
-    question: 'Which currency?',
+    question: 'For Asha: Which currency?',
   };
   it('names the person and the question; Reply only when the server says answer', () => {
     const t = task({ status: 'waiting', waiting: waiting as TaskDto['waiting'] });

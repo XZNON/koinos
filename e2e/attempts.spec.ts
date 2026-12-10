@@ -39,6 +39,15 @@ INSERT INTO room_member (workspace_id, room_id, principal_id, access, added_by)
   ]);
 }
 
+/** One value from the test database (the person's id, which the scripted agent must name). */
+function scalar(sql: string): string {
+  return execFileSync(
+    'docker',
+    ['exec', '-i', pgContainer, 'psql', '-U', 'postgres', '-d', pgDb, '-tA', '-c', sql],
+    { encoding: 'utf8' },
+  ).trim();
+}
+
 test('attempts: stop is confirmed and never restarts by itself; a directed restart reports and finishes', async ({
   page,
 }) => {
@@ -86,6 +95,9 @@ test('attempts: stop is confirmed and never restarts by itself; a directed resta
     timeout: 60_000,
   });
   await expect(attempt1).toContainText('Evidence:');
+  // What the stopped attempt said last is kept as evidence, labelled, never as the task's result.
+  const late = attempt1.getByTestId('late-result');
+  await expect(late.locator('summary')).toHaveText('Late result from attempt 1 · evidence only');
 
   // INV-20: a person's stop waits for a person; no attempt 2 appears by itself.
   const banner = page.getByTestId('recovering-banner');
@@ -101,4 +113,32 @@ test('attempts: stop is confirmed and never restarts by itself; a directed resta
     'Restarted by a person after attempt 1 stopped',
   );
   await expect(page.getByTestId('recovering-banner')).toHaveCount(0);
+  // The task's result is the report, not the late result.
+  const result = page.getByRole('region', { name: 'Result' });
+  await expect(result).toContainText('Verified by the scripted attempt model.');
+  await expect(result).not.toContainText('still checking');
+  await expect(attempt1.getByTestId('late-result')).toHaveCount(1);
+
+  // request_input: the agent asks the person, the person replies in the thread from the page, and
+  // the task continues on the same attempt and reports.
+  const personId = scalar(`SELECT id FROM principal WHERE display_name = 'Admin ${run}'`);
+  const askTitle = `Verify signup ${run}`;
+  await page.goto(`${roomHref}?panel=tasks`);
+  const tasks = page.getByRole('complementary', { name: 'Tasks' });
+  await tasks.getByLabel('Title').fill(askTitle);
+  await tasks.getByLabel('Brief').fill(`Check the signup form [fake:ask=${personId}]`);
+  await tasks.getByLabel('Expected result').fill('A finding');
+  await tasks.getByLabel('Kind').selectOption('verify');
+  await tasks.getByLabel('Assignee').selectOption({ label: `${agentName} (Agent)` });
+  await tasks.getByRole('button', { name: 'Create task' }).click();
+  await tasks.getByRole('link', { name: askTitle }).click();
+  const input = page.getByTestId('input-banner');
+  await expect(input).toContainText(`Waiting for Admin ${run}: Which environment should I use?`, {
+    timeout: 90_000,
+  });
+  await input.getByLabel('Your reply').fill('Use staging [fake:answered]');
+  await input.getByRole('button', { name: 'Reply' }).click();
+  await expect(page.getByTestId('task-status')).toContainText('Done', { timeout: 120_000 });
+  await expect(page.getByTestId('input-banner')).toHaveCount(0);
+  await expect(page.getByTestId('attempt-row')).toHaveCount(1);
 });

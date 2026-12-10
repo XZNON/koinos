@@ -15,7 +15,7 @@
 import { findExecute, type ChatBody, type ChatMessage } from './g7.js';
 
 export type AttemptStep =
-  | { kind: 'tool'; name: string; args: Record<string, string> }
+  | { kind: 'tool'; name: string; args: Record<string, string>; say?: string }
   | { kind: 'text'; text: string }
   | { kind: 'stall' };
 
@@ -56,7 +56,12 @@ export function attemptStep(body: ChatBody): AttemptStep {
     const id = /\[fake:ask=([0-9a-f-]{36})\]/.exec(messages.map(text).join('\n'))?.[1] ?? '';
     return done === 1 ? call(ask(id)) : { kind: 'text', text: 'Waiting for the answer.' };
   }
-  if (done === 1) return call(CHECKPOINT);
+  if (done === 1) {
+    // Assistant text before the tool call completes a text part, which the supervisor keeps as the
+    // late result if the attempt is stopped afterwards.
+    const step = call(CHECKPOINT);
+    return step.kind === 'tool' ? { ...step, say: 'Progress: still checking the form.' } : step;
+  }
   if (mode === 'hang') return { kind: 'stall' };
   if (done === 2) return call(REPORT);
   return { kind: 'text', text: 'Done.' };
