@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 
 // Journey step 14 (10 §8): a person connects their own agent. Needs the stack up (web on
@@ -9,6 +10,11 @@ import { expect, test } from '@playwright/test';
 const inviteUrl = process.env.KOINOS_E2E_BYO_INVITE_URL ?? '';
 const apiUrl = process.env.KOINOS_E2E_API_URL ?? 'http://localhost:3000';
 test.skip(!inviteUrl, 'KOINOS_E2E_BYO_INVITE_URL is not set');
+
+// The decline step puts the agent in the room by SQL (no screen does), through a local
+// `docker exec ... psql` target: KOINOS_E2E_PG_CONTAINER and KOINOS_E2E_PG_DB. Skipped without them.
+const pgContainer = process.env.KOINOS_E2E_PG_CONTAINER ?? '';
+const pgDb = process.env.KOINOS_E2E_PG_DB ?? '';
 
 const run = Date.now().toString(36);
 const password = 'e2e-password-123';
@@ -99,6 +105,45 @@ test('byo agent: create a token, the agent claims a task, the page shows it acti
   await page.reload();
   await expect(page.getByTestId('task-status')).toContainText('Active');
   await expect(page.getByText(agentName).first()).toBeVisible();
+
+  // An offer to the agent: its person declines it from the offer notification; the task returns to Assign.
+  if (pgContainer && pgDb) {
+    const offered = `Offered to the agent ${run}`;
+    execFileSync('docker', [
+      'exec',
+      '-i',
+      pgContainer,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      pgDb,
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      `INSERT INTO room_member (workspace_id, room_id, principal_id, access, added_by)
+       SELECT r.workspace_id, r.id, p.id, 'direct', r.lead_principal_id
+       FROM room r, principal p WHERE r.name = '${roomName}' AND p.display_name = '${agentName}' AND p.kind = 'external_agent';`,
+    ]);
+    await page.goto(`${roomHref}?panel=tasks`);
+    await panel.getByLabel('Title').fill(offered);
+    await panel.getByLabel('Brief').fill('Look at the header');
+    await panel.getByLabel('Expected result').fill('A finding');
+    await panel.getByRole('button', { name: 'Create task' }).click();
+    await panel.getByRole('link', { name: offered }).click();
+    const agentOption = page.getByLabel('Assignee').locator('option', { hasText: agentName });
+    await page.getByLabel('Assignee').selectOption((await agentOption.getAttribute('value')) ?? '');
+    await page.getByRole('button', { name: 'Assign' }).click();
+    await expect(page.getByTestId('task-status')).toContainText('Offered');
+    await page.goto('/inbox');
+    await page
+      .getByRole('link', { name: new RegExp(offered) })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Decline', exact: true }).click();
+    await expect(page.getByTestId('task-status')).toContainText('Unassigned');
+    await expect(page.getByRole('button', { name: 'Assign' })).toBeVisible();
+  }
 
   // Revoke: the next call is 401.
   await page.goto('/settings');

@@ -90,15 +90,15 @@ describe('S11c decline for the agent', () => {
     expect(out.body.assignee).toBeNull();
     const ev = await t.db
       .selectFrom('event')
-      .select(['actor_principal_id', 'real_principal_id'])
+      .select(['actor_principal_id', 'real_principal_id', 'payload'])
       .where('subject_id', '=', id)
       .where('kind', '=', 'task.status_changed')
       .orderBy('seq', 'desc')
       .executeTakeFirstOrThrow();
-    expect(ev).toEqual({
-      actor_principal_id: pat.agentId,
-      real_principal_id: r.assignee.principalId,
-    });
+    // INV-01: the verified person is the actor; the agent is only named as who it was done for.
+    expect(ev.actor_principal_id).toBe(r.assignee.principalId);
+    expect(ev.real_principal_id).toBe(r.assignee.principalId);
+    expect(ev.payload).toMatchObject({ onBehalfOf: pat.agentId });
     // The owner is told (P1) and can assign again.
     const told = await t.db
       .selectFrom('notification')

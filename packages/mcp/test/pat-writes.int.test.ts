@@ -131,6 +131,72 @@ describe('INV-22 PAT save_draft', () => {
   });
 });
 
+describe('I-1 PAT save_draft sources', () => {
+  it('effective sources are the declared ones plus the head’s carried ones', async () => {
+    const pat = await personWithPat(t.db, { person: r.person });
+    const d = await t.db
+      .insertInto('decision')
+      .values({
+        workspace_id: r.workspaceId,
+        room_id: r.roomId,
+        key: `k-${crypto.randomUUID().slice(0, 8)}`,
+        release_scope: 'room',
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    const rev = await t.db
+      .insertInto('decision_revision')
+      .values({
+        decision_id: d.id,
+        rev_no: 1,
+        value: 'v',
+        proposed_by: r.person.principalId,
+        status: 'approved',
+        decided_by: r.person.principalId,
+        decided_at: new Date(),
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    const gen = await roomGeneration();
+    const first = await callTool(web.url, pat.token, 'save_draft', {
+      command_key: key(),
+      room_id: r.roomId,
+      control_generation: gen,
+      title: 'Plan',
+      base_rev_no: 0,
+      body: 'v1',
+      based_on_decision_revision_ids: [rev.id],
+    });
+    expect(code(first)).toBeUndefined();
+    const second = await callTool(web.url, pat.token, 'save_draft', {
+      command_key: key(),
+      artifact_id: String(sc(first)?.artifact_id),
+      control_generation: gen,
+      base_rev_no: 1,
+      body: 'v2',
+    });
+    expect(code(second)).toBeUndefined();
+    const head = await t.db
+      .selectFrom('artifact_revision')
+      .select('based_on_decision_revision_ids')
+      .where('artifact_id', '=', String(sc(first)?.artifact_id))
+      .where('rev_no', '=', 2)
+      .executeTakeFirstOrThrow();
+    expect(head.based_on_decision_revision_ids).toEqual([rev.id]);
+    // A source the room cannot read is refused as if missing.
+    const hidden = await callTool(web.url, pat.token, 'save_draft', {
+      command_key: key(),
+      room_id: r.roomId,
+      control_generation: gen,
+      title: 'Bad',
+      base_rev_no: 0,
+      body: 'x',
+      based_on_decision_revision_ids: [crypto.randomUUID()],
+    });
+    expect(code(hidden)).toBe('not_found');
+  });
+});
+
 describe('INV-12 PAT propose_send', () => {
   it('only proposes: no approve or confirm tool exists, and the controller check applies', async () => {
     const pat = await personWithPat(t.db, { person: r.person });
@@ -208,6 +274,55 @@ describe('INV-07/INV-18 PAT delegate', () => {
     expect(child.owner_principal_id).toBe(r.person.principalId);
     // requested ∩ PAT tool set ∩ the assignee's grant: `report` is not in the PAT set, `delegate` not the assignee's.
     expect([...(child.tool_grant ?? [])].sort()).toEqual(['get', 'reply']);
+  });
+
+  it('child grant is requested ∩ the PAT tool set ∩ the assignee’s grant; the child stays in the parent’s room', async () => {
+    const pat = await personWithPat(t.db, { person: r.person });
+    const { taskId, attemptNo } = await claimedTask(pat.token);
+    const out = await callTool(web.url, pat.token, 'delegate', {
+      command_key: key(),
+      task_id: taskId,
+      attempt_no: attemptNo,
+      title: 'Build it',
+      brief: 'b',
+      expected_result: 'e',
+      kind: 'work',
+      assignee_id: r.devAgentId,
+      tool_grant: ['get', 'reply', 'report', 'delegate', 'direct_task', 'save_draft'],
+    });
+    expect(code(out)).toBeUndefined();
+    const child = await t.db
+      .selectFrom('task')
+      .select(['tool_grant', 'room_id', 'output_room_id'])
+      .where('id', '=', String(sc(out)?.task_id))
+      .executeTakeFirstOrThrow();
+    // dev agent: get, reply, report, checkpoint, request_input, delegate; PAT set has no report/direct_task, dev has no save_draft.
+    expect([...(child.tool_grant ?? [])].sort()).toEqual(['delegate', 'get', 'reply']);
+    expect(child.room_id).toBe(r.roomId);
+    expect(child.output_room_id).toBe(r.roomId);
+  });
+
+  it('depth 3 is limit_exceeded', async () => {
+    const pat = await personWithPat(t.db, { person: r.person });
+    const { taskId, attemptNo } = await claimedTask(pat.token);
+    await t.db.updateTable('task').set({ depth: 2 }).where('id', '=', taskId).execute();
+    const out = await callTool(web.url, pat.token, 'delegate', {
+      command_key: key(),
+      task_id: taskId,
+      attempt_no: attemptNo,
+      title: 'Too deep',
+      brief: 'b',
+      expected_result: 'e',
+      kind: 'verify',
+      assignee_id: r.qaAgentId,
+    });
+    expect(code(out)).toBe('limit_exceeded');
+    const children = await t.db
+      .selectFrom('task')
+      .select('id')
+      .where('parent_task_id', '=', taskId)
+      .execute();
+    expect(children).toEqual([]);
   });
 
   it('is fenced on attempt_no and keeps the refused call as late evidence', async () => {

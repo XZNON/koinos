@@ -264,17 +264,24 @@ export function assignTaskCommand(
 
 function assigneeCommand(
   route: typeof ROUTES.accept | typeof ROUTES.decline,
-  run: (tx: Tx, task: TaskRow, who: Who) => Promise<TaskRow>,
+  run: (tx: Tx, task: TaskRow, who: Who, onBehalfOf: string | null) => Promise<TaskRow>,
 ) {
   /** The assignee, or (decline only) the person an external agent assignee acts for (S11c). */
-  const resolveWho = async (db: Db | Tx, actor: Actor, task: TaskRow): Promise<Who> => {
-    if (task.assignee_principal_id === actor.principalId) return whoOf(actor);
+  const resolveWho = async (
+    db: Db | Tx,
+    actor: Actor,
+    task: TaskRow,
+  ): Promise<{ who: Who; onBehalfOf: string | null }> => {
+    if (task.assignee_principal_id === actor.principalId) {
+      return { who: whoOf(actor), onBehalfOf: null };
+    }
     if (
       route === ROUTES.decline &&
       task.assignee_principal_id &&
       (await actsForAssignee(db, actor, task))
     ) {
-      return { principalId: task.assignee_principal_id, realPrincipalId: actor.principalId };
+      // The actor stays the verified person; the agent is only named as who it was done for (INV-01).
+      return { who: whoOf(actor), onBehalfOf: task.assignee_principal_id };
     }
     throw new KoinosError('forbidden', 'Only the assignee can do this');
   };
@@ -298,7 +305,8 @@ function assigneeCommand(
       },
       async (tx) => {
         const task = await lockTask(tx, actor.workspaceId, taskId);
-        const settled = await run(tx, task, await resolveWho(tx, actor, task));
+        const { who, onBehalfOf } = await resolveWho(tx, actor, task);
+        const settled = await run(tx, task, who, onBehalfOf);
         return { status: 200, body: await buildTaskDto(tx, await reload(tx, settled.id)) };
       },
     );
@@ -311,27 +319,38 @@ export const acceptTaskCommand = assigneeCommand(ROUTES.accept, (tx, task, who) 
 
 /**
  * `POST /tasks/:id/decline`: `offered → unassigned`; owner and lead get a P1. The assignee, or the
- * person an offered external agent acts for (recorded as that person acting for the agent), may decline.
+ * person an offered external agent acts for (the actor is that person; the event names the agent as `onBehalfOf`), may decline.
  */
-export const declineTaskCommand = assigneeCommand(ROUTES.decline, async (tx, task, who) => {
-  const next = await setStatus(tx, task, 'decline', who, {
-    reason: 'declined',
-    set: { assignee_principal_id: null },
-  });
-  const lead = await tx
-    .selectFrom('room')
-    .select('lead_principal_id')
-    .where('id', '=', task.room_id)
-    .executeTakeFirst();
-  const told = new Set([
-    task.owner_principal_id,
-    ...(lead?.lead_principal_id ? [lead.lead_principal_id] : []),
-  ]);
-  for (const id of told) {
-    await notifyTask(tx, task, id, 1, 'task.declined', `task:${task.id}:declined:${next.version}`);
-  }
-  return next;
-});
+export const declineTaskCommand = assigneeCommand(
+  ROUTES.decline,
+  async (tx, task, who, onBehalfOf) => {
+    const next = await setStatus(tx, task, 'decline', who, {
+      reason: 'declined',
+      ...(onBehalfOf ? { payload: { onBehalfOf } } : {}),
+      set: { assignee_principal_id: null },
+    });
+    const lead = await tx
+      .selectFrom('room')
+      .select('lead_principal_id')
+      .where('id', '=', task.room_id)
+      .executeTakeFirst();
+    const told = new Set([
+      task.owner_principal_id,
+      ...(lead?.lead_principal_id ? [lead.lead_principal_id] : []),
+    ]);
+    for (const id of told) {
+      await notifyTask(
+        tx,
+        task,
+        id,
+        1,
+        'task.declined',
+        `task:${task.id}:declined:${next.version}`,
+      );
+    }
+    return next;
+  },
+);
 
 /** `PATCH /tasks/:id` G: owner or lead and the controller; `version` is checked in the same statement. */
 export function updateTaskCommand(
