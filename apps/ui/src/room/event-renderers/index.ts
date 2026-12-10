@@ -85,6 +85,31 @@ export const EVENT_RENDERERS: Readonly<Record<string, EventRenderer>> = {
     to: `/rooms/${roomId}/artifacts/${event.subjectId}`,
   }),
   'publication.source_updated': () => ({ text: 'A released source was updated' }),
+  // Ids and states only: the answer text never appears in an event line (13).
+  'publication.created': (event, roomId) => ({
+    text: 'An answer is waiting for release',
+    to: `/rooms/${roomId}?panel=releases`,
+  }),
+  'publication.released': (event, roomId) => ({
+    text: 'An answer was released',
+    to: `/rooms/${roomId}?panel=releases`,
+  }),
+  'publication.rejected': (event, roomId) => ({
+    text: 'An answer was not released',
+    to: `/rooms/${roomId}?panel=releases`,
+  }),
+  'publication.withdrawn': (event, roomId) => ({
+    text: 'A released answer was withdrawn',
+    to: `/rooms/${roomId}?panel=releases`,
+  }),
+  'publication.superseded': (event, roomId) => ({
+    text: 'An answer was replaced by a newer one',
+    to: `/rooms/${roomId}?panel=releases`,
+  }),
+  'publication.clearance_granted': (event, roomId) => ({
+    text: 'Clearance was granted',
+    to: `/rooms/${roomId}?panel=releases`,
+  }),
   'approval.created': (event) => ({
     text: 'A publisher approved a send',
     to: `/actions/${text(event, 'actionId') ?? event.subjectId}`,

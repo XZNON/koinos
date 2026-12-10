@@ -1,0 +1,33 @@
+import type { ProvenanceSourceDto } from '@koinos/contracts';
+import { describe, expect, it } from 'vitest';
+import { deniedLine, hiddenLine, sourceLine } from './why-lines.js';
+
+const src = (over: Partial<ProvenanceSourceDto>): ProvenanceSourceDto => ({
+  kind: 'message',
+  id: 'x',
+  revision: 0,
+  reason: 'recent',
+  sourceRoomName: null,
+  ...over,
+});
+
+describe('why lines', () => {
+  it('labels a publication by its source room', () => {
+    expect(
+      sourceLine(src({ kind: 'publication', reason: 'publications', sourceRoomName: 'Backend' })),
+    ).toBe('released answer from Backend · publications');
+  });
+  it('keeps the plain line for other kinds', () => {
+    expect(sourceLine(src({ kind: 'decision_revision', revision: 2, reason: 'decisions' }))).toBe(
+      'decision revision · revision 2 · decisions',
+    );
+  });
+  it('counts sources not shown, and requests that could not be read, without naming them', () => {
+    expect(hiddenLine(0)).toBeNull();
+    expect(hiddenLine(1)).toBe('1 source not shown');
+    expect(hiddenLine(3)).toBe('3 sources not shown');
+    expect(deniedLine(0)).toBeNull();
+    expect(deniedLine(1)).toBe('1 request could not be read here');
+    expect(deniedLine(2)).toBe('2 requests could not be read here');
+  });
+});

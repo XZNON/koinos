@@ -3,6 +3,7 @@ import { Audit } from './Audit.js';
 import { Decisions } from './Decisions.js';
 import { Drafts } from './Drafts.js';
 import { Members } from './Members.js';
+import { Releases } from './Releases.js';
 import { Tasks } from './Tasks.js';
 
 /** A side panel of the room screen, selected by `?panel=<id>` (10 §2). */
@@ -19,4 +20,5 @@ export const ROOM_PANELS: readonly RoomPanel[] = [
   { id: 'tasks', title: 'Tasks', component: Tasks },
   { id: 'drafts', title: 'Drafts', component: Drafts },
   { id: 'decisions', title: 'Decisions', component: Decisions },
+  { id: 'releases', title: 'Releases', component: Releases },
 ];

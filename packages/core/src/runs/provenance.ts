@@ -98,6 +98,19 @@ export async function getProvenance(
       .map((r) => r.id),
   );
 
+  const sourceRoomNames = new Map(
+    pubRows.length
+      ? (
+          await db
+            .selectFrom('room')
+            .select(['id', 'name'])
+            .where('id', 'in', [...new Set(pubRows.map((r) => r.source_room_id))])
+            .execute()
+        ).map((r) => [r.id, r.name] as const)
+      : [],
+  );
+  const sourceRoomOf = new Map(pubRows.map((r) => [r.id, r.source_room_id] as const));
+
   const sources: ProvenanceSourceDto[] = [];
   let hiddenCount = 0;
   for (const s of stored) {
@@ -114,6 +127,11 @@ export async function getProvenance(
       id: s.id,
       revision: s.revision,
       reason: s.reason,
+      // A release record is labelled by its source room, which the release label already shows (10 §3).
+      sourceRoomName:
+        s.kind === 'publication'
+          ? (sourceRoomNames.get(sourceRoomOf.get(s.id) ?? '') ?? null)
+          : null,
     });
   }
   return ProvenanceDto.parse({
