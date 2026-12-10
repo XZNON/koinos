@@ -6,6 +6,8 @@ How agent work runs: routing, context compilation, the OpenCode supervisor, the 
 
 Pure function `route(message, roomSnapshot, waitingTasks) → Activation[]`, called inside the `POST /rooms/:id/messages` transaction. Rules in order; the first matching rule decides; anything else activates **nobody** (Q-05).
 
+Read-only at run start (Q3 on #36): `reply_request.read_only` is fixed at mention time, but control can change while a request waits. At claim, a reply run whose requester is no longer the effective controller becomes read-only (run and request) before its context and tool grant are computed.
+
 | Rule | Condition | Activates |
 | --- | --- | --- |
 | R1 | Room is a Home (`kind = 'home'`), or a `private` room whose members are exactly one person and one agent, and the author is that person | That agent (Home: the owner's personal agent) |

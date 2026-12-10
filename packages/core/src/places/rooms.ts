@@ -19,6 +19,7 @@ import { authorizeHouse, authorizeRoom, loadRoomFacts, loadRoomResource } from '
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
+import { openHandoffFor } from '../handoffs/read.js';
 import { controllerOf } from '../sends/guards.js';
 import { principalRefs } from './principals.js';
 
@@ -74,6 +75,7 @@ export async function buildRoomDto(
   ];
   const refs = await principalRefs(db, workspaceId, ids);
   const ref = (id: string | null): PrincipalRef | null => (id ? (refs.get(id) ?? null) : null);
+  const openHandoff = await openHandoffFor(db, { roomId });
   const fullSet = new Set(fullGrantIds);
   const members: RoomMemberDto[] = [];
   for (const m of rows) {
@@ -108,6 +110,7 @@ export async function buildRoomDto(
     members,
     judgmentsEnabled: room.judgments_enabled,
     lastSeq: int8ToNumber(room.last_seq),
+    ...(openHandoff ? { openHandoff } : {}),
   };
 }
 

@@ -74,6 +74,8 @@ export const EVENT_KINDS = [
   'action.state_changed',
   'approval.created',
   'approval.retired',
+  'handoff.offered',
+  'handoff.state_changed',
   'decision_revision.proposed',
   'decision_revision.approved',
   'decision_revision.rejected',

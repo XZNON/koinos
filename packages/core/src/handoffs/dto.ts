@@ -1,0 +1,62 @@
+import { HandoffKind, HandoffState, type HandoffDto } from '@koinos/contracts';
+import type { DB, Db, Tx } from '@koinos/db';
+import type { Selectable } from 'kysely';
+import { KoinosError } from '../errors.js';
+import { principalRefs } from '../places/principals.js';
+
+export type HandoffRow = Selectable<DB['handoff']>;
+
+/** Builds the DTOs of handoff rows: target names and both parties in a few queries. */
+export async function toHandoffDtos(db: Db | Tx, rows: HandoffRow[]): Promise<HandoffDto[]> {
+  const first = rows[0];
+  if (!first) return [];
+  const refs = await principalRefs(
+    db,
+    first.workspace_id,
+    rows.flatMap((r) => [r.from_principal_id, r.to_principal_id]),
+  );
+  const taskIds = rows.flatMap((r) => (r.task_id ? [r.task_id] : []));
+  const tasks = taskIds.length
+    ? await db
+        .selectFrom('task')
+        .select(['id', 'title', 'room_id'])
+        .where('id', 'in', taskIds)
+        .execute()
+    : [];
+  const roomIds = rows.flatMap((r) => (r.room_id ? [r.room_id] : []));
+  const rooms = roomIds.length
+    ? await db.selectFrom('room').select(['id', 'name']).where('id', 'in', roomIds).execute()
+    : [];
+  const taskById = new Map(tasks.map((t) => [t.id, t]));
+  const roomById = new Map(rooms.map((r) => [r.id, r]));
+  return rows.map((r): HandoffDto => {
+    const from = refs.get(r.from_principal_id);
+    const to = refs.get(r.to_principal_id);
+    const task = r.task_id ? taskById.get(r.task_id) : undefined;
+    const room = r.room_id ? roomById.get(r.room_id) : undefined;
+    const roomId = task?.room_id ?? room?.id;
+    if (!from || !to || !roomId || (!task && !room)) {
+      throw new KoinosError('internal', 'Handoff is missing a party or its target');
+    }
+    return {
+      id: r.id,
+      kind: HandoffKind.parse(r.kind),
+      target: task
+        ? { kind: 'task', id: task.id, name: task.title }
+        : { kind: 'room', id: roomId, name: room?.name ?? '' },
+      roomId,
+      from,
+      to,
+      state: HandoffState.parse(r.state),
+      offerExpiresAt: r.offer_expires_at.toISOString(),
+      ...(r.lease_expires_at ? { leaseExpiresAt: r.lease_expires_at.toISOString() } : {}),
+      ...(r.decided_at ? { decidedAt: r.decided_at.toISOString() } : {}),
+    };
+  });
+}
+
+export async function toHandoffDto(db: Db | Tx, row: HandoffRow): Promise<HandoffDto> {
+  const [dto] = await toHandoffDtos(db, [row]);
+  if (!dto) throw new KoinosError('internal', 'Handoff is missing');
+  return dto;
+}

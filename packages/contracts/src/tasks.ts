@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CommandKey, IsoTimestamp, PrincipalRef, Uuid } from './common.js';
+import { HandoffDto } from './handoffs.js';
 import {
   AttemptExecutorKind,
   AttemptOutcome,
@@ -88,7 +89,11 @@ export const TaskDto = TaskSummaryDto.extend({
   brief: z.string(),
   expectedResult: z.string(),
   completionRequires: z.array(z.string()),
+  /** The effective controller: controller_principal_id, else the owner. */
+  controller: PrincipalRef.nullable(),
   controlGeneration: z.number().int(),
+  ownershipGeneration: z.number().int(),
+  openHandoff: HandoffDto.optional(),
   currentAttemptNo: z.number().int(),
   restartCount: z.number().int(),
   waiting: z
