@@ -249,7 +249,7 @@ describe('request_input (S7c, 07)', () => {
   it('a pending handoff gate does not stop a wake: the run goes on the live attempt', async () => {
     const a = await running();
     const q = await ask(a);
-    START_GATES.push(async () => false);
+    START_GATES.push(() => Promise.resolve(false));
     await reply(q.message_id);
     expect(await task(a.taskId)).toMatchObject({ status: 'active', current_attempt_no: 1 });
     expect(await runs(a.taskId)).toHaveLength(2);
