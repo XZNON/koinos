@@ -97,7 +97,13 @@ describe('waitingBanner', () => {
     const banner = waitingBanner(
       task({
         status: 'waiting',
-        waiting: { kind: 'input', onPrincipalId: null, messageId: null },
+        waiting: {
+          kind: 'input',
+          onPrincipalId: null,
+          messageId: null,
+          onPerson: null,
+          question: null,
+        },
         openAsks: [
           { roomId: 'r1', roomName: 'Backend', state: 'waiting' },
           { roomId: 'r2', roomName: 'Design', state: 'released' },
