@@ -39,6 +39,31 @@ INSERT INTO room_member (workspace_id, room_id, principal_id, access, added_by)
   ]);
 }
 
+/** Gives a room (created in the UI, which makes none) a room master that may use `direct_task`. */
+function addMaster(roomName: string, agentName: string) {
+  const sql = `WITH r AS (SELECT id, workspace_id, lead_principal_id FROM room WHERE name = '${roomName}'),
+p AS (INSERT INTO principal (workspace_id, kind, display_name) SELECT workspace_id, 'agent', '${agentName}' FROM r RETURNING id),
+d AS (INSERT INTO agent_definition (workspace_id, principal_id, version, kind, model_route, tool_grant, system_prompt, direction)
+  SELECT r.workspace_id, p.id, 1, 'room_master', 'turns.default', ARRAY['get','reply','direct_task'], 'You are the room master.', 'Be brief.' FROM r, p),
+m AS (INSERT INTO room_member (workspace_id, room_id, principal_id, access, added_by)
+  SELECT r.workspace_id, r.id, p.id, 'direct', r.lead_principal_id FROM r, p)
+UPDATE room SET master_agent_id = (SELECT id FROM p) WHERE name = '${roomName}';`;
+  execFileSync('docker', [
+    'exec',
+    '-i',
+    pgContainer,
+    'psql',
+    '-U',
+    'postgres',
+    '-d',
+    pgDb,
+    '-v',
+    'ON_ERROR_STOP=1',
+    '-c',
+    sql,
+  ]);
+}
+
 /** One value from the test database (the person's id, which the scripted agent must name). */
 function scalar(sql: string): string {
   return execFileSync(
@@ -189,9 +214,8 @@ test('recovery: kill, automatic restart, escalation, master directed restart; th
   await expect(roomLink).toBeVisible();
   const roomHref = (await roomLink.getAttribute('href')) ?? '';
   addAgent(roomName, agentName, 'verify');
-  const master = scalar(
-    `SELECT p.display_name FROM room r JOIN principal p ON p.id = r.master_agent_id WHERE r.name = '${roomName}'`,
-  );
+  const master = `Master R ${run}`;
+  addMaster(roomName, master);
 
   await page.goto(`${roomHref}?panel=tasks`);
   const panel = page.getByRole('complementary', { name: 'Tasks' });
@@ -205,7 +229,7 @@ test('recovery: kill, automatic restart, escalation, master directed restart; th
   const taskId = page.url().split('/tasks/')[1]?.split(/[/?#]/)[0] ?? '';
 
   // Kill 1: attempt 1 fails with the exit as evidence, one automatic restart carries its checkpoint.
-  const row = (n: number) => page.getByTestId('attempt-row').filter({ hasText: `Attempt ${n}` });
+  const row = (n: number) => page.locator(`[data-testid=attempt-row][data-attempt="${n}"]`);
   await expect(row(1).getByTestId('attempt-state')).toHaveText('Running', { timeout: 90_000 });
   await expect(row(1).getByText('Next: verify the form')).toBeVisible({ timeout: 90_000 });
   killAgentProcess();

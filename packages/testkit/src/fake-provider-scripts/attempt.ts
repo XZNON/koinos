@@ -21,7 +21,7 @@ export type AttemptStep =
   | { kind: 'text'; text: string }
   | { kind: 'stall' };
 
-const GET = `const r = await tools.koinos.get({ ref: 'context' }); const s = JSON.stringify(r); const out = []; for (const m of ['[fake:report]', '[fake:answered]', '[fake:hang]']) if (s.includes(m)) out.push(m); for (const k of ['ask', 'direct']) { const a = s.match(new RegExp('\\[fake:' + k + '=[0-9a-f-]{36}\\]')); if (a) out.push(a[0]); } return out.join(' ') || 'no markers';`;
+const GET = `const r = await tools.koinos.get({ ref: 'context' }); const s = JSON.stringify(r); const out = []; for (const m of ['[fake:report]', '[fake:answered]', '[fake:hang]']) if (s.includes(m)) out.push(m); const a = s.match(/\\[fake:(ask|direct)=[0-9a-f-]{36}\\]/); if (a) out.push(a[0]); return out.join(' ') || 'no markers';`;
 const CHECKPOINT = `const r = await tools.koinos.checkpoint({ completed_steps: ['read the brief'], next_step: 'verify the form', open_questions: [], evidence_refs: [] }); return JSON.stringify(r);`;
 const REPORT = `const r = await tools.koinos.report({ summary: 'Verified by the scripted attempt model.', outcome: 'pass' }); return JSON.stringify(r);`;
 const direct = (taskId: string): string =>
@@ -37,10 +37,14 @@ export type AttemptMode = 'hold' | 'direct' | 'report' | 'ask' | 'hang' | 'none'
 
 /** The mode the conversation asks for; an answer or a report marker wins so a later attempt can redirect. */
 export function modeOf(messages: readonly ChatMessage[]): AttemptMode {
-  const all = messages.map(text).join('\n');
+  // The model's own tool calls are not input: only what it was given counts.
+  const all = messages
+    .filter((m) => m.role !== 'assistant')
+    .map(text)
+    .join('\n');
   if (all.includes('[fake:hold]')) return 'hold';
-  if (/\[fake:direct=[0-9a-f-]{36}\]/.test(all)) return 'direct';
   if (all.includes('[fake:report]') || all.includes('[fake:answered]')) return 'report';
+  if (/\[fake:direct=[0-9a-f-]{36}\]/.test(all)) return 'direct';
   if (/\[fake:ask=[0-9a-f-]{36}\]/.test(all)) return 'ask';
   if (all.includes('[fake:hang]')) return 'hang';
   return 'none';

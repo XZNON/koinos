@@ -61,6 +61,17 @@ describe('attempt script', () => {
     expect(JSON.stringify(attemptStep(body(p, [m, '{}'])))).toContain('koinos.reply');
   });
 
+  it("a restarted task whose history holds the direct message reports; the model's own calls do not count", () => {
+    const id = '01900000-0000-7000-8000-0000000000aa';
+    expect(modeOf([{ role: 'tool', content: `[fake:report] [fake:direct=${id}]` }])).toBe('report');
+    expect(
+      modeOf([
+        { role: 'user', content: `[fake:direct=${id}]` },
+        { role: 'assistant', content: '[fake:report]' },
+      ]),
+    ).toBe('direct');
+  });
+
   it('hold: stalls at once', () => {
     expect(attemptStep(body('x [fake:hold]', []))).toEqual({ kind: 'stall' });
   });
