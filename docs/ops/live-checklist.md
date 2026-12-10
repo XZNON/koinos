@@ -72,11 +72,11 @@ Run after S14a (PR #67) merges. Steps are in `docs/ops/runbook.md` and 12 §9.
 
 | ID  | Check                        | Steps                                                                                                              | Expected                                                                         | Record on |
 | --- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- | --------- |
-| D1  | Stack on the VM              | Runbook steps 1 to 8                                                                                               | All services healthy                                                             | #49       |
+| D1  | Stack on the VM (tunnel mode) | Runbook steps 1 to 8 with the tunnel overlay | All services healthy | #49 |
 | D2  | Gateway hidden               | `curl -s -o /dev/null -w '%{http_code}' https://koinos.xznon.online/gateway/v1/chat/completions` from outside      | `404`                                                                            | #49       |
 | D3  | Egress lock (INV-27)         | `node scripts/smoke-egress.mjs` on the VM                                                                          | Passes                                                                           | #49       |
 | D4  | Backup and restore           | Run `ops/backup.sh`; do the restore rehearsal once (12 §5)                                                         | A verified dump; restore works                                                   | #49       |
-| D5  | Production edge              | Decide tunnel or Caddy TLS (see STATUS)                                                                            | The edge answers over HTTPS                                                      | #49       |
+| D5  | Production edge (tunnel mode, decided 2026-12-11) | Compose with `-f ops/compose.yaml -f ops/compose.tunnel.yaml`; `cloudflared` named tunnel forwards `koinos.xznon.online` to `http://127.0.0.1:3000` | The edge answers over HTTPS through the tunnel; no inbound 80/443 | #49 |
 | D6  | Journey with real providers  | On `koinos.xznon.online`, demo mode, CKO-1: steps 1 to 14 of 10 §8 with one account; a three-account run on Dec 18 | The journey completes; record deviations. Production Forge deploy is yours       | #49       |
 
 ## Counts
