@@ -71,7 +71,7 @@ interface Route {
   call: (who: string, generation: number) => Promise<{ status: number }>;
 }
 
-const roomTarget = async (): Promise<Target> => ({ roomId: r.roomId });
+const roomTarget = (): Promise<Target> => Promise.resolve({ roomId: r.roomId });
 const makeTask = async (): Promise<string> => {
   const res = await post(`/rooms/${r.roomId}/tasks`, 'lead', {
     commandKey: commandKey(),
