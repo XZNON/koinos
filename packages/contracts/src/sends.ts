@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HoldDto } from './holds.js';
 import { CommandKey, IsoTimestamp, PrincipalRef, Uuid } from './common.js';
 import {
   ActionState,
@@ -74,6 +75,8 @@ export const ActionViewer = z.object({
   canCancel: z.boolean(),
   canSendAgain: z.boolean(),
   canCheckAgain: z.boolean(),
+  /** Holds `editor` in the room and the action is `proposed`. */
+  canPlaceHold: z.boolean(),
 });
 export type ActionViewer = z.infer<typeof ActionViewer>;
 
@@ -92,7 +95,7 @@ export const ActionDto = z.object({
   claimedBy: Uuid.nullable(),
   claimedAt: IsoTimestamp.nullable(),
   uncertainSince: IsoTimestamp.nullable(),
-  holds: z.array(HoldSummaryDto),
+  holds: z.array(HoldDto),
   /** The current live approval (active or consumed), if any. */
   approval: ApprovalDto.nullable(),
   /** Every approval of this action, newest first, including retired ones (10 §4.4). */

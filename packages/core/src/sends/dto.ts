@@ -2,8 +2,6 @@ import {
   ActionState,
   ApprovalRetiredReason,
   ApprovalState,
-  HoldKind,
-  HoldState,
   JiraTarget,
   SendAudience,
   type ActionDto,
@@ -15,7 +13,9 @@ import type { Selectable } from 'kysely';
 import type { Actor } from '../authz/actor.js';
 import { KoinosError } from '../errors.js';
 import { principalRefs } from '../places/principals.js';
+import { hasRoomRole } from '../authz/roles.js';
 import { holdsPublisher, isRealPerson } from './guards.js';
+import { holdDtos } from './holds/dto.js';
 
 export type ActionRow = Selectable<DB['action']>;
 export type ApprovalRow = Selectable<DB['approval']>;
@@ -79,10 +79,17 @@ export async function actionDtos(
   const revNo = new Map(revisions.map((r) => [r.id, r.rev_no]));
   const holds = await db
     .selectFrom('hold')
-    .select(['id', 'action_id', 'kind', 'reason', 'state'])
+    .selectAll()
     .where('action_id', 'in', ids)
     .orderBy('created_at')
+    .orderBy('id')
     .execute();
+  const holdDto = await holdDtos(
+    db,
+    actor,
+    holds,
+    new Map(rows.map((r) => [r.id, { roomId: r.room_id, proposed: r.state === 'proposed' }])),
+  );
   const approvals = await db
     .selectFrom('approval')
     .selectAll()
@@ -92,7 +99,12 @@ export async function actionDtos(
     .execute();
   const real = await isRealPerson(db, actor);
   const publisherIn = new Map<string, boolean>();
+  const editorIn = new Map<string, boolean>();
   for (const roomId of new Set(rows.map((r) => r.room_id))) {
+    editorIn.set(
+      roomId,
+      await hasRoomRole(db, actor.workspaceId, roomId, actor.principalId, 'editor'),
+    );
     publisherIn.set(
       roomId,
       real && (await holdsPublisher(db, actor.workspaceId, roomId, actor.principalId)),
@@ -120,12 +132,7 @@ export async function actionDtos(
       claimedBy: row.claimed_by,
       claimedAt: row.claimed_at ? row.claimed_at.toISOString() : null,
       uncertainSince: row.uncertain_since ? row.uncertain_since.toISOString() : null,
-      holds: rowHolds.map((h) => ({
-        id: h.id,
-        kind: HoldKind.parse(h.kind),
-        reason: h.reason,
-        state: HoldState.parse(h.state),
-      })),
+      holds: holdDto.filter((h) => h.actionId === row.id),
       approval: live ? approvalDto(live) : null,
       approvals: mine.map(approvalDto),
       receipt: (row.provider_receipt as Record<string, unknown> | null) ?? null,
@@ -142,6 +149,7 @@ export async function actionDtos(
         canCancel: proposed && (row.created_by === actor.principalId || isPublisher),
         canSendAgain: row.state === 'unknown' && isPublisher,
         canCheckAgain: row.state === 'unknown' && isPublisher,
+        canPlaceHold: proposed && (editorIn.get(row.room_id) ?? false),
       },
       version: row.version,
       createdAt: row.created_at.toISOString(),

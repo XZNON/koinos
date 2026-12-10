@@ -1,8 +1,8 @@
 import type { ActionDto, CancelActionBody, ProposeSendBody } from '@koinos/contracts';
-import type { Db } from '@koinos/db';
+import type { Db, Tx } from '@koinos/db';
 import { sql } from 'kysely';
 import type { Actor } from '../authz/actor.js';
-import { runCommand, type CommandOutcome } from '../commands/receipts.js';
+import { runCommand, type CommandOutcome, type CommandResult } from '../commands/receipts.js';
 import type { ConnectorRegistry } from '../connectors/registry.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
@@ -10,6 +10,7 @@ import { authorizeRoom } from '../places/rooms.js';
 import { retireActiveApprovals } from './approvals.js';
 import { actionDto } from './dto.js';
 import { assertController, holdsPublisher, isRealPerson, lockRoomGeneration } from './guards.js';
+import { lockActionOrThrow } from './locks.js';
 import { placeSourceHolds } from './holds.js';
 import { authorizeAction, loadArtifactRoom } from './load.js';
 import { assertRunGeneration, authorizeRunRoom, type RunWrite } from './run-guards.js';
@@ -45,74 +46,84 @@ export function proposeSendCommand(
       params: { id: artifactId },
       body,
     },
-    async (tx) => {
-      const artifact = await tx
-        .selectFrom('artifact')
-        .selectAll()
-        .where('id', '=', artifactId)
-        .where('workspace_id', '=', actor.workspaceId)
-        .forUpdate()
-        .executeTakeFirstOrThrow();
-      if (run) await assertRunGeneration(tx, run.auth, artifact.room_id);
-      else {
-        await lockRoomGeneration(tx, actor.workspaceId, artifact.room_id, body.controlGeneration);
-      }
-      const installation = await tx
-        .selectFrom('forge_installation')
-        .select('cloud_id')
-        .where('workspace_id', '=', actor.workspaceId)
-        .where('revoked_at', 'is', null)
-        .executeTakeFirst();
-      if (!connectors.get(body.connector) || !installation) {
-        throw new KoinosError('connector_unavailable', 'Jira is not connected to this workspace');
-      }
-      const head = await tx
-        .selectFrom('artifact_revision')
-        .select(['id', 'based_on_decision_revision_ids', 'cites_publication_ids'])
-        .where('artifact_id', '=', artifactId)
-        .where('rev_no', '=', artifact.head_rev_no)
-        .executeTakeFirstOrThrow();
-      const row = await tx
-        .insertInto('action')
-        .values({
-          workspace_id: actor.workspaceId,
-          room_id: artifact.room_id,
-          task_id: artifact.task_id,
-          artifact_id: artifactId,
-          artifact_revision_id: head.id,
-          connector: body.connector,
-          operation: body.operation,
-          target: JSON.stringify({
-            cloudId: installation.cloud_id,
-            issueKey: body.target.issueKey,
-          }),
-          audience: JSON.stringify(body.audience),
-          created_by: actor.principalId,
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow();
-      await placeSourceHolds(
-        tx,
-        { id: row.id, workspaceId: actor.workspaceId },
-        {
-          id: head.id,
-          basedOn: head.based_on_decision_revision_ids,
-          cites: head.cites_publication_ids,
-        },
-      );
-      await appendEvent(tx, {
-        workspaceId: actor.workspaceId,
-        roomId: artifact.room_id,
-        kind: 'action.proposed',
-        subjectKind: 'action',
-        subjectId: row.id,
-        actorPrincipalId: actor.principalId,
-        realPrincipalId: actor.realPrincipalId,
-        payload: { actionId: row.id, artifactId, artifactRevisionId: head.id },
-      });
-      return { status: 201, body: await actionDto(tx, actor, row) };
+    (tx) => proposeSendTx(tx, actor, connectors, artifactId, body, run),
+  );
+}
+
+/** The propose inside a transaction, for the command and for race tests. */
+export async function proposeSendTx(
+  tx: Tx,
+  actor: Actor,
+  connectors: ConnectorRegistry,
+  artifactId: string,
+  body: ProposeSendBody,
+  run?: RunWrite,
+): Promise<CommandResult<ActionDto>> {
+  const artifact = await tx
+    .selectFrom('artifact')
+    .selectAll()
+    .where('id', '=', artifactId)
+    .where('workspace_id', '=', actor.workspaceId)
+    .forUpdate()
+    .executeTakeFirstOrThrow();
+  if (run) await assertRunGeneration(tx, run.auth, artifact.room_id);
+  else {
+    await lockRoomGeneration(tx, actor.workspaceId, artifact.room_id, body.controlGeneration);
+  }
+  const installation = await tx
+    .selectFrom('forge_installation')
+    .select('cloud_id')
+    .where('workspace_id', '=', actor.workspaceId)
+    .where('revoked_at', 'is', null)
+    .executeTakeFirst();
+  if (!connectors.get(body.connector) || !installation) {
+    throw new KoinosError('connector_unavailable', 'Jira is not connected to this workspace');
+  }
+  const head = await tx
+    .selectFrom('artifact_revision')
+    .select(['id', 'based_on_decision_revision_ids', 'cites_publication_ids'])
+    .where('artifact_id', '=', artifactId)
+    .where('rev_no', '=', artifact.head_rev_no)
+    .executeTakeFirstOrThrow();
+  const row = await tx
+    .insertInto('action')
+    .values({
+      workspace_id: actor.workspaceId,
+      room_id: artifact.room_id,
+      task_id: artifact.task_id,
+      artifact_id: artifactId,
+      artifact_revision_id: head.id,
+      connector: body.connector,
+      operation: body.operation,
+      target: JSON.stringify({
+        cloudId: installation.cloud_id,
+        issueKey: body.target.issueKey,
+      }),
+      audience: JSON.stringify(body.audience),
+      created_by: actor.principalId,
+    })
+    .returningAll()
+    .executeTakeFirstOrThrow();
+  await placeSourceHolds(
+    tx,
+    { id: row.id, workspaceId: actor.workspaceId },
+    {
+      id: head.id,
+      basedOn: head.based_on_decision_revision_ids,
+      cites: head.cites_publication_ids,
     },
   );
+  await appendEvent(tx, {
+    workspaceId: actor.workspaceId,
+    roomId: artifact.room_id,
+    kind: 'action.proposed',
+    subjectKind: 'action',
+    subjectId: row.id,
+    actorPrincipalId: actor.principalId,
+    realPrincipalId: actor.realPrincipalId,
+    payload: { actionId: row.id, artifactId, artifactRevisionId: head.id },
+  });
+  return { status: 201, body: await actionDto(tx, actor, row) };
 }
 
 /** `GET /actions/:id`. */
@@ -161,13 +172,7 @@ export function cancelActionCommand(
       body,
     },
     async (tx) => {
-      const action = await tx
-        .selectFrom('action')
-        .selectAll()
-        .where('id', '=', actionId)
-        .where('workspace_id', '=', actor.workspaceId)
-        .forUpdate()
-        .executeTakeFirstOrThrow();
+      const action = await lockActionOrThrow(tx, actionId, actor.workspaceId);
       if (action.state !== 'proposed') {
         throw new KoinosError('conflict', 'Only a proposed send can be cancelled');
       }
