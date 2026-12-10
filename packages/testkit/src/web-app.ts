@@ -1,4 +1,4 @@
-import { claimRun, postMessageCommand } from '../../core/src/index.js';
+import { claimRun, postMessageCommand, type ConnectorRegistry } from '../../core/src/index.js';
 import type { Db, DbHandle } from '@koinos/db';
 import { loadModelsConfig, type ModelsConfig } from '../../gateway/src/index.js';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +30,7 @@ export async function startWebApp(
   handle: DbHandle,
   options: {
     models?: ModelsConfig;
+    connectors?: ConnectorRegistry;
     logStream?: NodeJS.WritableStream;
     spend?: {
       workspaceCeilingMicrousd: number;
@@ -46,6 +47,7 @@ export async function startWebApp(
       ? { logLevel: 'info', logStream: options.logStream }
       : { logLevel: 'silent' }),
     ...(options.models ? { models: options.models } : {}),
+    ...(options.connectors ? { connectors: options.connectors } : {}),
     ...(options.spend ? { spend: options.spend } : {}),
   });
   await app.listen({ host: '127.0.0.1', port: 0 });

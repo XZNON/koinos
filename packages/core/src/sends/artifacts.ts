@@ -20,6 +20,7 @@ import {
 } from './effective-sources.js';
 import { assertController, lockRoomGeneration } from './guards.js';
 import { placeSourceHolds } from './holds.js';
+import { assertRunGeneration, authorizeRunRoom, loadRunManifest, type RunWrite } from './run-guards.js';
 import { authorizeArtifact, loadArtifactRoom } from './load.js';
 
 export const CREATE_ARTIFACT_ROUTE_ID = 'POST /rooms/:id/artifacts';
@@ -222,6 +223,7 @@ export function createArtifactCommand(
   actor: Actor,
   roomId: string,
   body: CreateArtifactBody,
+  run?: RunWrite,
 ): Promise<CommandOutcome<ArtifactDto>> {
   return runCommand<ArtifactDto>(
     db,
@@ -230,6 +232,7 @@ export function createArtifactCommand(
       commandKey: body.commandKey,
       routeId: CREATE_ARTIFACT_ROUTE_ID,
       authorize: async (d) => {
+        if (run) return authorizeRunRoom(roomId, run);
         await authorizeRoom(d, actor, roomId, 'room.read');
         await assertController(d, actor, roomId);
       },
@@ -237,7 +240,8 @@ export function createArtifactCommand(
       body,
     },
     async (tx) => {
-      await lockRoomGeneration(tx, actor.workspaceId, roomId, body.controlGeneration);
+      if (run) await assertRunGeneration(tx, run.auth, roomId);
+      else await lockRoomGeneration(tx, actor.workspaceId, roomId, body.controlGeneration);
       if (body.taskId) {
         const task = await tx
           .selectFrom('task')
@@ -269,6 +273,7 @@ export function createArtifactCommand(
         declaredPublications: body.citesPublicationIds,
         carriedDecisions: [],
         carriedPublications: [],
+        ...(run ? { manifest: await loadRunManifest(tx, run.auth), runId: run.auth.runId } : {}),
       });
       await appendEvent(tx, {
         workspaceId: actor.workspaceId,
@@ -294,6 +299,7 @@ export function saveDraftCommand(
   actor: Actor,
   artifactId: string,
   body: SaveDraftBody,
+  run?: RunWrite,
 ): Promise<CommandOutcome<ArtifactDto>> {
   return runCommand<ArtifactDto>(
     db,
@@ -303,6 +309,7 @@ export function saveDraftCommand(
       routeId: SAVE_DRAFT_ROUTE_ID,
       authorize: async (d) => {
         const roomId = await loadArtifactRoom(d, actor, artifactId);
+        if (run) return authorizeRunRoom(roomId, run);
         await authorizeRoom(d, actor, roomId, 'room.read');
         await assertController(d, actor, roomId);
       },
@@ -317,7 +324,10 @@ export function saveDraftCommand(
         .where('workspace_id', '=', actor.workspaceId)
         .forUpdate()
         .executeTakeFirstOrThrow();
-      await lockRoomGeneration(tx, actor.workspaceId, artifact.room_id, body.controlGeneration);
+      if (run) await assertRunGeneration(tx, run.auth, artifact.room_id);
+      else {
+        await lockRoomGeneration(tx, actor.workspaceId, artifact.room_id, body.controlGeneration);
+      }
       if (body.baseRevNo !== artifact.head_rev_no) {
         throw new KoinosError('head_moved', 'The draft changed since you opened it', {
           headRevNo: artifact.head_rev_no,
@@ -339,6 +349,7 @@ export function saveDraftCommand(
         declaredPublications: body.citesPublicationIds,
         carriedDecisions: head.based_on_decision_revision_ids,
         carriedPublications: head.cites_publication_ids,
+        ...(run ? { manifest: await loadRunManifest(tx, run.auth), runId: run.auth.runId } : {}),
       });
       await tx
         .updateTable('artifact')

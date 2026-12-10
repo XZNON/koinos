@@ -132,7 +132,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
 
   if (forge) forgeRoutes(app, { db, cache });
   registerHealth(app, { pool: opts.handle.pool, bundled: opts.bundledMigrations });
-  mcpRoutes(app, { db });
+  mcpRoutes(app, { db, ...(opts.connectors ? { connectors: opts.connectors } : {}) });
   if (opts.models) {
     gatewayRoutes(app, {
       db,

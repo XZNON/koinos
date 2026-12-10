@@ -27,3 +27,4 @@ export { applySendOutcome, reconcileDedupeKey, reconcileRunAt } from './outcome.
 export { sendAgainCommand } from './send-again.js';
 export { dispatchTimeout, sweepDispatching } from './sweep.js';
 export { activeHoldCount, placeSourceHolds } from './holds.js';
+export { bridgeSaveDraft, bridgeProposeSend } from './bridge.js';

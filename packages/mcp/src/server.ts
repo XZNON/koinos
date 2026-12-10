@@ -2,7 +2,14 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
-import { isKoinosError, markRunReady, type Db, type RunAuth } from '@koinos/core';
+import {
+  EMPTY_CONNECTOR_REGISTRY,
+  isKoinosError,
+  markRunReady,
+  type ConnectorRegistry,
+  type Db,
+  type RunAuth,
+} from '@koinos/core';
 import { toolError } from './errors.js';
 import { RunRateLimiter, INPUT_MAX_BYTES } from './limits.js';
 import { TOOLS, toolsFor } from './tools/index.js';
@@ -10,6 +17,8 @@ import { TOOLS, toolsFor } from './tools/index.js';
 export interface McpDeps {
   db: Db;
   limiter: RunRateLimiter;
+  /** The registered connectors; `propose_send` needs Jira (09 C-4). Defaults to none. */
+  connectors?: ConnectorRegistry;
   /** Structured log sink: tool, principal, run, latency and outcome only (V1-53). */
   log?: (entry: McpLogEntry) => void;
 }
@@ -76,6 +85,7 @@ export async function handleMcpRequest(
         auth,
         args,
         callId: extra.requestId,
+        connectors: deps.connectors ?? EMPTY_CONNECTOR_REGISTRY,
       });
       emit('ok');
       return {
