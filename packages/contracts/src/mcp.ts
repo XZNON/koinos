@@ -75,4 +75,23 @@ export type ReportInput = z.infer<typeof ReportInput>;
 export const ReportOutput = z.object({ task_status: TaskStatus });
 export type ReportOutput = z.infer<typeof ReportOutput>;
 
-export const IMPLEMENTED_TOOLS = ['get', 'reply', 'delegate', 'report'] as const;
+/** 07 `checkpoint`: the agent's progress note for the next attempt; the serialized value is at most 32 KB. */
+export const CHECKPOINT_MAX_BYTES = 32 * 1024;
+export const CheckpointInput = z
+  .object({
+    completed_steps: z.array(z.string().max(1_000)).max(50),
+    next_step: z.string().max(2_000),
+    open_questions: z.array(z.string().max(1_000)).max(50).default([]),
+    evidence_refs: z.array(z.string().max(500)).max(50).default([]),
+    notes: z.string().max(8_000).optional(),
+  })
+  .strict()
+  .refine((v) => Buffer.byteLength(JSON.stringify(v), 'utf8') <= CHECKPOINT_MAX_BYTES, {
+    message: 'The checkpoint is larger than 32 KB',
+  });
+export type CheckpointInput = z.infer<typeof CheckpointInput>;
+
+export const CheckpointOutput = z.object({ saved_at: z.string() });
+export type CheckpointOutput = z.infer<typeof CheckpointOutput>;
+
+export const IMPLEMENTED_TOOLS = ['get', 'reply', 'delegate', 'report', 'checkpoint'] as const;

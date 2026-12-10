@@ -9,7 +9,18 @@ export {
 } from './commands.js';
 export { getTask, listMyTasks, listTasks } from './read.js';
 export { startInternalAttempt } from './attempt-start.js';
-export { endAttemptCompleted, type AttemptReport } from './attempt-end.js';
+export { endAttemptCompleted, finishAttempt, type AttemptReport } from './attempt-end.js';
+export { bridgeCheckpoint } from './checkpoint.js';
+export { canStartAttempt } from './attempt-start.js';
+export { confirmAttemptStop, markAttemptUnresolved, requestAttemptStop } from './attempt-stop.js';
+export {
+  attemptEffectOf,
+  hasLiveAttempt,
+  recoverAfterFailure,
+  recoveryDecision,
+  type AttemptEffect,
+  type RecoveryDecision,
+} from './recovery.js';
 export {
   ATTEMPT_END_HOOKS,
   type AttemptEndEvent,

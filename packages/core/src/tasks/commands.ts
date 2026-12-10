@@ -13,6 +13,7 @@ import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { authorizeRoom } from '../places/rooms.js';
 import { assertController, lockRoomGeneration } from '../sends/guards.js';
+import { hasLiveAttempt } from './recovery.js';
 import { escalateLimit } from './escalate.js';
 import {
   assertOwnerOrLead,
@@ -243,6 +244,12 @@ export function assignTaskCommand(
     async (tx) => {
       const task = await lockTaskGeneration(tx, actor.workspaceId, taskId, body.controlGeneration);
       await requireReader(tx, actor.workspaceId, task.room_id, body.assigneeId, 'assignee');
+      // 05 Task `recovering -> assign`: only with no live or unresolved attempt (INV-19).
+      if (task.status === 'recovering' && (await hasLiveAttempt(tx, task.id))) {
+        throw new KoinosError('conflict', 'The task still has a live attempt', {
+          status: task.status,
+        });
+      }
       const offered = await setStatus(tx, task, 'assign', whoOf(actor), {
         set: { assignee_principal_id: body.assigneeId },
       });

@@ -170,3 +170,4 @@ export * from './tasks/index.js';
 export { routeTaskLifecycle, type TaskLifecycleEvent } from './chat/router.js';
 export { attemptRunGrant } from './tools/grant.js';
 export { createAttemptRun } from './runs/create.js';
+export { nextUtc0005, wallClockElapsedMs, type PauseEvent } from './runs/wall-clock.js';

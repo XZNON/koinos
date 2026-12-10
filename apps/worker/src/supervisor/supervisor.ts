@@ -33,6 +33,8 @@ export interface SupervisorOptions {
   spawner?: Spawner;
   /** Switch uid and gid per slot; only valid as root on Linux (orchestrator ruling 12). */
   isolate?: boolean;
+  /** Called when a stop got no observed exit within its limit: the attempt is then `unresolved`. */
+  onStopUnconfirmed?: (runId: string) => void;
   /** Message-free log sink: exit code and byte counts only. */
   log?: (line: string, fields: Record<string, unknown>) => void;
 }
@@ -113,7 +115,12 @@ export class RunSupervisor implements Supervisor {
         bytes: seen.bytes,
         events: seen.events,
       });
-      return { ...exit, ...(entry.reason ? { reason: entry.reason } : {}) };
+      const clean = exit.code === 0 && exit.signal === null && !entry.reason;
+      return {
+        ...exit,
+        ...(entry.reason ? { reason: entry.reason } : {}),
+        ...(!clean && seen.tail ? { tail: seen.tail } : {}),
+      };
     } finally {
       this.live.delete(input.runId);
       o.slots.release(slot);
@@ -143,7 +150,9 @@ export class RunSupervisor implements Supervisor {
       if (stopping) return;
       stopping = true;
       entry.reason ??= reason;
-      void stopProcess(entry.proc, o.stopTimings);
+      void stopProcess(entry.proc, o.stopTimings).then((exited) => {
+        if (!exited) o.onStopUnconfirmed?.(runId);
+      });
     };
     const tick = async (): Promise<void> => {
       if (cancelled || stopping) return;
