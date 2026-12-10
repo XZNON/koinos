@@ -12,6 +12,7 @@ import { applySendOutcomeTx } from '../sends/outcome.js';
 import { dispatchTimeout } from '../sends/sweep.js';
 import { ATTEMPT_END_HOOKS } from '../tasks/attempt-end-hooks.js';
 import { endAttemptCompleted, finishAttempt, type AttemptOutcome } from '../tasks/attempt-end.js';
+import { removeMemberCommand } from '../places/members.js';
 import { createTaskCommand } from '../tasks/commands.js';
 import { lockTask } from '../tasks/guard.js';
 import { restartTaskCommand } from '../tasks/stop-restart.js';
@@ -271,6 +272,37 @@ describe('a resume the settle could not do is retried by a job, exactly once', (
     expect(after.restart_count).toBe(1);
     expect(after.status).toBe('active');
     expect(await attemptsOf(b)).toHaveLength(2);
+  });
+});
+
+describe('Q10: a recipient who loses direct access before the checkpoint ends the transfer', () => {
+  it('cancels it with an event and a P1 to the offerer; the later attempt end settles nothing', async () => {
+    const r = await taskRoom(t.db);
+    const taskId = await newTask(r);
+    const h = await offer(r.person.actor, { taskId }, r.assignee.principalId);
+    expect((await accept(r.assignee.actor, h.id, 0)).status).toBe(202);
+    const before = await taskRow(taskId);
+    await removeMemberCommand(t.db, r.person.actor, r.roomId, r.assignee.principalId, key());
+    expect((await handoffRow(h.id)).state).toBe('cancelled');
+    const events = await t.db
+      .selectFrom('event')
+      .select('payload')
+      .where('kind', '=', 'handoff.state_changed')
+      .where('subject_id', '=', h.id)
+      .execute();
+    expect(events.map((e) => (e.payload as { to: string }).to)).toContain('cancelled');
+    const notes = await t.db
+      .selectFrom('notification')
+      .select('principal_id')
+      .where('dedupe_key', '=', `handoff.cancelled:${h.id}`)
+      .execute();
+    expect(notes).toEqual([{ principal_id: r.person.principalId }]);
+    await endWith(r, taskId, 'completed');
+    const after = await taskRow(taskId);
+    expect(after.owner_principal_id).toBe(r.person.principalId);
+    expect(after.ownership_generation).toBe(before.ownership_generation);
+    expect(after.control_generation).toBe(before.control_generation);
+    expect((await handoffRow(h.id)).state).toBe('cancelled');
   });
 });
 

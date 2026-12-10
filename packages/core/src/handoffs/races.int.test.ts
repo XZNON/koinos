@@ -10,6 +10,7 @@ import { proposeSendCommand } from '../sends/actions.js';
 import { approveCommand } from '../sends/approvals.js';
 import { createArtifactCommand } from '../sends/artifacts.js';
 import { claimDispatch, confirmClaimCommand } from '../sends/claim.js';
+import { removeMemberCommand } from '../places/members.js';
 import { lockRoom } from '../sends/locks.js';
 import { applySendOutcomeTx } from '../sends/outcome.js';
 import { endAttemptCompleted } from '../tasks/attempt-end.js';
@@ -230,6 +231,57 @@ describe('INV-22 race: transfer accept vs attempt end (room target)', () => {
         expect(s.status).toBe('fulfilled');
       }
       expect(await stateOf(id)).toBe('accepted');
+    }
+  });
+});
+
+describe('Q10 race: settle vs the recipient losing access (task, then room)', () => {
+  it('the attempt end holds the task first; the member removal waits on the task, no 40P01; the settle wins and the removal then ends nothing', async () => {
+    const r = await taskRoom(t.db);
+    const x = await taskWithLiveAttempt(r, 'X');
+    const id = (
+      await offerHandoffCommand(t.db, r.person.actor, {
+        commandKey: key(),
+        kind: 'transfer',
+        taskId: x,
+        toPrincipalId: r.assignee.principalId,
+        expectedGeneration: 0,
+      })
+    ).body.id;
+    expect((await acceptRoom(r.assignee.actor, id)).status).toBe(202);
+    const out = await choreo(
+      (tx) => lockTask(tx, r.workspaceId, x),
+      (tx) => finish(r, tx, x),
+      () => removeMemberCommand(t.db, r.person.actor, r.roomId, r.assignee.principalId, key()),
+    );
+    noDeadlock(out.a);
+    noDeadlock(out.b);
+    expect(out.a.ok).toBe(true);
+    expect(out.b.ok).toBe(true);
+    expect(await stateOf(id)).toBe('accepted');
+  });
+
+  it('20 concurrent pairs: no deadlock, and exactly one of accepted or cancelled', async () => {
+    for (let i = 0; i < 20; i++) {
+      const r = await taskRoom(t.db);
+      const x = await taskWithLiveAttempt(r, 'X');
+      const id = (
+        await offerHandoffCommand(t.db, r.person.actor, {
+          commandKey: key(),
+          kind: 'transfer',
+          taskId: x,
+          toPrincipalId: r.assignee.principalId,
+          expectedGeneration: 0,
+        })
+      ).body.id;
+      await acceptRoom(r.assignee.actor, id);
+      const end = () => withTx(t.db, (tx) => finish(r, tx, x));
+      const drop = () =>
+        removeMemberCommand(t.db, r.person.actor, r.roomId, r.assignee.principalId, key());
+      const both = i % 2 === 0 ? [end(), drop()] : [drop(), end()];
+      const settled = await Promise.allSettled(both);
+      for (const s of settled) expect(s.status).toBe('fulfilled');
+      expect(['accepted', 'cancelled']).toContain(await stateOf(id));
     }
   });
 });
