@@ -5,6 +5,10 @@ providers:
     kind: openai_compatible
     base_url_env: KOINOS_FAKE_PROVIDER_URL
     api_key_env: KOINOS_FAKE_PROVIDER_KEY
+  fake2:
+    kind: openai_compatible
+    base_url_env: KOINOS_FAKE_PROVIDER2_URL
+    api_key_env: KOINOS_FAKE_PROVIDER2_KEY
 routes:
   turns.default:
     kind: chat
@@ -16,3 +20,24 @@ routes:
     drop_params: [temperature]
     # Fake, not a published price: non-zero so that a small ceiling can refuse the estimate.
     price_usd_per_mtok: { input: 1, output: 5 }
+  # System One: the primary speaks the Decisions-API shape, the fallback chat completions with JSON answers.
+  # Fake, not published prices: non-zero so that a small ceiling can refuse the estimate.
+  judgments.default:
+    kind: systemone
+    provider: fake
+    model: fake-systemone-1
+    timeout_ms: 600
+    systemone_adapter: subq
+    max_output_tokens: 512
+    price_usd_per_mtok: { input: 1, output: 0 }
+    fallback: judgments.fallback
+  judgments.fallback:
+    kind: systemone
+    provider: fake2
+    model: fake-systemone-2
+    timeout_ms: 2000
+    systemone_adapter: chat_json
+    max_output_tokens: 512
+    price_usd_per_mtok: { input: 2, output: 10 }
+    request_extra:
+      provider: { order: [Pinned] }

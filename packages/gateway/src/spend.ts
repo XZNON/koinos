@@ -10,7 +10,8 @@ export interface Ceilings {
 
 export interface ReserveInput {
   workspaceId: string;
-  runId: string;
+  /** `null` for a call that belongs to no run (System One): only `spend_day` is touched. */
+  runId: string | null;
   estimateMicrousd: number;
   /** UTC day `YYYY-MM-DD` of the reservation; settle uses the same day. */
   day: string;
@@ -19,7 +20,7 @@ export interface ReserveInput {
 
 export interface Reservation {
   workspaceId: string;
-  runId: string;
+  runId: string | null;
   estimateMicrousd: number;
   day: string;
 }
@@ -57,10 +58,12 @@ export async function reserve(db: Db, input: ReserveInput): Promise<ReserveResul
           RETURNING scope`.execute(tx);
         if (res.rows.length === 0) throw new Refused(name);
       }
-      const run = await sql`UPDATE run SET reserved_microusd = reserved_microusd + ${est}
-        WHERE id = ${runId} AND spent_microusd + reserved_microusd + ${est} <= budget_microusd
-        RETURNING id`.execute(tx);
-      if (run.rows.length === 0) throw new Refused('run');
+      if (runId !== null) {
+        const run = await sql`UPDATE run SET reserved_microusd = reserved_microusd + ${est}
+          WHERE id = ${runId} AND spent_microusd + reserved_microusd + ${est} <= budget_microusd
+          RETURNING id`.execute(tx);
+        if (run.rows.length === 0) throw new Refused('run');
+      }
       return { ok: true, reservation: { workspaceId, runId, estimateMicrousd: est, day } };
     });
   } catch (err) {
@@ -89,6 +92,7 @@ export async function settle(db: Db, r: Reservation, actualMicrousd: number): Pr
             spent_microusd = spent_microusd + ${actualMicrousd}
         WHERE scope = ${scope} AND day = ${r.day}::date`.execute(tx);
     }
+    if (r.runId === null) return;
     await sql`UPDATE run
       SET reserved_microusd = GREATEST(reserved_microusd - ${r.estimateMicrousd}, 0),
           spent_microusd = spent_microusd + ${actualMicrousd}

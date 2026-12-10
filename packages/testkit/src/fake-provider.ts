@@ -9,6 +9,12 @@ export interface FakeProviderRequest {
   stream: unknown;
   streamOptions: unknown;
   hasTemperature: boolean;
+  /** Top-level keys of the JSON body (System One tests check what reached the provider). */
+  bodyKeys: string[];
+  /** `max_tokens` of the body, when sent. */
+  maxTokens: unknown;
+  /** The `provider` routing object of the body, when sent. */
+  providerField: unknown;
 }
 
 export interface FakeProviderOptions {
@@ -28,6 +34,12 @@ export interface FakeProviderOptions {
   omitUsage?: boolean;
   /** Wait this long between streamed chunks. */
   chunkDelayMs?: number;
+  /** Wait this long before answering any request (a slow provider). */
+  delayMs?: number;
+  /** Answers each `POST /systemone` question with its first option at this probability (default 0.97). */
+  systemoneP?: number;
+  /** Body of a non-streaming chat completion (System One chat_json adapter); default answers the first option. */
+  jsonContent?: (body: Record<string, unknown>) => string;
 }
 
 export interface FakeProvider {
@@ -35,6 +47,20 @@ export interface FakeProvider {
   apiKey: string;
   requests: FakeProviderRequest[];
   close(): Promise<void>;
+}
+
+/** The chat_json adapter sends the questions as JSON in the last message; answer each with its first option. */
+function firstOptionAnswers(body: Record<string, unknown>): string {
+  try {
+    const messages = body.messages as { content: string }[];
+    const last = messages[messages.length - 1];
+    const parsed = JSON.parse(last?.content ?? '') as { questions: { id: string; options: string[] }[] };
+    return JSON.stringify({
+      answers: parsed.questions.map((q) => ({ id: q.id, label: q.options[0], p: 0.9 })),
+    });
+  } catch {
+    return '{}';
+  }
 }
 
 async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -67,14 +93,55 @@ export async function startFakeProvider(options: FakeProviderOptions = {}): Prom
         stream: body.stream,
         streamOptions: body.stream_options,
         hasTemperature: 'temperature' in body,
+        bodyKeys: Object.keys(body),
+        maxTokens: body.max_tokens,
+        providerField: body.provider,
       });
       await options.onRequest?.();
+      if (options.delayMs) await new Promise((r) => setTimeout(r, options.delayMs));
       const scripted = failStatuses.shift();
       if (options.failStatus || scripted) {
         res.writeHead((options.failStatus ?? scripted) as number, {
           'content-type': 'application/json',
         });
         res.end('{"error":"scripted failure"}');
+        return;
+      }
+      if ((req.url ?? '').endsWith('/systemone')) {
+        // The Decisions-API shape: a choice question answers `choice`, `probabilities`, `confidence`.
+        const questions = (body.questions ?? {}) as Record<string, { criteria?: object }>;
+        const p = options.systemoneP ?? 0.97;
+        const answers = Object.fromEntries(
+          Object.entries(questions).map(([id, q]) => {
+            const opts = Object.keys(q.criteria ?? {});
+            const probabilities = Object.fromEntries(
+              opts.map((o, i) => [o, i === 0 ? p : (1 - p) / Math.max(opts.length - 1, 1)]),
+            );
+            return [id, { type: 'choice', choice: opts[0], probabilities, confidence: p }];
+          }),
+        );
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            model: body.model,
+            answers,
+            usage: options.omitUsage ? undefined : { input_tokens: 100, output_tokens: 0 },
+          }),
+        );
+        return;
+      }
+      if (body.stream !== true) {
+        const content = options.jsonContent?.(body) ?? firstOptionAnswers(body);
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            id: 'fake',
+            choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }],
+            usage: options.omitUsage
+              ? undefined
+              : { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 },
+          }),
+        );
         return;
       }
       const text = answers[Math.min(turn++, answers.length - 1)] ?? '';

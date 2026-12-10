@@ -32,11 +32,21 @@ const RouteShape = z.object({
   request_extra: z.record(z.string(), z.unknown()).optional(),
   /** A route to use when this one is unavailable (08 §5). */
   fallback: z.string().min(1).optional(),
+  /** How a System One route talks to its provider (default `chat_json`; 08 §5). */
+  systemone_adapter: z.enum(['chat_json', 'subq']).optional(),
 });
 const Route = RouteShape.refine(
   (r) => r.price_usd_per_mtok !== undefined || r.price_usd_per_call !== undefined,
   { message: 'price_usd_per_mtok or price_usd_per_call is required', path: ['price_usd_per_mtok'] },
-);
+)
+  .refine((r) => r.kind !== 'systemone' || r.timeout_ms !== undefined, {
+    message: 'a systemone route requires timeout_ms',
+    path: ['timeout_ms'],
+  })
+  .refine((r) => r.kind === 'systemone' || r.systemone_adapter === undefined, {
+    message: 'systemone_adapter applies to systemone routes only',
+    path: ['systemone_adapter'],
+  });
 
 /** `config/models.yaml` (08 §5). A price is required (orchestrator ruling 15 on #7). */
 export const ModelsFile = z.object({
@@ -93,6 +103,13 @@ export function parseModelsConfig(
     if (!file.providers[route.provider]) throw new Error(`Route ${name} names an unknown provider`);
     if (route.fallback && !file.routes[route.fallback]) {
       throw new Error(`Route ${name} names an unknown fallback`);
+    }
+    if (
+      route.kind === 'systemone' &&
+      route.fallback &&
+      file.routes[route.fallback]?.kind !== 'systemone'
+    ) {
+      throw new Error(`Route ${name} names a fallback that is not a systemone route`);
     }
   }
   const used = options.inUse ? options.inUse(file) : Object.keys(file.routes);
