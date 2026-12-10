@@ -1,4 +1,6 @@
 import type { ComponentType } from 'react';
+import { Audit } from './Audit.js';
+import { Members } from './Members.js';
 
 /** A side panel of the room screen, selected by `?panel=<id>` (10 §2). */
 export interface RoomPanel {
@@ -8,5 +10,7 @@ export interface RoomPanel {
 }
 
 // Append-only registry (11, shared-file rules): each slice adds its own panel line.
-// S2c adds Members and Audit; S1 and later slices add theirs.
-export const ROOM_PANELS: readonly RoomPanel[] = [];
+export const ROOM_PANELS: readonly RoomPanel[] = [
+  { id: 'members', title: 'Members', component: Members },
+  { id: 'audit', title: 'Audit', component: Audit },
+];

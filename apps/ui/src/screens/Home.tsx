@@ -1,9 +1,17 @@
 import { useSession } from '../api/queries.js';
+import { HomePanels } from '../home/HomePanels.js';
 import { RoomChat } from './Room.js';
 
-/** Home: the actor's Home room chat. Inbox, tasks and places arrive with later slices. */
+/** Home: the actor's Home room chat beside the inbox, tasks, handoffs and places panels. */
 export function Home() {
   const session = useSession();
   if (!session.data) return null;
-  return <RoomChat key={session.data.homeRoomId} roomId={session.data.homeRoomId} />;
+  return (
+    <div className="flex h-full">
+      <div className="min-w-0 flex-1">
+        <RoomChat key={session.data.homeRoomId} roomId={session.data.homeRoomId} />
+      </div>
+      <HomePanels />
+    </div>
+  );
 }

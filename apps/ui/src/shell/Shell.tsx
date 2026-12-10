@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Navigate, NavLink, Outlet, useNavigate } from 'react-router';
+import { Navigate, Outlet, useNavigate } from 'react-router';
 import { useApiClient } from '../api/context.js';
 import { useSession } from '../api/queries.js';
 import { ApiError } from '../api/client.js';
 import { isForge } from '../lib/runtime.js';
+import { InboxBell } from './InboxBell.js';
+import { Nav } from './Nav.js';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher.js';
 
 /** Signed-in frame (10 §1): workspace name, left nav with Home, sign out. */
@@ -35,6 +37,7 @@ export function Shell() {
       <header className="flex items-center justify-between border-b border-gray-200 px-4 py-2">
         <span className="font-semibold">{session.data.workspace.name}</span>
         <span className="flex items-center gap-3 text-sm">
+          <InboxBell />
           <WorkspaceSwitcher />
           {session.data.actor.displayName}
           {!isForge && (
@@ -50,17 +53,7 @@ export function Shell() {
         </span>
       </header>
       <div className="flex min-h-0 flex-1">
-        <nav aria-label="Main" className="w-44 border-r border-gray-200 p-3 text-sm">
-          <NavLink to="/home" className={({ isActive }) => (isActive ? 'font-semibold' : '')}>
-            Home
-          </NavLink>
-          <NavLink
-            to="/settings"
-            className={({ isActive }) => `mt-2 block ${isActive ? 'font-semibold' : ''}`}
-          >
-            Settings
-          </NavLink>
-        </nav>
+        <Nav />
         <main className="min-w-0 flex-1">
           <Outlet />
         </main>
