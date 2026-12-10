@@ -1,20 +1,27 @@
 import { execFileSync } from 'node:child_process';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-// Local only; needs the whole stack up, like decisions.spec.ts:
-//   KOINOS_E2E_PLACES_INVITE_URL  a fresh `koinos invite-admin` link (single use)
-//   KOINOS_E2E_PG_CONTAINER and KOINOS_E2E_PG_DB  a `docker exec ... psql` target for seeding
-// No provider runs here. The engine (S12a) is proved in packages/core/src/judgments; this spec
-// proves the screen. A shown judgment is seeded the way the engine writes it (one `judgment` row,
-// state decided and shown, plus its `judgment.decided` event); dismissing goes through the real
-// route. Skipped when the link is unset.
+// Local only; needs the whole stack up, with the real engine path and no real provider:
+//   web and worker started with KOINOS_MODELS_CONFIG=config/models.fake.yaml,
+//     KOINOS_FAKE_PROVIDER_URL=http://127.0.0.1:4010/v1 and KOINOS_FAKE_PROVIDER2_URL=http://127.0.0.1:4011/v1
+//     (plus the two *_KEY variables), the same KOINOS_SERVICE_TOKEN in both, and the worker's
+//     KOINOS_INTERNAL_URL pointing at web;
+//   `tsx --conditions=source packages/testkit/src/fake-systemone-bin.ts` (primary 4010, fallback 4011,
+//     control 4012): a question about text containing "conflicting" is answered `conflicts`, a message
+//     starting "We decided" is answered `decision`, both at P 0.97;
+//   KOINOS_E2E_PLACES_INVITE_URL and KOINOS_E2E_PLACES_INVITE_URL2  two fresh `koinos invite-admin` links;
+//   KOINOS_E2E_PG_CONTAINER and KOINOS_E2E_PG_DB  a `docker exec ... psql` target for seeding.
+// Every judgment here goes through the real path: post or save, `judgment.evaluate` in the worker, the
+// gateway's /gateway/v1/systemone route, the fake providers, the event, the screen. Skipped when unset.
 const inviteUrl = process.env.KOINOS_E2E_PLACES_INVITE_URL ?? '';
+const inviteUrl2 = process.env.KOINOS_E2E_PLACES_INVITE_URL2 ?? '';
 const pgContainer = process.env.KOINOS_E2E_PG_CONTAINER ?? '';
 const pgDb = process.env.KOINOS_E2E_PG_DB ?? '';
+const control = process.env.KOINOS_E2E_FAKE_CONTROL_URL ?? 'http://127.0.0.1:4012';
 
 test.skip(
-  !inviteUrl || !pgContainer || !pgDb,
-  'the e2e invite link and Postgres target are not set',
+  !inviteUrl || !inviteUrl2 || !pgContainer || !pgDb,
+  'the e2e invite links and Postgres target are not set',
 );
 
 const run = Date.now().toString(36);
@@ -41,61 +48,44 @@ function psql(sql: string): string {
   ).trim();
 }
 
-/** What the engine writes for a shown judgment: the row, then its event in the room's feed. */
-function seedShown(
-  roomId: string,
-  op: 'conflict_warning' | 'decision_chip',
-  subjectKind: 'message' | 'artifact_revision' | 'task',
-  subjectId: string,
-  label: string,
-  refsSql: string,
-): void {
-  psql(
-    `WITH r AS (UPDATE room SET last_seq = last_seq + 1 WHERE id = '${roomId}'
-                RETURNING workspace_id, last_seq, lead_principal_id),
-          j AS (INSERT INTO judgment (workspace_id, room_id, op, op_version, subject_kind, subject_id,
-                  input_digest, model_route, state, output, confidence)
-                SELECT workspace_id, '${roomId}', '${op}', 1, '${subjectKind}', '${subjectId}',
-                  sha256(convert_to('${run}:${op}:${subjectId}', 'UTF8')), 'judgments.default', 'decided',
-                  '{"shown": true}'::jsonb, 0.99 FROM r RETURNING id)
-     INSERT INTO event (workspace_id, room_id, seq, kind, subject_kind, subject_id,
-                        actor_principal_id, real_principal_id, payload)
-     SELECT r.workspace_id, '${roomId}', r.last_seq, 'judgment.decided', 'judgment', j.id,
-            r.lead_principal_id, r.lead_principal_id,
-            jsonb_build_object('judgmentId', j.id, 'op', '${op}', 'subjectKind', '${subjectKind}',
-              'subjectId', '${subjectId}', 'label', '${label}', 'p', 0.99, 'refs', ${refsSql})
-     FROM r, j`,
-  );
-}
-
-test('judgments: conflict note on a draft, Record? chip for the author, dismiss is room-wide', async ({
-  page,
-  context,
-}) => {
-  test.setTimeout(180_000);
-  const errors: string[] = [];
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
-  });
-
-  await page.goto(inviteUrl);
-  await page.getByLabel('Display name').fill(`Lead ${run}`);
+async function join(page: Page, url: string, name: string): Promise<void> {
+  await page.goto(url);
+  await page.getByLabel('Display name').fill(name);
   await page.getByLabel(/Password/).fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account and join' }).click();
   await expect(page).toHaveURL(/\/home$/);
+}
 
-  await page.goto('/admin?tab=houses');
-  await page.getByLabel('House name').fill(`Judgments ${run}`);
-  await page.getByRole('button', { name: 'Create House' }).click();
-  await page
+const send = async (page: Page, text: string): Promise<void> => {
+  await page.getByRole('textbox', { name: 'Message' }).fill(text);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+};
+
+test('judgments end to end: conflict note, Record? chip, room-wide dismiss, provider down', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const ctxA = await browser.newContext();
+  const ctxB = await browser.newContext();
+  const a = await ctxA.newPage();
+  const b = await ctxB.newPage();
+  const errors: string[] = [];
+  a.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  await join(a, inviteUrl, `Lead ${run}`);
+  await join(b, inviteUrl2, `Peer ${run}`);
+
+  await a.goto('/admin?tab=houses');
+  await a.getByLabel('House name').fill(`Judgments ${run}`);
+  await a.getByRole('button', { name: 'Create House' }).click();
+  await a
     .getByTestId('admin-house')
     .getByRole('link', { name: `Judgments ${run}` })
     .click();
-  await page.getByLabel('Room name').fill(`Room ${run}`);
-  await page.getByRole('button', { name: 'Create room' }).click();
-  const link = page
-    .getByTestId('house-room')
-    .getByRole('link', { name: `Room ${run}`, exact: true });
+  await a.getByLabel('Room name').fill(`Room ${run}`);
+  await a.getByRole('button', { name: 'Create room' }).click();
+  const link = a.getByTestId('house-room').getByRole('link', { name: `Room ${run}`, exact: true });
   await expect(link).toBeVisible();
   const roomId = ((await link.getAttribute('href')) ?? '').split('/').pop() ?? '';
   expect(roomId).not.toBe('');
@@ -104,72 +94,81 @@ test('judgments: conflict note on a draft, Record? chip for the author, dismiss 
     `UPDATE room_member SET roles = ARRAY['editor','decision_authority']
      WHERE room_id = '${roomId}' AND principal_id = (SELECT lead_principal_id FROM room WHERE id = '${roomId}')`,
   );
+  // The peer reads the room as a plain member (no roles).
+  psql(
+    `INSERT INTO room_member (workspace_id, room_id, principal_id, access, roles, added_by)
+     SELECT r.workspace_id, r.id, p.id, 'direct', '{}', r.lead_principal_id
+     FROM room r, principal p WHERE r.id = '${roomId}' AND p.workspace_id = r.workspace_id
+       AND p.display_name = 'Peer ${run}'`,
+  );
 
   // A decision to conflict with: record and approve "retry-rule".
-  await page.goto(`/rooms/${roomId}`);
-  await page.getByRole('textbox', { name: 'Message' }).fill('Retries back off 10 s, max 5');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await page.getByRole('button', { name: 'Record decision' }).first().click();
-  const first = page.getByRole('dialog', { name: 'Record decision' });
+  await a.goto(`/rooms/${roomId}`);
+  await send(a, 'Retries back off 10 s, max 5 for every call');
+  await a.getByRole('button', { name: 'Record decision' }).first().click();
+  const first = a.getByRole('dialog', { name: 'Record decision' });
   await first.getByLabel('Decision key').fill('retry-rule');
   await first.getByRole('button', { name: 'Propose decision' }).click();
-  await page.goto(`/rooms/${roomId}?panel=decisions`);
-  await page.getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByTestId('decision-head')).toContainText('v1');
-  const refsSql = `jsonb_build_array(jsonb_build_object(
-    'decisionId', (SELECT d.id FROM decision d WHERE d.room_id = '${roomId}' AND d.key = 'retry-rule'),
-    'decisionRevisionId', (SELECT r.id FROM decision_revision r JOIN decision d ON d.id = r.decision_id
-                           WHERE d.room_id = '${roomId}' AND d.key = 'retry-rule' AND r.rev_no = 1),
-    'key', 'retry-rule', 'revNo', 1))`;
+  await a.goto(`/rooms/${roomId}?panel=decisions`);
+  await a.getByRole('button', { name: 'Approve' }).click();
+  await expect(a.getByTestId('decision-head')).toContainText('v1');
 
-  // 1. A draft revision that conflicts: the note shows on the Draft screen, labelled Advisory.
-  await page.goto(`/rooms/${roomId}?panel=drafts`);
-  await page.getByLabel('Draft title').fill('Retry note');
-  await page.getByLabel('Draft text').fill('Retries back off 30 s, max 3.');
-  await page.getByRole('button', { name: 'Create draft' }).click();
-  await expect(page).toHaveURL(/\/artifacts\//);
-  const artifactId = page.url().split('/').pop() ?? '';
-  const revisionId = psql(
-    `SELECT r.id FROM artifact_revision r JOIN artifact a ON a.id = r.artifact_id AND a.head_rev_no = r.rev_no WHERE a.id = '${artifactId}'`,
+  // 1. A draft that conflicts: the worker evaluates it and the note shows on the Draft screen.
+  await a.goto(`/rooms/${roomId}?panel=drafts`);
+  await a.getByLabel('Draft title').fill('Retry note');
+  await a.getByLabel('Draft text').fill('Retries back off 30 s, max 3: conflicting with the plan.');
+  await a.getByRole('button', { name: 'Create draft' }).click();
+  await expect(a).toHaveURL(/\/artifacts\//);
+  const draftUrl = a.url();
+  await expect(a.getByTestId('advisory-note')).toContainText(
+    'Advisory · May conflict with retry-rule v1',
+    { timeout: 60_000 },
   );
-  seedShown(roomId, 'conflict_warning', 'artifact_revision', revisionId, 'conflicts', refsSql);
-  const note = page.getByTestId('advisory-note');
-  await expect(note).toContainText('Advisory · May conflict with retry-rule v1', {
-    timeout: 15_000,
-  });
 
-  // Dismiss: gone here and in a second page of the same session (room-wide, ruling 7).
-  const other = await context.newPage();
-  await other.goto(`/rooms/${roomId}/artifacts/${artifactId}`);
-  await expect(other.getByTestId('advisory-note')).toBeVisible({ timeout: 15_000 });
-  await note.getByRole('button', { name: 'Dismiss' }).click();
-  await expect(note).toHaveCount(0);
-  await expect(other.getByTestId('advisory-note')).toHaveCount(0, { timeout: 15_000 });
+  // 2. Dismiss is room-wide: the peer sees it, dismisses it, and the author's view hides it.
+  await b.goto(draftUrl);
+  const peerNote = b.getByTestId('advisory-note');
+  await expect(peerNote).toBeVisible({ timeout: 20_000 });
+  await peerNote.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(peerNote).toHaveCount(0);
+  await expect(a.getByTestId('advisory-note')).toHaveCount(0, { timeout: 20_000 });
 
-  // 2. A decision-like message: "Record?" for the author, opening the prefilled dialog.
-  await page.goto(`/rooms/${roomId}`);
-  await page
-    .getByRole('textbox', { name: 'Message' })
-    .fill('We decided retries back off 30 s, max 3');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
-  const messageId = psql(
-    `SELECT id FROM message WHERE room_id = '${roomId}' ORDER BY seq DESC LIMIT 1`,
-  );
-  seedShown(roomId, 'decision_chip', 'message', messageId, 'decision', `'[]'::jsonb`);
-  const chip = page.getByTestId('record-chip');
-  await expect(chip).toContainText('Advisory', { timeout: 15_000 });
+  // 3. A decision-like message: "Record?" for the author only, opening the prefilled dialog.
+  await a.goto(`/rooms/${roomId}`);
+  await send(a, 'We decided retries back off 30 s, max 3');
+  const chip = a.getByTestId('record-chip');
+  await expect(chip).toContainText('Advisory', { timeout: 60_000 });
+  await b.goto(`/rooms/${roomId}`);
+  await expect(b.getByText('We decided retries back off 30 s, max 3')).toBeVisible();
+  await expect(b.getByTestId('record-chip')).toHaveCount(0);
   await chip.getByRole('button', { name: 'Record?', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Record decision' });
+  const dialog = a.getByRole('dialog', { name: 'Record decision' });
   await expect(dialog.getByLabel('Decision value')).toHaveValue(
     'We decided retries back off 30 s, max 3',
   );
-
-  // 3. No judgment (provider down writes none): a message shows, no chip, no console error.
   await dialog.getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('textbox', { name: 'Message' }).fill('Plain follow-up about lunch');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
-  const posted = page.getByTestId('message').filter({ hasText: 'Plain follow-up about lunch' });
-  await expect(posted).toBeVisible();
-  await expect(posted.getByTestId('record-chip')).toHaveCount(0);
+
+  // 4. Provider down (both fakes answer 503): the message posts, the judgment is abstained, no chip.
+  await fetch(`${control}/fail?status=503`);
+  try {
+    await send(a, 'We decided to ship on Friday no matter what');
+    const posted = a
+      .getByTestId('message')
+      .filter({ hasText: 'We decided to ship on Friday no matter what' });
+    await expect(posted).toBeVisible();
+    await expect
+      .poll(
+        () =>
+          psql(
+            `SELECT j.state FROM judgment j JOIN message m ON m.id = j.subject_id
+             WHERE m.room_id = '${roomId}' AND m.body LIKE 'We decided to ship%'`,
+          ),
+        { timeout: 60_000 },
+      )
+      .toBe('abstained');
+    await expect(posted.getByTestId('record-chip')).toHaveCount(0);
+  } finally {
+    await fetch(`${control}/fail?status=0`);
+  }
   expect(errors).toEqual([]);
 });
