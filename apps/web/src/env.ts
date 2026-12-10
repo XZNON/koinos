@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { usdToMicrousd } from '@koinos/gateway';
 import { z } from 'zod';
 
 /** `config/models.yaml` of the repository and of the image (`src/` and `dist/` sit at the same depth). */
@@ -8,6 +9,14 @@ const DEFAULT_MODELS_CONFIG = fileURLToPath(
 
 const Boolish = z.enum(['true', 'false']).transform((v) => v === 'true');
 
+/** An exact decimal USD amount (at most 6 decimals), kept as micro-USD. */
+const Usd = (fallback: string): z.ZodType<number, z.ZodTypeDef, string | undefined> =>
+  z
+    .string()
+    .default(fallback)
+    .refine((v) => /^\d+(\.\d{1,6})?$/.test(v))
+    .transform(usdToMicrousd);
+
 const EnvSchema = z.object({
   DATABASE_URL: z.string().min(1),
   KOINOS_PUBLIC_URL: z.string().url(),
@@ -16,6 +25,10 @@ const EnvSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   KOINOS_MODELS_CONFIG: z.string().min(1).default(DEFAULT_MODELS_CONFIG),
+  KOINOS_WORKSPACE_DAILY_CEILING_USD: Usd('5'),
+  KOINOS_GLOBAL_DAILY_CEILING_USD: Usd('25'),
+  KOINOS_RUN_BUDGET_USD: Usd('0.50'),
+  KOINOS_KILL_SWITCH: Boolish.default('false'),
   // Unset: Forge is off, so every Bearer request and /forge/* answer 404 (12 §2).
   FORGE_APP_ID: z.string().min(1).optional(),
   FORGE_JWKS_URL: z
@@ -33,6 +46,12 @@ export interface WebEnv {
   logLevel: string;
   port: number;
   modelsConfigPath: string;
+  /** Daily ceilings and the per-run budget, in micro-USD (DN-12). */
+  workspaceCeilingMicrousd: number;
+  globalCeilingMicrousd: number;
+  runBudgetMicrousd: number;
+  /** `KOINOS_KILL_SWITCH=true` refuses every model call (INV-28). */
+  killSwitch: boolean;
   forgeAppId: string | undefined;
   forgeJwksUrl: string;
 }
@@ -56,6 +75,10 @@ export function parseEnv(source: Record<string, string | undefined>): WebEnv {
     logLevel: e.LOG_LEVEL,
     port: e.PORT,
     modelsConfigPath: e.KOINOS_MODELS_CONFIG,
+    workspaceCeilingMicrousd: e.KOINOS_WORKSPACE_DAILY_CEILING_USD,
+    globalCeilingMicrousd: e.KOINOS_GLOBAL_DAILY_CEILING_USD,
+    runBudgetMicrousd: e.KOINOS_RUN_BUDGET_USD,
+    killSwitch: e.KOINOS_KILL_SWITCH,
     forgeAppId: e.FORGE_APP_ID,
     forgeJwksUrl: e.FORGE_JWKS_URL,
   };

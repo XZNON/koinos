@@ -1,5 +1,10 @@
 import type { MessageDto, PrincipalRef } from '@koinos/contracts';
 import { useEffect, useRef } from 'react';
+import { useReplyRequests } from '../api/chat-queries.js';
+import { useSession } from '../api/queries.js';
+import { ReplyChip } from './ReplyChip.js';
+import { WhyPanel } from './WhyPanel.js';
+import { answerLabel, attachAnswers } from './attach.js';
 
 /** 10 §3: people by display name; agents carry a label; system is "Koinos". */
 export function authorName(author: PrincipalRef): string {
@@ -16,9 +21,38 @@ function labels(author: PrincipalRef): string[] {
   return out;
 }
 
+function Item({ message, answerTo }: { message: MessageDto; answerTo?: string }) {
+  return (
+    <div
+      id={`message-${message.id}`}
+      data-testid={answerTo ? 'answer' : 'message'}
+      data-seq={message.seq}
+      data-author-kind={message.author.kind}
+    >
+      {answerTo && <p className="text-xs text-gray-500">{answerLabel(answerTo)}</p>}
+      <div className="flex items-baseline gap-2 text-xs text-gray-600">
+        <span className="font-medium text-gray-900">{authorName(message.author)}</span>
+        {labels(message.author).map((label) => (
+          <span key={label} className="rounded bg-gray-100 px-1">
+            {label}
+          </span>
+        ))}
+        <time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleTimeString()}</time>
+      </div>
+      <p className="whitespace-pre-wrap">{message.body}</p>
+      {message.author.kind === 'agent' && message.runId !== null && (
+        <WhyPanel messageId={message.id} />
+      )}
+    </div>
+  );
+}
+
 export function MessageList({ messages }: { messages: MessageDto[] }) {
   const end = useRef<HTMLDivElement>(null);
   const count = messages.length;
+  const roomId = messages[0]?.roomId ?? '';
+  const requests = useReplyRequests(roomId);
+  const viewerId = useSession().data?.actor.id ?? '';
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'end' });
   }, [count]);
@@ -33,20 +67,30 @@ export function MessageList({ messages }: { messages: MessageDto[] }) {
   }
   return (
     <ol className="flex flex-col gap-3 p-4" aria-label="Messages">
-      {messages.map((message) => (
-        <li key={message.id} data-testid="message" data-seq={message.seq} className="text-sm">
-          <div className="flex items-baseline gap-2 text-xs text-gray-600">
-            <span className="font-medium text-gray-900">{authorName(message.author)}</span>
-            {labels(message.author).map((label) => (
-              <span key={label} className="rounded bg-gray-100 px-1">
-                {label}
-              </span>
-            ))}
-            <time dateTime={message.createdAt}>
-              {new Date(message.createdAt).toLocaleTimeString()}
-            </time>
-          </div>
-          <p className="whitespace-pre-wrap">{message.body}</p>
+      {attachAnswers(messages).map(({ message, answers }) => (
+        <li key={message.id} className="text-sm">
+          <Item message={message} />
+          {(requests.get(message.id) ?? []).length > 0 && (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {(requests.get(message.id) ?? []).map((request) => (
+                <ReplyChip
+                  key={request.id}
+                  request={request}
+                  viewerId={viewerId}
+                  answerId={answers.find((a) => a.author.id === request.agent.id)?.id}
+                />
+              ))}
+            </div>
+          )}
+          {answers.length > 0 && (
+            <ol className="ml-4 mt-2 flex flex-col gap-2 border-l border-gray-200 pl-3">
+              {answers.map((answer) => (
+                <li key={answer.id}>
+                  <Item message={answer} answerTo={authorName(message.author)} />
+                </li>
+              ))}
+            </ol>
+          )}
         </li>
       ))}
       <div ref={end} />

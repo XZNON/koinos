@@ -16,6 +16,16 @@ const Env = z.object({
   KOINOS_MODELS_CONFIG: z.string().min(1).default(DEFAULT_MODELS_CONFIG),
   // web on the internal network; the run URLs derive from it (08 §3).
   KOINOS_INTERNAL_URL: z.string().url().default('http://web:3000'),
+  // New runs get this budget when the worker ends a run and starts the next (08 �3); same value as web.
+  KOINOS_RUN_BUDGET_USD: z
+    .string()
+    .regex(/^\d+(\.\d{1,6})?$/)
+    .default('0.50')
+    // Exact decimal to micro-USD, no floats (the worker does not import the gateway, 02).
+    .transform((v) => {
+      const [whole = '0', frac = ''] = v.split('.');
+      return Number(whole) * 1_000_000 + Number(frac.padEnd(6, '0'));
+    }),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 });
 export type WorkerEnv = z.infer<typeof Env>;

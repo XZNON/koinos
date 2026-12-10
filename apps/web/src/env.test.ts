@@ -44,4 +44,27 @@ describe('parseEnv', () => {
     expect(message).toContain('KOINOS_PUBLIC_URL');
     expect(message).not.toContain('not a url');
   });
+
+  it('DN-12 defaults ws 5, global 25, run 0.50 USD, kill switch off', () => {
+    expect(parseEnv(valid)).toMatchObject({
+      workspaceCeilingMicrousd: 5_000_000,
+      globalCeilingMicrousd: 25_000_000,
+      runBudgetMicrousd: 500_000,
+      killSwitch: false,
+    });
+  });
+
+  it('reads the ceilings as exact USD and the kill switch as true or false only', () => {
+    const e = parseEnv({
+      ...valid,
+      KOINOS_WORKSPACE_DAILY_CEILING_USD: '0.01',
+      KOINOS_KILL_SWITCH: 'true',
+    });
+    expect(e.workspaceCeilingMicrousd).toBe(10_000);
+    expect(e.killSwitch).toBe(true);
+    expect(() => parseEnv({ ...valid, KOINOS_KILL_SWITCH: 'yes' })).toThrow(/KOINOS_KILL_SWITCH/);
+    expect(() => parseEnv({ ...valid, KOINOS_RUN_BUDGET_USD: '-1' })).toThrow(
+      /KOINOS_RUN_BUDGET_USD/,
+    );
+  });
 });

@@ -153,6 +153,7 @@ export const RunError = z.enum([
   'provider_unavailable',
   'spend_ceiling_reached',
   'installation_revoked',
+  'kill_switch',
 ]);
 export type RunError = z.infer<typeof RunError>;
 

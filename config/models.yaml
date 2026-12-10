@@ -1,12 +1,19 @@
 # Model routes (08 §5, D20). Provider and model names appear only here and in packages/gateway (INV-28).
 # Prices are USD per million tokens, read from the published price pages on 2026-12-10.
-# SUBQ_BASE_URL defaults to https://api.subq.ai/v1.
+# SUBQ_BASE_URL defaults to https://api.subq.ai/v1; OPENROUTER_BASE_URL to https://openrouter.ai/api/v1.
+# A provider's key is required only when a route in use needs it (12 §2).
 providers:
   subq:
     kind: openai_compatible
     base_url_env: SUBQ_BASE_URL
     base_url_default: https://api.subq.ai/v1
     api_key_env: SUBQ_API_KEY
+    systemone: true
+  openrouter:
+    kind: openai_compatible
+    base_url_env: OPENROUTER_BASE_URL
+    base_url_default: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY
     systemone: true
 routes:
   turns.default:
@@ -19,6 +26,19 @@ routes:
     context_tokens: 32000
     drop_params: [temperature]
     price_usd_per_mtok: { input: 0.10, output: 0.50, cached_input: 0.01 }
+  turns.openrouter:
+    kind: chat
+    provider: openrouter
+    # Pinned to one upstream so the cited price is the price billed (ruling 9 on #23).
+    # Price read 2026-12-10 at https://openrouter.ai/anthropic/claude-haiku-5.5
+    # (no cached-input price is shown, so cached tokens are charged at the input price).
+    model: anthropic/claude-haiku-5.5
+    context_window: 128000
+    max_output_tokens: 16000
+    context_tokens: 32000
+    price_usd_per_mtok: { input: 0.10, output: 0.50 }
+    request_extra:
+      provider: { order: [Anthropic], allow_fallbacks: false }
   judgments.snap:
     kind: systemone
     provider: subq
@@ -28,3 +48,13 @@ routes:
     model: subq-snap-1.3
     timeout_ms: 2000
     price_usd_per_mtok: { input: 0.04, output: 0 }
+    fallback: judgments.openrouter
+  judgments.openrouter:
+    kind: systemone
+    provider: openrouter
+    # Same pinned model and price as turns.openrouter: https://openrouter.ai/anthropic/claude-haiku-5.5 (read 2026-12-10).
+    model: anthropic/claude-haiku-5.5
+    timeout_ms: 5000
+    price_usd_per_mtok: { input: 0.10, output: 0.50 }
+    request_extra:
+      provider: { order: [Anthropic], allow_fallbacks: false }

@@ -209,6 +209,28 @@ describe('reply requests', () => {
     expect(retried.body).toMatchObject({ messageId: rr?.messageId, state: 'queued' });
   });
 
+  it('retrying a request that was already retried → conflict, no new request', async () => {
+    const g = await roomWithMaster(t.db);
+    const out = await postMessageCommand(
+      t.db,
+      g.person.actor,
+      g.roomId,
+      body('r2', [g.masterAgentId]),
+    );
+    const [rr] = out.body.replyRequests;
+    await t.db
+      .updateTable('reply_request')
+      .set({ state: 'failed' })
+      .where('id', '=', rr?.id ?? '')
+      .execute();
+    await retryReplyRequestCommand(t.db, g.person.actor, rr?.id ?? '', key());
+    const before = await counts(g.roomId);
+    expect(await codeOf(retryReplyRequestCommand(t.db, g.person.actor, rr?.id ?? '', key()))).toBe(
+      'conflict',
+    );
+    expect(await counts(g.roomId)).toEqual(before);
+  });
+
   it('INV-23 a failure injected after the router leaves no message, request, run or job', async () => {
     const g = await roomWithMaster(t.db);
     const jobsBefore = await startJobs();

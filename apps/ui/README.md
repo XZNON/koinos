@@ -12,6 +12,10 @@ Imports `@koinos/contracts` only among workspace packages (02); `@forge/bridge` 
 
 `/reset#<token>`, `/inbox`, `/houses/:houseId`, `/admin?tab=people|houses`. Home shows the inbox top 5, tasks, handoffs and places beside the chat; the nav lists each House with its rooms (ask-only rooms marked) and the header bell shows unread and P0 counts. Room side panels register in `src/room/panels/index.ts` (`members`, `audit`). `src/api/places.ts` holds the query hooks over `ApiClient.call`; one-time links (`src/admin/once-link.ts`) live in component state only (DN-1). `e2e/places.spec.ts` is local only; its header lists the environment.
 
+## Room chat (S1d)
+
+`src/chat/`: the composer's agent picker (`@name` or up to 3 toggles; Home adds "about room"), reply chips per addressed agent (`reply-state.ts`), agent answers attached under their question (`attach.ts`), and "Why?" (`WhyPanel.tsx`, provenance with the hidden-source count). `src/api/chat-queries.ts` rebuilds chips from the room feed's `reply_request.<state>` events and refreshes open "Why?" panels on `run.*` events. `e2e/agent-turn.spec.ts` waits for S1c (compose with the fake provider).
+
 ## Behaviour
 
 - `src/api/client.ts`: one `ApiClient` interface and its `fetch` implementation (cookie credentials, `X-Koinos-Csrf: 1` on mutations, error envelope to a typed `ApiError`).
