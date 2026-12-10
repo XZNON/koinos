@@ -10,7 +10,7 @@ Imports `@koinos/contracts` only among workspace packages (02); `@forge/bridge` 
 
 ## Places and people (S2c)
 
-`/reset#<token>`, `/inbox`, `/houses/:houseId`, `/admin?tab=people|houses`. Home shows the inbox top 5, tasks, handoffs and places beside the chat; the nav lists each House with its rooms (ask-only rooms marked) and the header bell shows unread and P0 counts. Room side panels register in `src/room/panels/index.ts` (`members`, `audit`). `src/api/places.ts` holds the query hooks over `ApiClient.call`; one-time links (`src/admin/once-link.ts`) live in component state only (DN-1). `e2e/places.spec.ts` is local only; its header lists the environment.
+`/reset#<token>`, `/inbox`, `/houses/:houseId`, `/admin?tab=people|houses`. Home shows the inbox top 5, tasks, handoffs and places beside the chat; the nav lists each House with its rooms (ask-only rooms marked) and the header bell shows unread and P0 counts. Room side panels register in `src/room/panels/index.ts` (`members`, `audit`, `tasks`). `src/api/places.ts` holds the query hooks over `ApiClient.call`; one-time links (`src/admin/once-link.ts`) live in component state only (DN-1). `e2e/places.spec.ts` is local only; its header lists the environment.
 
 ## Room chat (S1d)
 
@@ -37,3 +37,5 @@ Imports `@koinos/contracts` only among workspace packages (02); `@forge/bridge` 
 `pnpm dev` serves on `http://localhost:5173` and proxies `/api` to web on `http://localhost:3000`. Set `KOINOS_PUBLIC_URL=http://localhost:5173` so the CSRF `Origin` check passes and invite links point at Vite.
 
 The browser test lives in `/e2e` (`pnpm test:e2e`); see `e2e/skeleton.spec.ts` for its environment.
+
+Tasks (S5c): the `tasks` room panel is the board (`tasks/task-view.ts` groups by status and words the banners and "Queued for <lead>: ..."), `/tasks/:taskId` is the Task page with `JiraIssueCard` mounted, and Home "My tasks" links to it (`/home#my-tasks`). Buttons come only from `TaskDto.viewerCan` and `TaskListDto.canCreate`; the client never derives authority. The `task.reported` result card is an entry in the append-only event-renderer registry (`src/room/event-renderers/index.ts`), shown under the messages by `TimelineEvents`. `e2e/tasks.spec.ts` is local only; its header lists the environment (the agent path needs a `docker exec psql` target to insert disposable agents).

@@ -16,7 +16,7 @@ const task = (over: Partial<TaskDto>): TaskDto => ({ ...base, ...over });
 
 describe('statusLabel', () => {
   it('names each status, and what a waiting task waits for', () => {
-    expect(statusLabel('unassigned', null)).toBe('Queued');
+    expect(statusLabel('unassigned', null)).toBe('Unassigned');
     expect(statusLabel('active', null)).toBe('Active');
     expect(statusLabel('review', null)).toBe('In review');
     expect(statusLabel('waiting', { kind: 'input', onPrincipalId: null })).toBe(

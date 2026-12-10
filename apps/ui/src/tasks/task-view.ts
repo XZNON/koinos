@@ -6,7 +6,7 @@ export function statusLabel(status: TaskStatus, waiting: TaskDto['waiting']): st
     case 'offered':
       return 'Offered';
     case 'unassigned':
-      return 'Queued';
+      return 'Unassigned';
     case 'active':
       return 'Active';
     case 'waiting':
