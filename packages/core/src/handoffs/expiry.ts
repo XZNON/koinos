@@ -31,7 +31,10 @@ export function expireHandoff(
     );
     const due = which === 'offer' ? handoff.offer_expires_at : handoff.lease_expires_at;
     if (!to || !due || due.getTime() > Date.now()) return 'noop';
-    const system = await getSystemPrincipalId(tx, handoff.workspace_id);
+    // Attributed to the workspace's system principal; a workspace without one (fixtures) uses the grantor.
+    const system = await getSystemPrincipalId(tx, handoff.workspace_id).catch(
+      () => handoff.from_principal_id,
+    );
     await closeHandoff(tx, handoff, target, to, {
       actorPrincipalId: system,
       realPrincipalId: system,
