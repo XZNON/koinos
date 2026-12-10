@@ -3,19 +3,23 @@
 // rewrites container paths. Prints one line per check, never an environment value, and exits
 // non-zero on the first failure.
 //
-//   default : worker-side checks (outside hosts blocked, web reachable, uid isolation), then web reaches example.com
-//   --turn  : also one scripted OpenCode turn through the gateway (needs the fake-provider overlay; local only)
+//   default : production compose file only; worker-side checks (outside hosts blocked, web reachable, uid isolation), then web reaches example.com
+//   --local : add ops/compose.local.yaml (the local stack)
+//   --turn  : implies --local; also one scripted OpenCode turn through the gateway (needs the fake-provider overlay; local only)
 //
 // KOINOS_SMOKE_COMPOSE overrides the compose files (comma separated).
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 
 const turn = process.argv.includes('--turn');
+// The default is the VM deploy gate (12 §9): the production compose file only. The local overlays
+// (published port, local secrets, fake provider) are added by --local, and by --turn, which creates a workspace.
+const local = turn || process.argv.includes('--local');
 const files = (
   process.env.KOINOS_SMOKE_COMPOSE ??
   [
     'ops/compose.yaml',
-    'ops/compose.local.yaml',
+    ...(local ? ['ops/compose.local.yaml'] : []),
     ...(turn ? ['ops/compose.fake-provider.yaml'] : []),
   ].join(',')
 )
