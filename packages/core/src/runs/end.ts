@@ -191,15 +191,17 @@ export async function cancelQueuedRuns(
   workspaceId: string,
   reason: RunError,
 ): Promise<number> {
-  // Lock order (04): read the queued runs unlocked, lock their tasks (sorted), then their rooms
-  // (sorted), then the runs, so `endRunInTx` finds every task and room already held.
-  const peek = await tx
+  // Lock order (04): run (sorted), then task (sorted), then room (sorted), the order claim and
+  // `endRunInTx` take them in, so `endRunInTx` below finds every lock already held.
+  const runs = await tx
     .selectFrom('run')
-    .select(['task_id', 'room_id'])
+    .select(['id', 'task_id', 'room_id'])
     .where('workspace_id', '=', workspaceId)
     .where('state', '=', 'queued')
+    .orderBy('id')
+    .forUpdate()
     .execute();
-  const taskIds = [...new Set(peek.flatMap((r) => (r.task_id ? [r.task_id] : [])))].sort();
+  const taskIds = [...new Set(runs.flatMap((r) => (r.task_id ? [r.task_id] : [])))].sort();
   if (taskIds.length) {
     await tx
       .selectFrom('task')
@@ -211,16 +213,8 @@ export async function cancelQueuedRuns(
   }
   await lockRooms(
     tx,
-    peek.map((r) => r.room_id),
+    runs.map((r) => r.room_id),
   );
-  const runs = await tx
-    .selectFrom('run')
-    .select('id')
-    .where('workspace_id', '=', workspaceId)
-    .where('state', '=', 'queued')
-    .orderBy('id')
-    .forUpdate()
-    .execute();
   for (const r of runs) await endRunInTx(tx, { runId: r.id, outcome: 'failed', error: reason });
   return runs.length;
 }

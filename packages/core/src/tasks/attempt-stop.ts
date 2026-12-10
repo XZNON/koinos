@@ -40,15 +40,29 @@ export async function requestAttemptStop(
     throw new KoinosError('conflict', 'An external attempt cannot be stopped; wait for its lease');
   }
   const now = new Date();
-  const revoked = await tx
-    .updateTable('run')
-    .set({ token_revoked_at: now })
+  // Lock order (04): run before task. The task is already held, so a run another transaction
+  // holds is skipped, never waited for: the holder is a claim (it then finds the attempt stopping
+  // and supersedes the run) or an end (it revokes the token itself). Waiting would deadlock.
+  const runs = await tx
+    .selectFrom('run')
+    .select(['id', 'state'])
     .where('task_id', '=', taskId)
     .where('attempt_no', '=', attemptNo)
-    .where('state', 'in', LIVE_PROCESS)
-    .where('token_revoked_at', 'is', null)
-    .returning('id')
+    .where('state', 'in', ['queued', ...LIVE_PROCESS])
+    .orderBy('id')
+    .forUpdate()
+    .skipLocked()
     .execute();
+  const liveIds = runs.filter((r) => r.state !== 'queued').map((r) => r.id);
+  const revoked = liveIds.length
+    ? await tx
+        .updateTable('run')
+        .set({ token_revoked_at: now })
+        .where('id', 'in', liveIds)
+        .where('token_revoked_at', 'is', null)
+        .returning('id')
+        .execute()
+    : [];
   await tx
     .updateTable('attempt')
     .set({ state: 'stopping', stop_requested_at: now })
@@ -73,15 +87,7 @@ export async function requestAttemptStop(
     .where('state', 'in', LIVE_PROCESS)
     .executeTakeFirst();
   if (process) return;
-  const queued = await tx
-    .selectFrom('run')
-    .select('id')
-    .where('task_id', '=', taskId)
-    .where('attempt_no', '=', attemptNo)
-    .where('state', '=', 'queued')
-    .orderBy('id')
-    .forUpdate()
-    .execute();
+  const queued = runs.filter((r) => r.state === 'queued');
   for (const r of queued) {
     await endRunInTx(tx, { runId: r.id, outcome: 'failed', error: 'superseded' });
   }
@@ -145,6 +151,8 @@ export async function markAttemptUnresolved(tx: Tx, runId: string): Promise<bool
     .where('id', '=', runId)
     .executeTakeFirst();
   if (!run?.task_id || run.attempt_no === null) return false;
+  // Lock order (04): the run, then its task.
+  await tx.selectFrom('run').select('id').where('id', '=', runId).forUpdate().execute();
   const task = await lockTask(tx, run.workspace_id, run.task_id);
   const changed = await tx
     .updateTable('attempt')

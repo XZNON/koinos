@@ -3,6 +3,7 @@ import { createTestDb, type TestDb } from '@koinos/db/testing';
 import { taskRoom, type TaskRoom } from '@koinos/testkit';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { requestAttemptStop } from '../tasks/attempt-stop.js';
 import { cancelQueuedRuns } from './end.js';
 
 let t: TestDb;
@@ -54,7 +55,11 @@ async function newRoom(r: TaskRoom): Promise<string> {
 }
 
 /** A finished task in `roomId` with a queued run of its first (ended) attempt. */
-async function queuedRun(r: TaskRoom, roomId: string): Promise<{ taskId: string; runId: string }> {
+async function queuedRun(
+  r: TaskRoom,
+  roomId: string,
+  live = false,
+): Promise<{ taskId: string; runId: string }> {
   const def = await t.db
     .selectFrom('agent_definition')
     .select('id')
@@ -73,7 +78,7 @@ async function queuedRun(r: TaskRoom, roomId: string): Promise<{ taskId: string;
       expected_result: 'e',
       created_by: r.person.principalId,
       owner_principal_id: r.person.principalId,
-      status: 'done',
+      status: live ? 'active' : 'done',
       current_attempt_no: 1,
     })
     .returning('id')
@@ -86,8 +91,8 @@ async function queuedRun(r: TaskRoom, roomId: string): Promise<{ taskId: string;
       workspace_id: r.workspaceId,
       executor_principal_id: r.masterAgentId,
       executor_kind: 'internal',
-      state: 'ended',
-      outcome: 'completed',
+      state: live ? 'starting' : 'ended',
+      outcome: live ? null : 'completed',
     })
     .execute();
   const run = await t.db
@@ -110,7 +115,7 @@ async function queuedRun(r: TaskRoom, roomId: string): Promise<{ taskId: string;
 
 const lockRow = (
   tx: Parameters<Parameters<typeof withTx>[1]>[0],
-  table: 'task' | 'room',
+  table: 'run' | 'task' | 'room',
   id: string,
 ) => tx.selectFrom(table).select('id').where('id', '=', id).forUpdate().execute();
 
@@ -161,5 +166,48 @@ describe('04 Lock order: cancelQueuedRuns (deadlock-capable)', () => {
     expect(await cancel).toEqual({ ok: true });
     expect(other).toEqual({ ok: true });
     await expectAllEnded([a.runId, b.runId]);
+  });
+
+  it('claim (run, then task) against cancelQueuedRuns', async () => {
+    const r = await taskRoom(t.db);
+    const a = await queuedRun(r, r.roomId);
+    let cancel: Promise<Settled> | undefined;
+    const claim = await settle(
+      withTx(t.db, async (tx) => {
+        // A claim locks the run first, then (an attempt run) its task.
+        await lockRow(tx, 'run', a.runId);
+        cancel = settle(
+          withTx(t.db, (c) => cancelQueuedRuns(c, r.workspaceId, 'installation_revoked')),
+        );
+        await waitBlocked(1);
+        await lockRow(tx, 'task', a.taskId);
+      }),
+    );
+    expect(await cancel).toEqual({ ok: true });
+    expect(claim).toEqual({ ok: true });
+  });
+
+  it('claim (run, then task) against a task stop with a queued run', async () => {
+    const r = await taskRoom(t.db);
+    const a = await queuedRun(r, r.roomId, true);
+    const who = { principalId: r.person.principalId, realPrincipalId: r.person.principalId };
+    let stop: Promise<Settled> | undefined;
+    const claim = await settle(
+      withTx(t.db, async (tx) => {
+        await lockRow(tx, 'run', a.runId);
+        stop = settle(withTx(t.db, (s) => requestAttemptStop(s, r.workspaceId, a.taskId, 1, who)));
+        // The stop either queues behind the claim (a bug: it then deadlocks) or finishes alone.
+        await Promise.race([waitBlocked(1), stop]);
+        await lockRow(tx, 'task', a.taskId);
+      }),
+    );
+    expect(await stop).toEqual({ ok: true });
+    expect(claim).toEqual({ ok: true });
+    const attempt = await t.db
+      .selectFrom('attempt')
+      .select('state')
+      .where('task_id', '=', a.taskId)
+      .executeTakeFirstOrThrow();
+    expect(attempt.state).toBe('ended');
   });
 });
