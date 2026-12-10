@@ -48,6 +48,7 @@ async function create() {
     expectedResult: 'A finding',
     completionRequires: ['work'],
     dependsOn: [],
+    assigneeId: r.devAgentId,
   });
   return await t.db
     .selectFrom('task')
