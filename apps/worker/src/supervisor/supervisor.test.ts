@@ -41,7 +41,7 @@ describe('RunSupervisor wall clock', () => {
       runsRoot: root,
       slots: new Slots(1),
       limits: () => ({ contextWindow: 1000, maxOutputTokens: 100 }),
-      status: async () => ({ state, tokenRevoked: false }),
+      status: () => Promise.resolve({ state, tokenRevoked: false }),
       wallClockMs: 600_000,
       pollMs: 10_000,
       isolate: false,

@@ -1,6 +1,6 @@
 import { ReplyRequestState, type ReplyRequestDto } from '@koinos/contracts';
 import type { Db, DB, Tx } from '@koinos/db';
-import type { Selectable } from 'kysely';
+import { sql, type Selectable } from 'kysely';
 import type { Actor } from '../authz/actor.js';
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
@@ -36,11 +36,9 @@ export async function replyRequestDtos(
         .where('room_id', '=', r.room_id)
         .where('agent_principal_id', '=', r.agent_principal_id)
         .where('state', '=', 'queued')
-        .where((eb) =>
-          eb.or([
-            eb('created_at', '<', r.created_at),
-            eb.and([eb('created_at', '=', r.created_at), eb('id', '<=', r.id)]),
-          ]),
+        // Compared in SQL: a JS Date has lost the row's microseconds.
+        .where(
+          sql<boolean>`(created_at, id) <= (SELECT created_at, id FROM reply_request WHERE id = ${r.id})`,
         )
         .executeTakeFirstOrThrow();
       position = Number(ahead.n);

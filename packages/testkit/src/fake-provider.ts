@@ -88,6 +88,8 @@ export async function startFakeProvider(options: FakeProviderOptions = {}): Prom
       for (const word of text.split(/(?<= )/)) {
         res.write(chunk({ content: word }));
         if (options.breakAfterChunks !== undefined && ++sent >= options.breakAfterChunks) {
+          // Let the chunk reach the client before the connection is cut.
+          await new Promise((r) => setTimeout(r, 100));
           res.destroy();
           return;
         }

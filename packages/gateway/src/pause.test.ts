@@ -13,18 +13,18 @@ function harness(failures: number, pauseMaxSeconds = 300) {
     withPause({
       pauseMaxSeconds,
       now: () => clock,
-      sleep: async (ms) => {
+      sleep: (ms) => {
         sleeps.push(ms / 1000);
         clock += ms;
+        return Promise.resolve();
       },
       signal,
-      attempt: async () => {
+      attempt: () => {
         tries++;
-        if (tries <= failures) throw down();
-        return 'ok';
+        return tries <= failures ? Promise.reject(down()) : Promise.resolve('ok');
       },
-      onPause: async () => void calls.push('pause'),
-      onResume: async () => void calls.push('resume'),
+      onPause: () => Promise.resolve(void calls.push('pause')),
+      onResume: () => Promise.resolve(void calls.push('resume')),
     });
   return { run, sleeps, calls, tries: () => tries };
 }
@@ -56,13 +56,13 @@ describe('withPause', () => {
     await expect(
       withPause({
         signal: abort.signal,
-        sleep: async () => abort.abort(),
-        attempt: async () => {
+        sleep: () => Promise.resolve(abort.abort()),
+        attempt: () => {
           tries++;
-          throw down();
+          return Promise.reject(down());
         },
-        onPause: async () => {},
-        onResume: async () => {},
+        onPause: () => Promise.resolve(),
+        onResume: () => Promise.resolve(),
       }),
     ).rejects.toBeDefined();
     expect(tries).toBe(2);
@@ -71,11 +71,9 @@ describe('withPause', () => {
   it('other errors pass through untouched', async () => {
     await expect(
       withPause({
-        attempt: async () => {
-          throw new GatewayError('forbidden', 'no');
-        },
-        onPause: async () => {},
-        onResume: async () => {},
+        attempt: () => Promise.reject(new GatewayError('forbidden', 'no')),
+        onPause: () => Promise.resolve(),
+        onResume: () => Promise.resolve(),
       }),
     ).rejects.toMatchObject({ code: 'forbidden' });
   });
