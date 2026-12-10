@@ -33,7 +33,15 @@ export const ALLOWED = {
 };
 
 /** INV-11: these parts of core must not import judgments. */
-export const JUDGMENT_FREE_CORE_DIRS = ['authz', 'sends', 'tasks', 'handoffs'];
+export const JUDGMENT_FREE_CORE_DIRS = [
+  'authz',
+  'sends',
+  'tasks',
+  'handoffs',
+  'feed',
+  'decisions',
+  'watcher',
+];
 
 export const TEST_FILES = ['**/*.test.ts', '**/*.int.test.ts', '**/*.spec.ts'];
 

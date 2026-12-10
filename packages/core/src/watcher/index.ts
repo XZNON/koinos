@@ -2,6 +2,7 @@ import type { Tx } from '@koinos/db';
 import { sql } from 'kysely';
 import { roomRoleHolders, systemPrincipalId } from '../authz/roles.js';
 import { appendEvent } from '../feed/append.js';
+import { enqueueConflictRecheck } from '../feed/judgment-trigger.js';
 import { writeNotification } from '../notifications/write.js';
 import { insertSourceHold } from '../sends/holds/place.js';
 import { reevaluateTask } from './reevaluate.js';
@@ -280,4 +281,10 @@ export async function runWatcher(tx: Tx, input: WatcherInput): Promise<void> {
       });
     }
   }
+  // Journey step 7: advisory re-check of the subjects that may now conflict with the new head (S12, INV-11: enqueue only).
+  await enqueueConflictRecheck(tx, {
+    workspaceId,
+    decisionId: input.decisionId,
+    approvedRevisionId: input.approved,
+  });
 }

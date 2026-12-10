@@ -273,6 +273,8 @@ export interface Judgment {
   confidence: number | null;
   cost_microusd: Int8 | null;
   created_at: Generated<Timestamp>;
+  dismissed_at: Timestamp | null;
+  dismissed_by: string | null;
   id: Generated<string>;
   input_digest: Buffer;
   latency_ms: number | null;
@@ -281,6 +283,7 @@ export interface Judgment {
   op: string;
   op_version: number;
   output: Json | null;
+  room_id: string | null;
   state: Generated<string>;
   subject_id: string;
   subject_kind: string;

@@ -46,3 +46,7 @@ Releases (S10a): `src/releases/` has `request.ts` (`insertPendingPublication`, `
 ## Asks (S10b)
 
 `releases/ask.ts` (`bridgeAsk`) turns an agent ask into a task of kind `ask` in the answering room, linked to its asker by `task.asked_from_task_id` or `asked_from_reply_request_id` (never `parent_task_id`). `report` with `answer` on such a task writes a pending publication (`releases/answer.ts`); release or reject wakes the asker (`releases/asker-wake.ts`, R4). Limits: 3 asks per task or reply request, one open ask per agent pair (INV-08).
+
+## judgments (S12a)
+
+`src/judgments/`: advisory evaluation (INV-11, 08 §6). `evaluate.ts` inserts the `judgment` record first (the digest is the cache and idempotency key), calls the `SystemOneClient` port outside any transaction, then commits the state, `judgment.decided` and the P2 notification together. `candidates.ts` applies I-1 (the subject room's own heads; house-scope heads only when every reader holds a House grant). `ops/` holds `conflict_warning` and `decision_chip`; `untrusted.ts` wraps text so it cannot close its block. `dismiss.ts` is the room-wide dismissal. The trigger is `src/feed/judgment-trigger.ts`: enqueue only, imports `@koinos/db`, `@koinos/contracts` and `kysely`, called by `appendEvent` and, after an approval, by the watcher. Core does no network I/O; the worker implements the port. `core/{authz,sends,tasks,handoffs,feed,decisions,watcher}` never import `core/judgments`.

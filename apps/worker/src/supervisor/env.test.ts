@@ -50,4 +50,16 @@ describe('buildRunEnv', () => {
     expect(env.HOME).toBe('/var/lib/koinos/runs/r1/home');
     expect(env.XDG_CACHE_HOME.startsWith(env.HOME)).toBe(true);
   });
+
+  it('INV-27 KOINOS_SERVICE_TOKEN is never in the OpenCode child environment', () => {
+    const env = buildRunEnv({
+      token: 'kr_x',
+      mcpUrl: 'http://web:3000/mcp',
+      gatewayUrl: 'http://web:3000/gateway/v1',
+      runDir: '/var/lib/koinos/runs/r1',
+      configPath: '/var/lib/koinos/runs/r1/opencode.json',
+    });
+    expect(Object.keys(env)).not.toContain('KOINOS_SERVICE_TOKEN');
+    expect(JSON.stringify(env)).not.toContain(SECRETS.KOINOS_SERVICE_TOKEN);
+  });
 });

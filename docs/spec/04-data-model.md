@@ -252,6 +252,10 @@ CREATE TABLE judgment (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid N
   subject_kind text NOT NULL, subject_id uuid NOT NULL, input_digest bytea NOT NULL, model_route text NOT NULL, model text,
   state text NOT NULL DEFAULT 'requested' CHECK (state IN ('requested','decided','abstained','failed','skipped_budget')),
   output jsonb, confidence real, latency_ms int, cost_microusd bigint, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (op, op_version, input_digest));
+-- S12a (migration 0007, additive): the subject's room (room cap, reader check) and the room-wide dismissal.
+ALTER TABLE judgment ADD COLUMN room_id uuid REFERENCES room, ADD COLUMN dismissed_at timestamptz, ADD COLUMN dismissed_by uuid;
+CREATE INDEX judgment_room_day_idx ON judgment (room_id, created_at);
+CREATE INDEX judgment_subject_idx ON judgment (subject_kind, subject_id);
 -- Daily spend ceilings: scope 'ws:<uuid>' per workspace and 'global' per installation. A reservation cannot pass the ceiling:
 -- the reserve is a conditional UPDATE (reserved + spent + estimate <= ceiling), not a CHECK, because a settled call may cost
 -- more than its estimate; the next reservation is then refused (ruling 3 on #23).

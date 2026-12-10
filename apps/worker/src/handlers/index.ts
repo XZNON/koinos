@@ -1,7 +1,9 @@
 import type { JobKind } from '@koinos/contracts';
 import type { Db, JobRow } from '@koinos/db';
+import type { SystemOneClient } from '@koinos/core';
 import { handoffExpiryHandler } from './handoff-expiry.js';
 import { handoffResumeHandler } from './handoff-resume.js';
+import { judgmentEvaluateHandler } from './judgment-evaluate.js';
 import { noop } from './noop.js';
 import { replyRequestResumeHandler } from './reply-request-resume.js';
 import { runStartHandler, type RunStartDeps } from './run-start.js';
@@ -24,7 +26,7 @@ export const handlers: Partial<Record<JobKind, JobHandler>> = {
 };
 
 /** What the run handlers need; `main.ts` and the tests build it. */
-export type RunHandlerDeps = RunStartDeps & RunWatchdogDeps;
+export type RunHandlerDeps = RunStartDeps & RunWatchdogDeps & { systemOne?: SystemOneClient };
 
 /** The default registry plus the handlers that need a supervisor (run.start, run.watchdog). */
 export function buildHandlers(deps: RunHandlerDeps): Partial<Record<JobKind, JobHandler>> {
@@ -32,5 +34,6 @@ export function buildHandlers(deps: RunHandlerDeps): Partial<Record<JobKind, Job
     ...handlers,
     'run.start': runStartHandler(deps),
     'run.watchdog': runWatchdogHandler(deps),
+    ...(deps.systemOne ? { 'judgment.evaluate': judgmentEvaluateHandler(deps.systemOne) } : {}),
   };
 }
