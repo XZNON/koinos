@@ -1,5 +1,8 @@
 // Control leases (S8a); transfers and the safe checkpoint arrive in S8b.
 import './access-loss.js';
+import './hooks.js';
+export { resumeSkippedTask } from './resume.js';
+export { sweepPendingTransfers } from './sweep.js';
 
 export {
   cancelHandoffCommand,

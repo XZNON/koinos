@@ -1,4 +1,5 @@
 import { enqueue, type Tx } from '@koinos/db';
+import { isFrozen } from '../handoffs/freeze.js';
 import { sql, type Selectable } from 'kysely';
 import type { DB } from '@koinos/db';
 
@@ -29,6 +30,8 @@ export async function startNextForPair(
   await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`pair:${roomId}:${agentPrincipalId}`}, 0))`.execute(
     tx,
   );
+  // A transfer waiting on this room freezes new reply runs; the requests stay queued (08 §1, #36 Q5).
+  if (await isFrozen(tx, { roomId })) return null;
   const live = await tx
     .selectFrom('run as r')
     .innerJoin('reply_request as q', 'q.id', 'r.reply_request_id')

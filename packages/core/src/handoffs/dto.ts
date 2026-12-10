@@ -1,7 +1,13 @@
-import { HandoffKind, HandoffState, type HandoffDto } from '@koinos/contracts';
+import {
+  HandoffKind,
+  HandoffState,
+  type HandoffDto,
+  type HandoffWaitingFor,
+} from '@koinos/contracts';
 import type { DB, Db, Tx } from '@koinos/db';
 import type { Selectable } from 'kysely';
 import { KoinosError } from '../errors.js';
+import { checkpointState } from './checkpoint.js';
 import { principalRefs } from '../places/principals.js';
 
 export type HandoffRow = Selectable<DB['handoff']>;
@@ -29,6 +35,14 @@ export async function toHandoffDtos(db: Db | Tx, rows: HandoffRow[]): Promise<Ha
     : [];
   const taskById = new Map(tasks.map((t) => [t.id, t]));
   const roomById = new Map(rooms.map((r) => [r.id, r]));
+  const waiting = new Map<string, HandoffWaitingFor>();
+  for (const r of rows) {
+    if (r.state !== 'pending_checkpoint') continue;
+    const target = r.task_id
+      ? { kind: 'task' as const, id: r.task_id }
+      : { kind: 'room' as const, id: r.room_id ?? '' };
+    waiting.set(r.id, await checkpointState(db, target));
+  }
   return rows.map((r): HandoffDto => {
     const from = refs.get(r.from_principal_id);
     const to = refs.get(r.to_principal_id);
@@ -50,6 +64,7 @@ export async function toHandoffDtos(db: Db | Tx, rows: HandoffRow[]): Promise<Ha
       state: HandoffState.parse(r.state),
       offerExpiresAt: r.offer_expires_at.toISOString(),
       ...(r.lease_expires_at ? { leaseExpiresAt: r.lease_expires_at.toISOString() } : {}),
+      ...(waiting.has(r.id) ? { waitingFor: waiting.get(r.id) } : {}),
       ...(r.decided_at ? { decidedAt: r.decided_at.toISOString() } : {}),
     };
   });

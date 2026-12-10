@@ -20,7 +20,7 @@ Read-only at run start (Q3 on #36): `reply_request.read_only` is fixed at mentio
 - Each R1/R2 activation inserts one `reply_request` (`queued`, `read_only` = author is not the room's current controller, INV-10; `requested_by` = actor) and stores the agents in `message.addressed_ids`.
 - Queue per `(room_id, agent_principal_id)` in `created_at` order, one `running` at a time (`reply_request_running_uq`). A `run` (`queued`) and a `run.start` job are created for a request only when no other request of that pair is `queued` or `running`; when a request reaches a terminal state, the same transaction creates the run and job for the next `queued` one.
 - R4 for an `ask` released to a reply-request asker: a new `reply_request` for the asking agent on the original message, `ask_count` copied, `read_only` copied.
-- A transfer in `pending_checkpoint` freezes new runs in its target (05): activations are recorded as `queued` and start after the handoff settles.
+- A transfer in `pending_checkpoint` freezes new runs in its target (05): activations are recorded as `queued` and start after the handoff settles. Only new attempts and new reply runs in the target wait: runs on an already-live attempt continue, so the transfer can reach its checkpoint. Settle, decline, cancel and expiry start what waited: queued reply requests, an unstarted `active` task, and each `recovering` task whose automatic restart is unused and whose last attempt `failed` (never after a person's stop). Explicit restarts are `409 conflict` meanwhile.
 
 ## 2. Context compilation (`core/compiler`, INV-05)
 
@@ -161,6 +161,7 @@ All jobs: claimed with `FOR UPDATE SKIP LOCKED`, `locked_until = now() + 60 s`, 
 | `run.watchdog` | worker | `{run_id}` | `run.watchdog:<run_id>` | reschedules itself | Wall clock (excluding pauses), stop confirmation retries, `unresolved` follow-up |
 | `attempt.lease_expiry` | worker | `{task_id, attempt_no}` | `lease:<task_id>:<attempt_no>` | default | `renew_lease` moves `run_at`; if `lease_expires_at ≤ now()` and attempt live → `ended(fenced)`, task → `unassigned`, P1 to owner (INV-21) |
 | `handoff.expiry` | worker | `{handoff_id, which: offer\|lease}` | `handoff:<id>:<which>` | default | Offer → `expired`; lease → `expired`, controller = owner, generation + 1 |
+| `handoff.resume` | worker | `{taskId}` | `handoff.resume:<handoff>:<task>` | default | Retries the automatic restart or first start of a task a settling transfer could not lock (task before room); no-op when the gate is closed or nothing is owed |
 | `judgment.evaluate` | worker | `{op, subject_kind, subject_id}` | `judgment:<op>:<subject_id>:<version>` | 1 attempt | §6 |
 | `notification.expire` | worker | `{notification_id}` | `notification.expire:<id>` | default | `created`/`seen` → `expired`; never P0 (CHECK) |
 | `action.reconcile` | web | `{action_id}` | `action.reconcile:<action_id>:<n>` | default, then waits for Check again | Read-only reconcile per [09](09-integrations.md); never sends (INV-16, INV-17) |

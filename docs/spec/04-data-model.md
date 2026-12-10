@@ -264,4 +264,4 @@ CREATE TABLE job (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid, lane 
 CREATE INDEX job_due_idx ON job (lane, run_at) WHERE state = 'queued';
 ```
 
-Job kinds: `run.start`, `run.watchdog`, `reply_request.resume`, `attempt.lease_expiry`, `handoff.expiry`, `judgment.evaluate`, `notification.expire`, `noop` (lane `worker`; the worker heartbeat check, S0); `action.reconcile`, `action.dispatch_timeout` (lane `web`). A claimed job whose `locked_until` passed returns to `queued`.
+Job kinds: `run.start`, `run.watchdog`, `reply_request.resume`, `attempt.lease_expiry`, `handoff.expiry`, `handoff.resume`, `judgment.evaluate`, `notification.expire`, `noop` (lane `worker`; the worker heartbeat check, S0); `action.reconcile`, `action.dispatch_timeout` (lane `web`). A claimed job whose `locked_until` passed returns to `queued`.

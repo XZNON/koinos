@@ -15,6 +15,13 @@ export const HandoffTarget = z.object({
 });
 export type HandoffTarget = z.infer<typeof HandoffTarget>;
 
+/** What a `pending_checkpoint` transfer waits for (#36 Q12): live attempts and dispatching sends. */
+export const HandoffWaitingFor = z.object({
+  attempts: z.array(z.object({ taskId: Uuid, attemptNo: z.number().int(), title: z.string() })),
+  dispatchingActionIds: z.array(Uuid),
+});
+export type HandoffWaitingFor = z.infer<typeof HandoffWaitingFor>;
+
 export const HandoffDto = z.object({
   id: Uuid,
   kind: HandoffKind,
@@ -27,6 +34,8 @@ export const HandoffDto = z.object({
   offerExpiresAt: IsoTimestamp,
   leaseExpiresAt: IsoTimestamp.optional(),
   decidedAt: IsoTimestamp.optional(),
+  /** Only while the state is `pending_checkpoint`. */
+  waitingFor: HandoffWaitingFor.optional(),
 });
 export type HandoffDto = z.infer<typeof HandoffDto>;
 

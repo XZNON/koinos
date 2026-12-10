@@ -462,8 +462,9 @@ describe('review fixes', () => {
   });
 
   it('a closed start gate leaves the task recovering, not escalated, and the restart resumes later', async () => {
-    START_GATES.push(() => Promise.resolve(false));
+    // The gate closes once attempt 1 runs: a closed gate also skips a task's first start (#36 Q5).
     const a = await running();
+    START_GATES.push(() => Promise.resolve(false));
     await end({ runId: a.runId, outcome: 'failed', error: 'nonzero_exit', exit: exit1 });
     expect(await task(a.taskId)).toMatchObject({ status: 'recovering', restart_count: 0 });
     expect(await attempts(a.taskId)).toHaveLength(1);
