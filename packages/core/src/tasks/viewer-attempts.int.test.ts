@@ -2,6 +2,7 @@ import { withTx } from '@koinos/db';
 import { createTestDb, type TestDb } from '@koinos/db/testing';
 import { taskRoom, type TaskRoom } from '@koinos/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { viewerCanStopRun } from '../runs/stop.js';
 import { claimRun } from '../runs/claim.js';
 import { markRunReady } from '../runs/ready.js';
 import { authenticateRunToken } from '../runs/token.js';
@@ -89,5 +90,14 @@ describe('viewerCan stop, restart and answer', () => {
     });
     expect(dto.waiting?.question).toContain('Which postcode format?');
     expect(dto.waiting?.messageId).not.toBeNull();
+  });
+
+  it('the chip Stop flag is the server rule: the controller yes, an unrelated member no, a finished run no', async () => {
+    const a = await running();
+    expect(await viewerCanStopRun(t.db, r.person.actor, a.runId)).toBe(true);
+    expect(await viewerCanStopRun(t.db, r.reviewer.actor, a.runId)).toBe(false);
+    await stopTaskCommand(t.db, r.person.actor, a.taskId, { commandKey: key(), attemptNo: 1 });
+    await withTx(t.db, (tx) => confirmAttemptStop(tx, a.runId, { code: null, signal: 'SIGTERM' }));
+    expect(await viewerCanStopRun(t.db, r.person.actor, a.runId)).toBe(false);
   });
 });

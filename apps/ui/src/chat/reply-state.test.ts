@@ -88,16 +88,6 @@ describe('chipFor', () => {
     expect(chipFor(request({ id: id(2), state: 'failed' }), OTHER).actions).toEqual([]);
   });
 
-  it('offers Stop on a running chip with a live run, to the requester only (Q19)', () => {
-    const running = request({ id: id(1), state: 'running', runId: id(9) });
-    expect(chipFor(running, ME).actions).toEqual(['stop']);
-    expect(chipFor(running, OTHER).actions).toEqual([]);
-    expect(chipFor(request({ id: id(2), state: 'running', runId: null }), ME).actions).toEqual([]);
-    expect(chipFor(request({ id: id(3), state: 'answered', runId: id(9) }), ME).actions).toEqual(
-      [],
-    );
-  });
-
   it('links only an answered chip to the answer', () => {
     expect(chipFor(request({ id: id(1), state: 'answered' }), ME).linksToAnswer).toBe(true);
     expect(chipFor(request({ id: id(1), state: 'running' }), ME).linksToAnswer).toBe(false);

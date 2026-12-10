@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attemptStep, modeOf, resetAttemptScript } from './attempt.js';
+import { attemptStep, modeOf } from './attempt.js';
 
 const tools = [
   {
@@ -9,47 +9,56 @@ const tools = [
     },
   },
 ];
-const body = (prompt: string, results: number) => ({
+const body = (prompt: string, results: string[]) => ({
   tools,
   messages: [
     { role: 'user', content: prompt },
-    ...Array.from({ length: results }, () => ({ role: 'tool', content: '{}' })),
+    ...results.map((content) => ({ role: 'tool', content })),
   ],
 });
+const PERSON = '01900000-0000-7000-8000-000000000001';
 
 describe('attempt script', () => {
-  it('modeOf: report wins over hang, so a restart direction can redirect the task', () => {
+  it('modeOf: a report or answer marker wins over hang, so a restart direction redirects', () => {
     expect(modeOf([{ role: 'user', content: 'x [fake:hang]' }])).toBe('hang');
-    expect(modeOf([{ role: 'user', content: '[fake:hang] notes: [fake:report] go on' }])).toBe(
+    expect(modeOf([{ role: 'tool', content: '[fake:hang] [fake:report]' }])).toBe('report');
+    expect(modeOf([{ role: 'tool', content: `[fake:ask=${PERSON}] [fake:answered]` }])).toBe(
       'report',
     );
+    expect(modeOf([{ role: 'user', content: `[fake:ask=${PERSON}]` }])).toBe('ask');
     expect(modeOf([{ role: 'user', content: 'plain' }])).toBe('none');
-  });
-
-  it('a later attempt of a task that stalled once reports', () => {
-    resetAttemptScript();
-    const p = 'Verify [fake:hang] again';
-    attemptStep(body(p, 2));
-    expect(modeOf(body(p, 0).messages)).toBe('report');
-    expect(JSON.stringify(attemptStep(body(p, 2)))).toContain('koinos.report');
   });
 
   it('hang: get, checkpoint, then stall', () => {
     const p = 'Verify [fake:hang]';
-    expect(attemptStep(body(p, 0))).toMatchObject({ kind: 'tool' });
-    expect(JSON.stringify(attemptStep(body(p, 1)))).toContain('koinos.checkpoint');
-    expect(attemptStep(body(p, 2))).toEqual({ kind: 'stall' });
+    expect(attemptStep(body(p, []))).toMatchObject({ kind: 'tool' });
+    expect(JSON.stringify(attemptStep(body(p, ['[fake:hang]'])))).toContain('koinos.checkpoint');
+    expect(attemptStep(body(p, ['[fake:hang]', '{}']))).toEqual({ kind: 'stall' });
+  });
+
+  it('a direction marker in the context turns the same task into one that reports', () => {
+    const p = 'Verify [fake:hang]';
+    const seen = ['[fake:report] [fake:hang]', '{}'];
+    expect(JSON.stringify(attemptStep(body(p, seen)))).toContain('koinos.report');
+  });
+
+  it('ask: request_input to the named person once, then text', () => {
+    const p = `Verify [fake:ask=${PERSON}]`;
+    expect(JSON.stringify(attemptStep(body(p, [`[fake:ask=${PERSON}]`])))).toContain(
+      `request_input({ person_id: '${PERSON}'`,
+    );
+    expect(attemptStep(body(p, [`[fake:ask=${PERSON}]`, '{}'])).kind).toBe('text');
   });
 
   it('repeats a step that hit the start race', () => {
-    const b = body('Verify [fake:hang]', 0);
-    b.messages.push({ role: 'tool', content: "Unknown tool 'koinos.get'" });
+    const b = body('Verify [fake:hang]', ["Unknown tool 'koinos.get'"]);
     expect(JSON.stringify(attemptStep(b))).toContain('koinos.get');
   });
 
   it('report: get, checkpoint, report, then text', () => {
     const p = 'Verify [fake:report]';
-    expect(JSON.stringify(attemptStep(body(p, 2)))).toContain('koinos.report');
-    expect(attemptStep(body(p, 3))).toEqual({ kind: 'text', text: 'Done.' });
+    const r = ['[fake:report]', '{}'];
+    expect(JSON.stringify(attemptStep(body(p, r)))).toContain('koinos.report');
+    expect(attemptStep(body(p, [...r, '{}']))).toEqual({ kind: 'text', text: 'Done.' });
   });
 });

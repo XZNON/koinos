@@ -1,4 +1,4 @@
-import { AttemptDto, RunDto, TaskDto, TaskListDto } from '@koinos/contracts';
+import { AttemptDto, RunDto, RunViewerDto, TaskDto, TaskListDto } from '@koinos/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { createCommandKeys } from '../lib/command-key.js';
@@ -108,5 +108,21 @@ export function useStopRun() {
       keys.current.complete();
       await queryClient.invalidateQueries({ queryKey: ['tasks'] });
     },
+  });
+}
+
+/** `GET /runs/:id/viewer`: whether the server lets the viewer stop this run (never guessed in the UI). */
+export function useRunViewer(runId: string | null) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: ['runs', 'viewer', runId],
+    enabled: runId !== null,
+    queryFn: () =>
+      client.call({
+        method: 'GET',
+        path: `/runs/${enc(runId ?? '')}/viewer`,
+        schema: RunViewerDto,
+      }),
+    retry: false,
   });
 }

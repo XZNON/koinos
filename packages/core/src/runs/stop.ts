@@ -53,6 +53,20 @@ async function assertMayStopRun(db: Db | Tx, actor: Actor, runId: string): Promi
   throw new KoinosError('forbidden', 'Only the requester, a controller or the task owner can stop');
 }
 
+/** Whether `actor` may stop the run and it still has something to stop: the rule the command enforces. `false` for a run the actor may not see. */
+export async function viewerCanStopRun(db: Db, actor: Actor, runId: string): Promise<boolean> {
+  try {
+    const run = await loadRun(db, actor.workspaceId, runId);
+    if (!['queued', ...LIVE_PROCESS].includes(run.state)) return false;
+    await assertMayStopRun(db, actor, runId);
+    return true;
+  } catch (e) {
+    if (e instanceof KoinosError && (e.code === 'forbidden' || e.code === 'not_found'))
+      return false;
+    throw e;
+  }
+}
+
 /**
  * `POST /runs/:id/stop` (06, Q-03). For an attempt run this is the task's stop of that attempt (ruling
  * 15 on #35): the same effect as `POST /tasks/:id/stop`. For a reply run the token is revoked now

@@ -40,6 +40,7 @@ export async function loadSnapshot(
   triggerMessageId: string | null,
   tokenBudget: number,
   taskId?: string,
+  attemptNo?: number | null,
 ): Promise<LoadedContext> {
   const room = await tx
     .selectFrom('room')
@@ -222,6 +223,41 @@ export async function loadSnapshot(
     }
   }
 
+  // Section 4: the attempt's checkpoint (a restart's copy carries the direction in notes) and the
+  // previous attempt's end, with its stop evidence. Readable by the task room's readers (I-1).
+  let checkpoint: CompileSnapshot['checkpoint'];
+  if (task && attemptNo != null) {
+    const rows = await tx
+      .selectFrom('attempt')
+      .select(['attempt_no', 'checkpoint', 'outcome', 'stop_evidence'])
+      .where('task_id', '=', task.id)
+      .where('attempt_no', 'in', [attemptNo, attemptNo - 1])
+      .execute();
+    const mine = rows.find((a) => a.attempt_no === attemptNo);
+    const prev = rows.find((a) => a.attempt_no === attemptNo - 1);
+    const cp = (mine?.checkpoint ?? {}) as Record<string, unknown>;
+    const list = (v: unknown): string[] =>
+      Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+    const lines: string[] = [];
+    if (prev) {
+      lines.push(
+        `Attempt ${prev.attempt_no} ended ${prev.outcome ?? 'unknown'}${prev.stop_evidence ? ` (evidence: ${prev.stop_evidence})` : ''}`,
+      );
+    }
+    if (list(cp.completed_steps).length) lines.push(`Done: ${list(cp.completed_steps).join('; ')}`);
+    if (typeof cp.next_step === 'string' && cp.next_step) lines.push(`Next: ${cp.next_step}`);
+    if (list(cp.open_questions).length) lines.push(`Open: ${list(cp.open_questions).join('; ')}`);
+    if (list(cp.evidence_refs).length) lines.push(`Evidence: ${list(cp.evidence_refs).join('; ')}`);
+    if (typeof cp.notes === 'string' && cp.notes) lines.push(`Direction: ${cp.notes}`);
+    if (lines.length) {
+      checkpoint = {
+        attemptNo: attemptNo,
+        lines,
+        readers: (await roomReaders(tx, [task.room_id])).get(task.room_id) ?? new Set<string>(),
+      };
+    }
+  }
+
   const isMaster = room.master_agent_id === run.agent_principal_id;
   const toolGrant = task
     ? attemptRunGrant(definition.tool_grant, task.tool_grant, isMaster)
@@ -264,6 +300,7 @@ export async function loadSnapshot(
             },
           }
         : {}),
+      ...(checkpoint ? { checkpoint } : {}),
       ...(inputExchange ? { inputExchange } : {}),
       decisions,
       publications,

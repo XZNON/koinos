@@ -1,5 +1,5 @@
 import type { ReplyRequestDto } from '@koinos/contracts';
-import { useStopRun } from '../api/tasks.js';
+import { useRunViewer, useStopRun } from '../api/tasks.js';
 import { useReplyRequestAction } from '../api/chat-queries.js';
 import { chipFor } from './reply-state.js';
 
@@ -18,6 +18,7 @@ export function ReplyChip({
   const cancel = useReplyRequestAction(request.roomId, 'cancel');
   const retry = useReplyRequestAction(request.roomId, 'retry');
   const stop = useStopRun();
+  const viewer = useRunViewer(request.state === 'running' ? request.runId : null);
   const failed = cancel.error ?? retry.error ?? stop.error;
   const label =
     chip.linksToAnswer && answerId ? (
@@ -56,7 +57,7 @@ export function ReplyChip({
           Retry
         </button>
       )}
-      {chip.actions.includes('stop') && request.runId && (
+      {request.state === 'running' && request.runId && viewer.data?.stop && (
         <button
           type="button"
           className="underline disabled:opacity-50"
