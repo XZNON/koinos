@@ -101,7 +101,7 @@ Run as `docker compose -f ops/compose.yaml exec web koinos <command>`. Links and
 | `create-workspace --name <n>` | Standalone workspace (DN-2); prints its ID |
 | `invite-admin --workspace <id> --email <e>` | Admin member invitation link (7 days) |
 | `reset-link --workspace <id> --email <e>` | Password reset link (1 h) |
-| `seed-demo --workspace <id> --issue <KEY>` | Same as Admin → demo setup ([10 §7](10-ui.md)); requires `KOINOS_DEMO_MODE_ALLOWED=true` and an empty workspace |
+| `seed-demo --workspace <id> --issue <KEY> --admin-email <e>` | Same as Admin → demo setup ([10 §7](10-ui.md)); requires `KOINOS_DEMO_MODE_ALLOWED=true`, an empty workspace and an `--admin-email` that is an active, non-simulated admin of it (no inferred caller; format-only issue check). Prints the House ID and the admin it seeded as; a re-run exits non-zero |
 | `workspaces` | ID, origin, demo flag, installation, site, created, revoked |
 | `ops status` | Per scope: today's spend / ceiling; oldest `queued` job age per lane; `dead` jobs; failed runs 24 h; actions in `unknown` |
 | `spend set --scope <global\|ws:<id>> --usd <n>` | Updates today's `spend_day.ceiling_microusd` (cannot go below reserved + spent); later days use the env value |

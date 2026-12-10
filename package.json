@@ -15,6 +15,7 @@
     "test:integration": "vitest run --project integration",
     "build": "pnpm -r build",
     "dev": "pnpm -r --parallel --if-present dev",
+    "seed:demo": "pnpm --filter @koinos/web koinos seed-demo",
     "smoke:egress": "node scripts/smoke-egress.mjs",
     "db:migrate": "tsx --conditions=source --env-file-if-exists=.env packages/db/src/bin/migrate.ts",
     "db:codegen": "node --env-file-if-exists=.env scripts/db-codegen.mjs",

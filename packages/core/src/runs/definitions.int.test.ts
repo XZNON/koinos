@@ -28,8 +28,20 @@ const versions = async (principalId: string): Promise<number[]> =>
 describe('agent definitions from YAML', () => {
   it('the repository templates parse', () => {
     const files = loadAgentTemplates(DEFAULT_AGENTS_DIR);
-    expect(files.map((f) => f.kind).sort()).toEqual(['personal', 'room_master', 'specialist']);
-    expect(files.find((f) => f.kind === 'specialist')).toMatchObject({
+    expect(files.map((f) => f.kind).sort()).toEqual([
+      'personal',
+      'room_master',
+      'specialist',
+      'specialist',
+      'specialist',
+    ]);
+    expect(
+      files
+        .filter((f) => f.kind === 'specialist')
+        .map((f) => f.team)
+        .sort(),
+    ).toEqual(['backend', 'frontend', 'qa']);
+    expect(files.find((f) => f.kind === 'specialist' && f.team === 'qa')).toMatchObject({
       team: 'qa',
       accepts: ['verify'],
     });
@@ -54,7 +66,9 @@ describe('agent definitions from YAML', () => {
 
   it('the QA template changes only agents of its kind and team', async () => {
     const f = await taskRoom(t.db);
-    const qa = loadAgentTemplates(DEFAULT_AGENTS_DIR).find((x) => x.kind === 'specialist');
+    const qa = loadAgentTemplates(DEFAULT_AGENTS_DIR).find(
+      (x) => x.kind === 'specialist' && x.team === 'qa',
+    );
     if (!qa) throw new Error('template');
     await syncAgentDefinitions(t.db, [qa]);
     expect(await versions(f.qaAgentId)).toEqual([1, 2]);

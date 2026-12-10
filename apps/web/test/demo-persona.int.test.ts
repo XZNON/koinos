@@ -270,6 +270,52 @@ describe('INV-29 cookie persona', () => {
     expect(sessionOf(second).actor.id).toBe(m.r.lead.principalId);
   });
 
+  it('INV-29 a deactivated persona in a cookie session is 404 + reset + event, not 401; the next request is the real person', async () => {
+    const m = await demoRoom(kit.tk, kit.s.t.db);
+    const cookie = await sessionFor(kit.s.t, m.r.lead);
+    await api(kit.s.app, 'POST', '/demo/act-as', {
+      session: cookie,
+      body: { principalId: m.ben.principalId },
+    });
+    await kit.s.t.db
+      .updateTable('principal')
+      .set({ status: 'suspended' })
+      .where('id', '=', m.ben.principalId)
+      .execute();
+    const first = await api(kit.s.app, 'GET', '/auth/session', { session: cookie });
+    expect(first.status).toBe(404);
+    expect(errorCode(first)).toBe('not_found');
+    const row = await kit.s.t.db
+      .selectFrom('auth_session')
+      .select(['principal_id', 'acting_principal_id'])
+      .where('principal_id', '=', m.r.lead.principalId)
+      .executeTakeFirstOrThrow();
+    expect(row.acting_principal_id).toBe(row.principal_id);
+    const ev = await kit.s.t.db
+      .selectFrom('event')
+      .select(['subject_id', 'real_principal_id'])
+      .where('kind', '=', 'demo.persona_reset')
+      .where('workspace_id', '=', m.r.workspaceId)
+      .execute();
+    expect(ev).toEqual([
+      { subject_id: m.ben.principalId, real_principal_id: m.r.lead.principalId },
+    ]);
+    const second = await api(kit.s.app, 'GET', '/auth/session', { session: cookie });
+    expect(second.status).toBe(200);
+    expect(sessionOf(second).actor.id).toBe(m.r.lead.principalId);
+  });
+
+  it('INV-29 a deactivated real person is still 401', async () => {
+    const m = await demoRoom(kit.tk, kit.s.t.db);
+    const cookie = await sessionFor(kit.s.t, m.r.lead);
+    await kit.s.t.db
+      .updateTable('principal')
+      .set({ status: 'suspended' })
+      .where('id', '=', m.r.lead.principalId)
+      .execute();
+    expect((await api(kit.s.app, 'GET', '/auth/session', { session: cookie })).status).toBe(401);
+  });
+
   it('INV-29 POST /auth/workspace re-points the actor to the new principal', async () => {
     const m = await demoRoom(kit.tk, kit.s.t.db);
     const cookie = await sessionFor(kit.s.t, m.r.lead);
