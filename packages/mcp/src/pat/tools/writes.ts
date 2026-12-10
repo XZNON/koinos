@@ -1,5 +1,17 @@
-import { PatDelegateInput, PatProposeSendInput, PatSaveDraftInput } from '@koinos/contracts';
-import { patDelegate, patProposeSend, patSaveDraft } from '@koinos/core';
+import {
+  PatAskInput,
+  PatDelegateInput,
+  PatProposeDecisionInput,
+  PatProposeSendInput,
+  PatSaveDraftInput,
+} from '@koinos/contracts';
+import {
+  patAsk,
+  patDelegate,
+  patProposeDecision,
+  patProposeSend,
+  patSaveDraft,
+} from '@koinos/core';
 import type { PatTool } from './index.js';
 
 const key = { type: 'string', minLength: 8, maxLength: 100 };
@@ -77,4 +89,43 @@ export const patDelegateTool: PatTool = {
     ],
   },
   call: ({ db, auth, args, now }) => patDelegate(db, auth, PatDelegateInput.parse(args), now),
+};
+
+export const patProposeDecisionTool: PatTool = {
+  name: 'propose_decision',
+  description:
+    'Propose a decision in a room the person you act for can post in (a new key with expected_head_rev_no 0, or the next revision). A person with the decision authority approves it; nothing changes until then.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      command_key: key,
+      room_id: id,
+      key: { type: 'string', maxLength: 120 },
+      value: { type: 'string', minLength: 1, maxLength: 4000 },
+      rationale: { type: 'string', maxLength: 4000 },
+      source_message_ids: { type: 'array', items: { type: 'string' } },
+      expected_head_rev_no: { type: 'integer', minimum: 0 },
+    },
+    required: ['command_key', 'room_id', 'key', 'value', 'expected_head_rev_no'],
+  },
+  call: ({ db, auth, args }) => patProposeDecision(db, auth, PatProposeDecisionInput.parse(args)),
+};
+
+export const patAskTool: PatTool = {
+  name: 'ask',
+  description:
+    "From a task you hold, ask another room's agent a question. The answer comes back only if that room's disclosure owner releases it. Fenced after your lease ends.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      command_key: key,
+      task_id: id,
+      attempt_no: { type: 'integer', minimum: 1 },
+      room_id: id,
+      question: { type: 'string', maxLength: 4000 },
+      agent_id: id,
+    },
+    required: ['command_key', 'task_id', 'attempt_no', 'room_id', 'question'],
+  },
+  call: ({ db, auth, args, now }) => patAsk(db, auth, PatAskInput.parse(args), now),
 };

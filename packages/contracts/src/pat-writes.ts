@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { Uuid } from './common.js';
-import { DelegateInput, ProposeSendInput, SaveDraftInput } from './mcp.js';
+import {
+  AskInput,
+  DelegateInput,
+  ProposeDecisionInput,
+  ProposeSendInput,
+  SaveDraftInput,
+} from './mcp.js';
 import { PatCommandKey } from './pat.js';
 
 /**
@@ -37,3 +43,20 @@ export const PatDelegateInput = z
   })
   .strict();
 export type PatDelegateInput = z.infer<typeof PatDelegateInput>;
+
+/** PAT `propose_decision` (07): the run form plus `command_key` and the `direct` room. Never approves (INV-25). */
+export const PatProposeDecisionInput = z
+  .object({ command_key: PatCommandKey, room_id: Uuid, ...ProposeDecisionInput.shape })
+  .strict();
+export type PatProposeDecisionInput = z.infer<typeof PatProposeDecisionInput>;
+
+/** PAT `ask` (07): from a task the agent holds, fenced on `attempt_no` and the lease. */
+export const PatAskInput = z
+  .object({
+    command_key: PatCommandKey,
+    task_id: Uuid,
+    attempt_no: z.number().int().min(1),
+    ...AskInput.shape,
+  })
+  .strict();
+export type PatAskInput = z.infer<typeof PatAskInput>;

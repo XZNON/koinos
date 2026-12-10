@@ -1,6 +1,8 @@
 import type {
+  AskOutput,
   CheckpointOutput,
   DelegateOutput,
+  PatAskInput,
   PatCheckpointInput,
   PatDelegateInput,
   PatReportInput,
@@ -16,6 +18,7 @@ import { appendEvent } from '../feed/append.js';
 import type { PatAuth } from '../pat/token.js';
 import { endAttemptCompleted } from './attempt-end.js';
 import { authorizePatTask, lockCurrentExternalAttempt } from './external.js';
+import { askTarget } from '../releases/ask.js';
 import { delegateChild } from './delegate.js';
 import { notifyTask, setStatus } from './lifecycle.js';
 import { recordPatLateResult } from './late-result.js';
@@ -261,6 +264,8 @@ export const PAT_DELEGATE_GRANT: readonly string[] = [
   'save_draft',
   'propose_send',
   'delegate',
+  'propose_decision',
+  'ask',
 ];
 
 /**
@@ -298,6 +303,56 @@ export function patDelegate(
           realPrincipalId: auth.agent.principalId,
           callerGrant: PAT_DELEGATE_GRANT,
           commandKey: command_key,
+          input: fields,
+        });
+      },
+    );
+    return result.body;
+  });
+}
+
+/**
+ * 07 `ask` for a PAT: a question task in another room, from a task the agent holds (fenced on the
+ * attempt and its lease). Authority is the person's: they need `room.ask` there (INV-04); the agent is
+ * only the label. Counts, the open-pair rule and the escalation are the run form's (INV-08).
+ */
+export function patAsk(db: Db, auth: PatAuth, input: PatAskInput, now: Date): Promise<AskOutput> {
+  return withLateResult(db, auth, 'ask', input, async () => {
+    const { command_key, task_id, attempt_no, ...fields } = input;
+    const result = await runCommand<AskOutput>(
+      db,
+      {
+        principalId: auth.agent.principalId,
+        commandKey: command_key,
+        routeId: 'mcp pat ask',
+        authorize: async (d) => {
+          await authorizePatTask(d, auth, task_id);
+        },
+        body: { task_id, attempt_no, ...fields },
+      },
+      async (tx) => {
+        const { task } = await lockCurrentExternalAttempt(tx, auth, task_id, attempt_no, now);
+        const room = await tx
+          .selectFrom('room')
+          .select('kind')
+          .where('id', '=', task.room_id)
+          .executeTakeFirst();
+        if (!room || room.kind === 'home') {
+          throw new KoinosError('forbidden', 'A Home task cannot ask another room');
+        }
+        return askTarget(db, tx, {
+          workspaceId: auth.workspaceId,
+          audienceRoomId: task.room_id,
+          agentPrincipalId: auth.agent.principalId,
+          actingForPrincipalId: auth.person.principalId,
+          checkAgent: false,
+          commandKey: command_key,
+          asker: {
+            kind: 'task',
+            id: task.id,
+            askCount: task.ask_count,
+            ownerId: task.owner_principal_id,
+          },
           input: fields,
         });
       },

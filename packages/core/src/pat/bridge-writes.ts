@@ -1,11 +1,16 @@
 import type {
+  PatProposeDecisionInput,
   PatProposeSendInput,
+  ProposeDecisionOutput,
   PatSaveDraftInput,
   ProposeSendOutput,
   SaveDraftOutput,
 } from '@koinos/contracts';
 import type { Db } from '@koinos/db';
 import type { ConnectorRegistry } from '../connectors/registry.js';
+import { runCommand } from '../commands/receipts.js';
+import { proposeDecisionTx } from '../decisions/propose.js';
+import { authorizeRoom } from '../places/rooms.js';
 import { KoinosError } from '../errors.js';
 import { proposeSendCommand } from '../sends/actions.js';
 import { createArtifactCommand, saveDraftCommand } from '../sends/artifacts.js';
@@ -98,4 +103,48 @@ export async function patProposeSend(
       .filter((h) => h.state === 'active')
       .map((h) => ({ kind: h.kind, reason: h.reason })),
   };
+}
+
+/**
+ * PAT `propose_decision` (07): a `proposed` revision written by the agent in a room the person can
+ * read and post in. It never approves: only a person with the decision authority does (INV-25).
+ */
+export async function patProposeDecision(
+  db: Db,
+  auth: PatAuth,
+  input: PatProposeDecisionInput,
+): Promise<ProposeDecisionOutput> {
+  const out = await runCommand<ProposeDecisionOutput>(
+    db,
+    {
+      principalId: auth.agent.principalId,
+      commandKey: input.command_key,
+      routeId: 'mcp pat propose_decision',
+      authorize: async (d) => {
+        await authorizeRoom(d, auth.person, input.room_id, 'room.read');
+        await authorizeRoom(d, auth.person, input.room_id, 'room.post');
+      },
+      body: input,
+    },
+    async (tx) => {
+      const revision = await proposeDecisionTx(tx, auth.agent, input.room_id, {
+        key: input.key,
+        value: input.value,
+        rationale: input.rationale,
+        releaseScope: 'room',
+        sourceMessageIds: input.source_message_ids,
+        expectedHeadRevNo: input.expected_head_rev_no,
+      });
+      return {
+        status: 200,
+        body: {
+          revision_id: revision.id,
+          decision_id: revision.decisionId,
+          rev_no: revision.revNo,
+          status: 'proposed' as const,
+        },
+      };
+    },
+  );
+  return out.body;
 }

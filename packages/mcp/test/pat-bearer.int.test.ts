@@ -102,10 +102,12 @@ describe('PAT bearer', () => {
     const p = await personWithPat(t.db);
     const list = await rpc(web.url, p.token, 'tools/list');
     expect(list.body.result?.tools?.map((x) => x.name).sort()).toEqual([
+      'ask',
       'checkpoint',
       'claim_task',
       'delegate',
       'get',
+      'propose_decision',
       'propose_send',
       'release_task',
       'renew_lease',

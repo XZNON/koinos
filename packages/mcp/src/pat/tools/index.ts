@@ -8,7 +8,13 @@ import {
   releaseTaskTool,
   renewLeaseTool,
 } from './attempts.js';
-import { patDelegateTool, patProposeSendTool, patSaveDraftTool } from './writes.js';
+import {
+  patAskTool,
+  patDelegateTool,
+  patProposeDecisionTool,
+  patProposeSendTool,
+  patSaveDraftTool,
+} from './writes.js';
 
 export interface PatToolContext {
   db: Db;
@@ -73,4 +79,6 @@ export const PAT_TOOLS: readonly PatTool[] = [
   patSaveDraftTool,
   patProposeSendTool,
   patDelegateTool,
+  patProposeDecisionTool,
+  patAskTool,
 ];
