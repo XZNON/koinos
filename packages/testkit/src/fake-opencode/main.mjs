@@ -1,0 +1,91 @@
+// A stand-in for `opencode run --format json --model koinos/<route> "<prompt>"` (08 §3).
+// It reads only its environment, talks to /mcp and /gateway with KOINOS_RUN_TOKEN, prints JSON
+// events and exits with a scripted code. The prompt can carry a marker to script a failure:
+//   [fake:exit=N]   exit N after the reply
+//   [fake:noreply]  exit 0 without calling reply
+//   [fake:hang]     contact the bridge, then wait for a signal
+//   [fake:silent]   never contact the bridge, wait for a signal
+//   [fake:dump-env] print the names of the environment variables (never values)
+const args = process.argv.slice(2);
+const model = (args[args.indexOf('--model') + 1] ?? '').replace(/^koinos\//, '');
+const prompt = args[args.length - 1] ?? '';
+const marker = (name) => new RegExp(`\\[fake:${name}(?:=(\\d+))?\\]`).exec(prompt);
+const emit = (event) => process.stdout.write(`${JSON.stringify(event)}\n`);
+
+const token = process.env.KOINOS_RUN_TOKEN;
+const mcpUrl = process.env.KOINOS_MCP_URL;
+const gatewayUrl = process.env.KOINOS_GATEWAY_URL;
+
+if (marker('dump-env')) emit({ type: 'env', keys: Object.keys(process.env).sort() });
+
+async function rpc(method, params, id) {
+  const res = await fetch(mcpUrl, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
+  });
+  if (!res.ok) throw new Error(`mcp ${method} -> ${res.status}`);
+  return res.json();
+}
+
+async function main() {
+  if (marker('silent')) {
+    await new Promise(() => setInterval(() => {}, 1000));
+  }
+  await rpc(
+    'initialize',
+    {
+      protocolVersion: '2025-03-26',
+      capabilities: {},
+      clientInfo: { name: 'fake-opencode', version: '0' },
+    },
+    1,
+  );
+  await rpc('tools/list', {}, 2);
+  await rpc('tools/call', { name: 'get', arguments: { ref: 'context' } }, 3);
+  emit({ type: 'step', name: 'context' });
+  if (marker('hang')) {
+    await new Promise(() => setInterval(() => {}, 1000));
+  }
+  const res = await fetch(`${gatewayUrl}/chat/completions`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({
+      model,
+      stream: true,
+      temperature: 0.7,
+      messages: [{ role: 'user', content: 'answer' }],
+    }),
+  });
+  if (!res.ok) throw new Error(`gateway -> ${res.status}`);
+  let text = '';
+  let usage;
+  let buffer = '';
+  for await (const part of res.body) {
+    buffer += Buffer.from(part).toString();
+    let i = buffer.indexOf('\n\n');
+    while (i >= 0) {
+      const line = buffer.slice(0, i).replace(/^data: /, '');
+      buffer = buffer.slice(i + 2);
+      i = buffer.indexOf('\n\n');
+      if (line === '[DONE]') continue;
+      const json = JSON.parse(line);
+      text += json.choices?.[0]?.delta?.content ?? '';
+      if (json.usage)
+        usage = { input: json.usage.prompt_tokens, output: json.usage.completion_tokens };
+    }
+  }
+  if (usage) emit({ type: 'usage', usage });
+  if (!marker('noreply')) {
+    await rpc('tools/call', { name: 'reply', arguments: { body: text } }, 4);
+    emit({ type: 'step', name: 'reply' });
+  }
+  const exit = marker('exit');
+  process.exit(exit?.[1] ? Number(exit[1]) : 0);
+}
+
+main().catch(() => process.exit(1));

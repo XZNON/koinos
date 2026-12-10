@@ -10,7 +10,9 @@
   },
   "dependencies": {
     "@koinos/contracts": "workspace:*",
+    "@koinos/core": "workspace:*",
     "@koinos/db": "workspace:*",
+    "yaml": "2.9.1",
     "zod": "3.25.76"
   },
   "devDependencies": {

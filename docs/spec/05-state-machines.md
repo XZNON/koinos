@@ -65,6 +65,7 @@ Each transition is one database transaction that also writes its `event` row, no
 | starting | OpenCode session ready with bridge connected | — | running | — |
 | running | gateway reports `provider_unavailable` | — | paused_provider | UI "Agent unavailable, retrying"; not a D18 recovery |
 | paused_provider | backoff elapsed and provider healthy | — | running | — |
+| queued | reply request cancelled by the requester, or the workspace's Forge installation uninstalled, before the claim | — | **failed** (`superseded` / `installation_revoked`) | No token was minted; `token_revoked_at` set; reply request → cancelled / failed |
 | running | turn ends normally | — | **completed** | Token revoked; reply request → answered |
 | running, paused_provider | error, wall-clock or budget limit, provider pause limit, spend ceiling | — | **failed** | Token revoked; reply request → failed (visible retry); attempt effect per Run outcomes (Attempt) |
 | starting, running, paused_provider | stop confirmed | — | **stopped** | Token revoked |
