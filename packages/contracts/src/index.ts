@@ -25,5 +25,6 @@ export * from './decisions.js';
 export * from './holds.js';
 export * from './releases.js';
 export * from './systemone.js';
+export * from './judgments.js';
 export * from './demo.js';
 export * from './demo-seed.js';

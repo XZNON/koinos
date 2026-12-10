@@ -6,6 +6,7 @@ import { hasRoomRole } from '../authz/roles.js';
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
+import { enqueueConflictRecheck } from '../feed/judgment-trigger.js';
 import { authorizeRoom } from '../places/rooms.js';
 import {
   lockWatcherScope,
@@ -164,6 +165,13 @@ export async function approveRevisionTx(
       superseded: head.id,
       approved: revisionId,
       by: { actorPrincipalId: actor.principalId, realPrincipalId: actor.realPrincipalId },
+    });
+  } else {
+    // A first approval supersedes nothing, so the watcher does not run; the advisory re-check still does.
+    await enqueueConflictRecheck(tx, {
+      workspaceId: actor.workspaceId,
+      decisionId: decision.id,
+      approvedRevisionId: revisionId,
     });
   }
   return revisionDto(approved);

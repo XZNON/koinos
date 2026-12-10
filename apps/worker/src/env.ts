@@ -26,6 +26,8 @@ const Env = z.object({
       const [whole = '0', frac = ''] = v.split('.');
       return Number(whole) * 1_000_000 + Number(frac.padEnd(6, '0'));
     }),
+  // Calls /gateway/v1/systemone (08 §5); the worker's only secret besides DATABASE_URL (12 §2).
+  KOINOS_SERVICE_TOKEN: z.string().min(1),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 });
 export type WorkerEnv = z.infer<typeof Env>;

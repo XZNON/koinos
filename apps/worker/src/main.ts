@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { markAttemptUnresolved, setRunBudgetMicrousd } from '@koinos/core';
 import { createDb, enqueue, withTx } from '@koinos/db';
 import { loadEnv } from './env.js';
+import { createSystemOneClient } from './judgments/systemone-client.js';
 import { buildHandlers } from './handlers/index.js';
 import { STOP_RETRY_MS } from './handlers/run-watchdog.js';
 import { runLoop } from './loop.js';
@@ -71,6 +72,10 @@ await runLoop({
   signal: controller.signal,
   concurrency: env.KOINOS_WORKER_CONCURRENCY,
   handlers: buildHandlers({
+    systemOne: createSystemOneClient({
+      baseUrl: env.KOINOS_INTERNAL_URL,
+      token: env.KOINOS_SERVICE_TOKEN,
+    }),
     supervisor,
     slots,
     wallClockSeconds: env.KOINOS_RUN_WALL_CLOCK_SECONDS,

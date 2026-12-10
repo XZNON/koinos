@@ -2,6 +2,7 @@ import type { EventKind, SubjectKind } from '@koinos/contracts';
 import { int8ToNumber, type Tx } from '@koinos/db';
 import { sql } from 'kysely';
 import { KoinosError } from '../errors.js';
+import { enqueueJudgmentForEvent } from './judgment-trigger.js';
 
 export interface AppendEventInput {
   workspaceId: string;
@@ -28,7 +29,7 @@ export async function appendEvent(
     .set({ last_seq: sql<string>`last_seq + 1` })
     .where('id', '=', input.roomId)
     .where('workspace_id', '=', input.workspaceId)
-    .returning('last_seq')
+    .returning(['last_seq', 'judgments_enabled'])
     .executeTakeFirst();
   if (!room) throw new KoinosError('not_found', 'Not found');
   const seq = int8ToNumber(room.last_seq);
@@ -47,5 +48,17 @@ export async function appendEvent(
     })
     .returning('id')
     .executeTakeFirstOrThrow();
+  // DN-8: a room with judgments enabled gets a `judgment.evaluate` job in this transaction (enqueue only, INV-11).
+  if (room.judgments_enabled) {
+    await enqueueJudgmentForEvent(tx, {
+      workspaceId: input.workspaceId,
+      roomId: input.roomId,
+      kind: input.kind,
+      subjectId: input.subjectId,
+      actorPrincipalId: input.actorPrincipalId,
+      seq,
+      payload: input.payload,
+    });
+  }
   return { id: event.id, seq };
 }
