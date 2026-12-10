@@ -31,6 +31,8 @@ rooms:
     kind: private
     lead: ben
     judgments_enabled: true
+    # The Frontend master may ask Backend (10 section 8 step 4): the agent needs ask access as well as Asha.
+    ask_from: [frontend]
     master: Backend master
     specialist: { team: backend, display_name: Backend specialist }
     members:

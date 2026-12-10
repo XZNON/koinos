@@ -356,5 +356,7 @@ describe('DN-14 seed config', () => {
     const backend = loadDemoSeed().rooms.find((r) => r.key === 'backend')!;
     expect(backend.members.find((m) => m.who === 'asha')).toMatchObject({ access: 'ask_only' });
     expect(backend.members.find((m) => m.who === 'ben')).toMatchObject({ access: 'direct' });
+    // The ask needs room.ask for the Frontend master as well (INV-04).
+    expect(backend.ask_from).toEqual(['frontend']);
   });
 });

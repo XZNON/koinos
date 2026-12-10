@@ -129,6 +129,7 @@ async function seedWorkspace(
     .execute();
 
   const roomIds = new Map<string, string>();
+  const masterIds = new Map<string, string>();
   for (const r of seed.rooms) {
     const master = await createAgentFromTemplate(tx, {
       workspaceId: ws,
@@ -155,6 +156,7 @@ async function seedWorkspace(
       .returning('id')
       .executeTakeFirstOrThrow();
     roomIds.set(r.key, room.id);
+    masterIds.set(r.key, master.principalId);
     const rows = new Map<string, { roles: string[]; access: 'direct' | 'ask_only' }>(
       r.members.map((m) => [person(m.who), { roles: [...m.roles], access: m.access }]),
     );
@@ -191,6 +193,27 @@ async function seedWorkspace(
       realPrincipalId: actor.realPrincipalId,
       payload: { roomId: room.id, kind: r.kind, name: r.name },
     });
+  }
+
+  // A room master that may ask another room is an ask-only member of it (INV-04: the agent needs room.ask too).
+  for (const r of seed.rooms) {
+    for (const from of r.ask_from) {
+      const asker = masterIds.get(from);
+      const target = roomIds.get(r.key);
+      if (!asker || !target)
+        throw new KoinosError('internal', `Seed names an unknown room ${from}`);
+      await tx
+        .insertInto('room_member')
+        .values({
+          workspace_id: ws,
+          room_id: target,
+          principal_id: asker,
+          access: 'ask_only',
+          roles: [],
+          added_by: actor.principalId,
+        })
+        .execute();
+    }
   }
 
   // Decisions go through core/decisions as the persona, with the real caller on the record (INV-29).

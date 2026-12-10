@@ -17,6 +17,8 @@ const Room = z
     judgments_enabled: z.boolean(),
     master: z.string().min(1),
     specialist: z.object({ team: z.string().min(1), display_name: z.string().min(1) }).strict(),
+    /** Rooms whose master may ask this room (an ask needs room.ask for the agent as well as the person). */
+    ask_from: z.array(Key).default([]),
     members: z.array(
       z
         .object({ who: Key, roles: z.array(RoomRole), access: RoomAccess.default('direct') })
