@@ -118,7 +118,7 @@ export async function createAttemptRun(
       acting_for_principal_id: task.owner_principal_id,
       audience_room_id: task.output_room_id,
       read_only: false,
-      budget_microusd: String(DEFAULT_RUN_BUDGET_MICROUSD),
+      budget_microusd: String(runBudgetMicrousd),
     })
     .returning('id')
     .executeTakeFirstOrThrow();

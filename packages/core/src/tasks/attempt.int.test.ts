@@ -4,6 +4,7 @@ import { taskRoom, type TaskRoom } from '@koinos/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bridgeReply } from '../runs/bridge.js';
 import { claimRun } from '../runs/claim.js';
+import { DEFAULT_RUN_BUDGET_MICROUSD, setRunBudgetMicrousd } from '../runs/create.js';
 import { authenticateRunToken } from '../runs/token.js';
 import { markRunReady } from '../runs/ready.js';
 import { startInternalAttempt } from './attempt-start.js';
@@ -100,6 +101,19 @@ describe('attempt-run claim', () => {
       .where('id', '=', run?.id ?? '')
       .executeTakeFirstOrThrow();
     expect(after).toMatchObject({ state: 'failed', error: 'superseded', token_hash: null });
+  });
+});
+
+describe('run budget', () => {
+  it('an attempt run gets the configured budget, not the default', async () => {
+    setRunBudgetMicrousd(123_456);
+    try {
+      const task = await create({ assigneeId: r.devAgentId });
+      const [run] = await runOf(task.id);
+      expect(run?.budget_microusd).toBe('123456');
+    } finally {
+      setRunBudgetMicrousd(DEFAULT_RUN_BUDGET_MICROUSD);
+    }
   });
 });
 
