@@ -154,8 +154,13 @@ describe('houses', () => {
       .execute();
     expect(rows).toEqual([]);
     expect(seen).toHaveLength(1);
-    // The hooks now see every room of the House (a full grant needs no row), rooms with rows included.
-    expect(seen[0]?.roomIds).toEqual(expect.arrayContaining([f.room.id, f.privateRoom.id]));
+    // The hooks see every room of the House (a full grant needs no row), rooms with rows included.
+    const houseRoomIds = (
+      await s.t.db.selectFrom('room').select('id').where('house_id', '=', f.houseId).execute()
+    )
+      .map((r) => r.id)
+      .sort();
+    expect(seen[0]?.roomIds.slice().sort()).toEqual(houseRoomIds);
     expect(seen[0]?.lostRoles).toEqual(['publisher']);
     expect(
       (await api(s.app, 'GET', `/rooms/${f.room.id}`, { session: sessions.explicit! })).status,

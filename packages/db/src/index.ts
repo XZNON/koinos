@@ -13,3 +13,4 @@ export {
 export { MIGRATIONS_DIR, appliedCount, bundledCount, migrateUp } from './migrate.js';
 export type { DB } from './schema.js';
 export { withTx, type Tx } from './tx.js';
+export { sql } from 'kysely';
