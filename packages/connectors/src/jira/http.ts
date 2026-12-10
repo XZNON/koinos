@@ -2,6 +2,8 @@
 export interface JiraResponse {
   status: number;
   body: unknown;
+  /** From a `Retry-After` header given in seconds. */
+  retryAfterMs?: number;
 }
 
 export interface JiraGetOptions {
@@ -40,7 +42,12 @@ export async function jiraGet(
       body = undefined;
     }
     opts.log?.({ path: logPath, status: res.status, ms: Date.now() - started });
-    return { status: res.status, body };
+    const seconds = Number(res.headers.get('retry-after'));
+    return {
+      status: res.status,
+      body,
+      ...(Number.isFinite(seconds) && seconds > 0 ? { retryAfterMs: seconds * 1000 } : {}),
+    };
   } catch {
     opts.log?.({ path: logPath, status: 'error', ms: Date.now() - started });
     return null;

@@ -48,6 +48,59 @@ function mock(status: number, json?: unknown) {
 const headerOf = (call: Call | undefined, name: string) =>
   (call?.init.headers as Record<string, string> | undefined)?.[name];
 
+describe('ApiClient (fetch) S3c routes', () => {
+  it('createAccountLink posts the commandKey and accepts the code or a secret-free replay', async () => {
+    const fresh = mock(201, {
+      code: 'ABCD1234',
+      url: 'https://k.test/link#ABCD1234',
+      expiresAt: '2026-12-10T10:10:00.000Z',
+    });
+    const out = await fresh.client.createAccountLink(KEY);
+    expect(out).toMatchObject({ code: 'ABCD1234' });
+    expect(fresh.calls[0]?.url).toBe('/api/v1/account-links');
+    expect(JSON.parse(fresh.calls[0]?.init.body as string)).toEqual({ commandKey: KEY });
+    const replay = mock(201, { expiresAt: '2026-12-10T10:10:00.000Z' });
+    expect(await replay.client.createAccountLink(KEY)).toEqual({
+      expiresAt: '2026-12-10T10:10:00.000Z',
+    });
+  });
+
+  it('switchWorkspace posts the workspace id', async () => {
+    const { client, calls } = mock(200, session);
+    await client.switchWorkspace(ID);
+    expect(calls[0]?.url).toBe('/api/v1/auth/workspace');
+    expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ workspaceId: ID });
+  });
+
+  it('jiraIssue reads both DTO shapes and maps 404 and 503 to typed errors', async () => {
+    const ok = mock(200, {
+      key: 'CKO-1',
+      summary: 's',
+      status: 'To Do',
+      statusCategory: 'new',
+      url: 'https://x.atlassian.net/browse/CKO-1',
+      readAt: '2026-12-10T10:00:00.000Z',
+    });
+    expect(await ok.client.jiraIssue('CKO-1')).toMatchObject({ summary: 's' });
+    expect(ok.calls[0]?.url).toBe('/api/v1/jira/issues/CKO-1');
+    const none = mock(200, {
+      key: 'CKO-1',
+      url: 'https://x.atlassian.net/browse/CKO-1',
+      available: false,
+    });
+    expect(await none.client.jiraIssue('CKO-1')).toMatchObject({ available: false });
+    const gone = mock(404, { error: { code: 'not_found', message: 'Not found' } });
+    await expect(gone.client.jiraIssue('CKO-1')).rejects.toMatchObject({ code: 'not_found' });
+    const down = mock(503, {
+      error: { code: 'connector_unavailable', message: 'Jira is unavailable' },
+    });
+    await expect(down.client.jiraIssue('CKO-1')).rejects.toMatchObject({
+      code: 'connector_unavailable',
+      status: 503,
+    });
+  });
+});
+
 describe('ApiClient (fetch)', () => {
   it('sends credentials on every call and the CSRF header on mutations only', async () => {
     const read = mock(200, session);
