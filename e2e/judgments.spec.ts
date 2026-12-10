@@ -133,6 +133,35 @@ test('judgments end to end: conflict note, Record? chip, room-wide dismiss, prov
   await expect(peerNote).toHaveCount(0);
   await expect(a.getByTestId('advisory-note')).toHaveCount(0, { timeout: 20_000 });
 
+  // 2b. An agent's answer attached under its question carries the note too. The answer is inserted
+  // the way the bridge writes it (message, event, reply_to_id) and the judgment job is enqueued as the
+  // feed trigger would; the worker then runs the real evaluation.
+  const agentText =
+    'Retries back off 30 s, max 3: conflicting with the plan, answered by the agent.';
+  psql(
+    `WITH p AS (INSERT INTO principal (workspace_id, kind, display_name)
+                SELECT workspace_id, 'agent', 'Planner ${run}' FROM room WHERE id = '${roomId}' RETURNING id, workspace_id),
+          r AS (UPDATE room SET last_seq = last_seq + 1 WHERE id = '${roomId}' RETURNING last_seq),
+          m AS (INSERT INTO message (workspace_id, room_id, seq, author_principal_id, real_principal_id, reply_to_id, body)
+                SELECT p.workspace_id, '${roomId}', r.last_seq, p.id, p.id,
+                       (SELECT id FROM message WHERE room_id = '${roomId}' AND body LIKE 'Retries back off 10 s%' LIMIT 1),
+                       '${agentText}' FROM p, r RETURNING id, workspace_id, seq, author_principal_id),
+          e AS (INSERT INTO event (workspace_id, room_id, seq, kind, subject_kind, subject_id, actor_principal_id, real_principal_id)
+                SELECT workspace_id, '${roomId}', seq, 'message.created', 'message', id, author_principal_id, author_principal_id FROM m)
+     INSERT INTO job (workspace_id, lane, kind, payload, dedupe_key, max_attempts)
+     SELECT workspace_id, 'worker', 'judgment.evaluate',
+            jsonb_build_object('op', 'conflict_warning', 'subjectKind', 'message', 'subjectId', id),
+            'judgment:conflict_warning:' || id || ':1', 1 FROM m`,
+  );
+  await a.goto(`/rooms/${roomId}`);
+  const answer = a.getByTestId('answer').filter({ hasText: agentText });
+  await expect(answer).toBeVisible();
+  await expect(answer.getByText('Agent', { exact: true })).toBeVisible();
+  await expect(answer.getByTestId('advisory-note')).toContainText(
+    'Advisory · May conflict with retry-rule v1',
+    { timeout: 60_000 },
+  );
+
   // 3. A decision-like message: "Record?" for the author only, opening the prefilled dialog.
   await a.goto(`/rooms/${roomId}`);
   await send(a, 'We decided retries back off 30 s, max 3');

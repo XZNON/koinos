@@ -24,7 +24,7 @@ function labels(author: PrincipalRef): string[] {
   return out;
 }
 
-function Item({ message, answerTo }: { message: MessageDto; answerTo?: string }) {
+export function Item({ message, answerTo }: { message: MessageDto; answerTo?: string }) {
   return (
     <div
       id={`message-${message.id}`}
@@ -46,11 +46,13 @@ function Item({ message, answerTo }: { message: MessageDto; answerTo?: string })
       {message.author.kind === 'agent' && message.runId !== null && (
         <WhyPanel messageId={message.id} />
       )}
-      {!answerTo && (
+      {(!answerTo || MESSAGE_ACTIONS.some((a) => a.onAnswers && a.appliesTo(message))) && (
         <div className="mt-1 flex flex-wrap gap-2">
-          {MESSAGE_ACTIONS.filter((a) => a.appliesTo(message)).map((a) => (
-            <a.component key={a.id} message={message} />
-          ))}
+          {MESSAGE_ACTIONS.filter((a) => a.appliesTo(message) && (!answerTo || a.onAnswers)).map(
+            (a) => (
+              <a.component key={a.id} message={message} />
+            ),
+          )}
         </div>
       )}
     </div>

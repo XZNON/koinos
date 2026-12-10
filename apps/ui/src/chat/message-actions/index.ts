@@ -9,6 +9,8 @@ export interface MessageAction {
   id: string;
   /** Whether to offer it for this message; the server still decides what is allowed. */
   appliesTo: (message: MessageDto) => boolean;
+  /** Also render under an agent answer attached to its question (S12 conflict notes). */
+  onAnswers?: boolean;
   component: ComponentType<{ message: MessageDto }>;
 }
 
@@ -29,6 +31,7 @@ export const MESSAGE_ACTIONS: readonly MessageAction[] = [
   // S12: the conflict note under an agent's message.
   {
     id: 'conflict-note',
+    onAnswers: true,
     appliesTo: (m) => m.author.kind === 'agent' || m.author.kind === 'external_agent',
     component: MessageNote,
   },
