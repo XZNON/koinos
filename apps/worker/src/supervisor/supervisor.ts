@@ -2,7 +2,7 @@ import type { Supervisor, SupervisorExit, SupervisorStartInput } from '@koinos/c
 import { buildRunEnv } from './env.js';
 import { observe } from './observe.js';
 import { buildOpencodeConfig, type RouteLimits } from './opencode-config.js';
-import { createRunDir } from './run-dir.js';
+import { createRunDir, type RunDir } from './run-dir.js';
 import { Slots } from './slots.js';
 import { processSpawner, type Spawner, type SpawnedProcess } from './spawner.js';
 import { stopProcess, type StopTimings } from './stop.js';
@@ -64,19 +64,20 @@ export class RunSupervisor implements Supervisor {
     const o = this.options;
     const slot = o.slots.acquire();
     if (!slot) throw new Error('No free run slot');
-    const isolate = o.isolate ?? canIsolate();
-    if (!isolate && !this.warnedIsolation) {
-      this.warnedIsolation = true;
-      o.log?.('run isolation off', {});
-    }
-    const dir = await createRunDir({
-      root: o.runsRoot,
-      runId: input.runId,
-      config: buildOpencodeConfig(input.modelRoute, o.limits(input.modelRoute)),
-      context: input.context,
-      ...(isolate ? { owner: { uid: slot.uid, gid: slot.gid } } : {}),
-    });
+    let dir: RunDir | undefined;
     try {
+      const isolate = o.isolate ?? canIsolate();
+      if (!isolate && !this.warnedIsolation) {
+        this.warnedIsolation = true;
+        o.log?.('run isolation off', {});
+      }
+      dir = await createRunDir({
+        root: o.runsRoot,
+        runId: input.runId,
+        config: buildOpencodeConfig(input.modelRoute, o.limits(input.modelRoute)),
+        context: input.context,
+        ...(isolate ? { owner: { uid: slot.uid, gid: slot.gid } } : {}),
+      });
       const proc = (o.spawner ?? processSpawner)({
         command: o.command,
         args: [
@@ -116,7 +117,7 @@ export class RunSupervisor implements Supervisor {
     } finally {
       this.live.delete(input.runId);
       o.slots.release(slot);
-      await dir.remove();
+      await dir?.remove();
     }
   }
 

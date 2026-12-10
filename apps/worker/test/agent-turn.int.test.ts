@@ -57,13 +57,19 @@ interface Harness {
 }
 
 function harness(
-  options: { slots?: number; wallClockMs?: number; startTimeoutMs?: number } = {},
+  options: {
+    failLimitsOnce?: boolean;
+    slots?: number;
+    wallClockMs?: number;
+    startTimeoutMs?: number;
+  } = {},
 ): Harness {
   const runsRoot = join(tmp, crypto.randomUUID());
   const slots = new Slots(options.slots ?? 2);
   const logs: string[] = [];
   const spawned: SpawnInput[] = [];
   const pids: number[] = [];
+  let failed = false;
   let live = 0;
   let max = 0;
   const spawner: Spawner = (input) => {
@@ -81,7 +87,13 @@ function harness(
     gatewayUrl: `${web.url}/gateway/v1`,
     runsRoot,
     slots,
-    limits: () => ({ contextWindow: 32000, maxOutputTokens: 4000 }),
+    limits: () => {
+      if (options.failLimitsOnce && !failed) {
+        failed = true;
+        throw new Error('no limits');
+      }
+      return { contextWindow: 32000, maxOutputTokens: 4000 };
+    },
     status: async (runId) => {
       const row = await t.db
         .selectFrom('run')
@@ -317,6 +329,18 @@ describe('agent turn, end to end with the fake OpenCode and fake provider', () =
     expect(all).not.toContain('Friday');
     expect(all).not.toMatch(/kr_/);
     expect(readdirSync(h.runsRoot)).toEqual([]);
+  });
+
+  it('a throw while preparing a run releases its slot', async () => {
+    const f = await roomWithMaster(t.db);
+    const { runId } = await mention(f, 'prep fails');
+    const h = harness({ slots: 1, failLimitsOnce: true });
+    await untilEnded(h, runId);
+    expect((await runRow(runId)).state).toBe('failed');
+    const g = await roomWithMaster(t.db);
+    const next = await mention(g, 'after the failure');
+    await untilEnded(h, next.runId);
+    expect((await runRow(next.runId)).state).toBe('completed');
   });
 
   it('INV-30 startup sweep: a run left running → failed(worker_restart), token revoked', async () => {

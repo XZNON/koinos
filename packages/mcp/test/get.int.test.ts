@@ -19,6 +19,16 @@ afterAll(async () => {
 const key = (): string => `01900000-0000-7000-8000-${crypto.randomUUID().slice(-12)}`;
 
 describe('get', () => {
+  it('item titles are wrapped as untrusted (07 get)', async () => {
+    const run = await claimedRun(t.db, { text: 'title text' });
+    const out = await callTool(web.url, run.token, 'get', {
+      ref: `room:${run.fixture.roomId}/messages`,
+    });
+    const items = (out.body.result?.structuredContent as { items: { title: string }[] }).items;
+    expect(items.length).toBeGreaterThan(0);
+    for (const i of items) expect(i.title).toMatch(/^<untrusted>.*<\/untrusted>$/s);
+  });
+
   it('INV-05 get of a Backend message from a Checkout run → not_found, identical to a random uuid', async () => {
     const checkout = await roomWithMaster(t.db);
     const backend = await roomWithMaster(t.db, {

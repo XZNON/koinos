@@ -47,7 +47,10 @@ function page(ref: string, kind: string, rows: PageRow[], limit: number): GetOut
     kind,
     revision: null,
     markdown: shown.map((r) => `[src:message:${r.id}@1]\n${wrapUntrusted(r.body)}`).join('\n\n'),
-    items: shown.map((r) => ({ ref: `message:${r.id}`, title: r.body.slice(0, 80) })),
+    items: shown.map((r) => ({
+      ref: `message:${r.id}`,
+      title: wrapUntrusted(r.body.slice(0, 80)),
+    })),
     ...(rows.length > limit && last ? { next_after: int8ToNumber(last.seq) } : {}),
   };
 }
