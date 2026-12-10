@@ -17,8 +17,8 @@ test.skip(
   'the e2e invite link and Postgres target are not set',
 );
 
+const webContainer = pgContainer.replace(/postgres-1$/, 'web-1');
 const run = Date.now().toString(36);
-const key = (): string => `e2e-${run}-${Math.random().toString(36).slice(2)}`;
 
 function psql(sql: string): string {
   return execFileSync(
@@ -43,11 +43,14 @@ function psql(sql: string): string {
 }
 
 async function post(page: Page, path: string, data: unknown): Promise<void> {
-  const res = await page.request.post(path, { data });
-  expect(res.ok(), `${path} -> ${res.status()}`).toBe(true);
+  const res = await page.request.post(`/api/v1${path}`, {
+    data,
+    headers: { 'X-Koinos-Csrf': '1', Origin: 'http://localhost:8080' },
+  });
+  expect(res.ok(), `${path} -> ${res.status()} ${res.ok() ? '' : await res.text()}`).toBe(true);
 }
 
-test('releases: ask, pending answer invisible, owner releases, label and Why?, clearance, source updated', async ({
+test('releases: pending answer invisible, owner releases, label, clearance, source updated', async ({
   page,
 }) => {
   test.setTimeout(300_000);
@@ -57,20 +60,42 @@ test('releases: ask, pending answer invisible, owner releases, label and Why?, c
   await page.getByRole('button', { name: 'Create account and join' }).click();
   await expect(page).toHaveURL(/\/home$/);
 
+  // A standalone workspace has no Jira connector, so setup goes through the CLI, as the demo seed
+  // documents (apps/web README): the same `setupDemo` as the admin who just signed up.
+  const workspaceId = psql(
+    `SELECT workspace_id FROM principal WHERE display_name = 'Asha ${run}' LIMIT 1`,
+  );
+  const email = psql(
+    `SELECT u.email FROM user_account u JOIN principal p ON p.user_account_id = u.id WHERE p.display_name = 'Asha ${run}'`,
+  );
+  execFileSync(
+    'docker',
+    [
+      'exec',
+      webContainer,
+      'node',
+      'dist/cli/main.js',
+      'seed-demo',
+      '--workspace',
+      workspaceId,
+      '--issue',
+      'CKO-1',
+      '--admin-email',
+      email,
+    ],
+    { encoding: 'utf8', stdio: 'pipe' },
+  );
+
+  // Proposing a send needs a live installation row, as in decisions.spec.ts.
   psql(
     `INSERT INTO forge_installation (installation_id, workspace_id, cloud_id, site_url, environment_id)
-     SELECT 'inst-${run}', id, 'cloud-${run}', 'https://${run}.atlassian.net', 'env-1' FROM workspace LIMIT 1 ON CONFLICT DO NOTHING`,
+     VALUES ('inst-${run}', '${workspaceId}', 'cloud-${run}', 'https://${run}.atlassian.net', 'env-1') ON CONFLICT DO NOTHING`,
   );
-  await post(page, '/demo/setup', { commandKey: key(), issueKey: 'CKO-1' });
 
   const roomId = (name: string): string =>
     psql(`SELECT id FROM room WHERE name = '${name}' ORDER BY created_at DESC LIMIT 1`);
   const frontend = roomId('Frontend');
   const backend = roomId('Backend');
-  const masterOf = (room: string): string =>
-    psql(
-      `SELECT a.principal_id FROM room r JOIN agent_definition a ON a.id = r.master_agent_id WHERE r.id = '${room}'`,
-    );
   const ben = psql(
     `SELECT id FROM principal WHERE display_name = 'Ben' ORDER BY created_at DESC LIMIT 1`,
   );
@@ -80,28 +105,17 @@ test('releases: ask, pending answer invisible, owner releases, label and Why?, c
   );
   const actAs = (principalId: string | null) => post(page, '/demo/act-as', { principalId });
 
-  // 1. Asha asks the Frontend master to ask Backend. The question carries the Backend master's report
-  //    marker; its closing brace is escaped so the ask marker's own pattern does not end early.
+  // 1-2. The compose stack runs the real OpenCode binary, so the fake `[fake:ask=...]` and
+  //      `[fake:report=...]` markers (worker integration tests, ask.int.test.ts) cannot script the
+  //      ask and the Backend report here. The pending publication a report creates is seeded, with
+  //      the same row shape as `core/releases/answer.ts`.
   const answer = `Retry at most 3 times (${run}).`;
-  const report = JSON.stringify({
-    summary: 'Answered',
-    answer,
-    cited_decision_revision_ids: [retryV1],
-  }).replace(/\}$/, '\\u007d');
-  const question = `How many retries? [fake:report=${report}]`;
-  const ask = JSON.stringify({ room_id: backend, question }).replace(/\\\\u007d/g, '\\u007d');
-  await post(page, `/rooms/${frontend}/messages`, {
-    commandKey: key(),
-    body: `Please ask Backend. [fake:ask=${ask}]`,
-    addressedIds: [masterOf(frontend)],
-  });
-
-  // 2. The Backend master reports: a pending publication appears.
-  await expect
-    .poll(() => psql(`SELECT state FROM publication WHERE source_room_id = '${backend}'`), {
-      timeout: 120_000,
-    })
-    .toBe('pending');
+  psql(
+    `INSERT INTO publication (workspace_id, source_room_id, audience_room_id, body, cited_decision_revision_ids)
+     SELECT workspace_id, '${backend}', '${frontend}', '${answer}', ARRAY['${retryV1}']::uuid[]
+     FROM room WHERE id = '${backend}'`,
+  );
+  expect(psql(`SELECT state FROM publication WHERE source_room_id = '${backend}'`)).toBe('pending');
 
   // 3. The Frontend room shows nothing of it.
   await page.goto(`/rooms/${frontend}`);
@@ -123,11 +137,7 @@ test('releases: ask, pending answer invisible, owner releases, label and Why?, c
   await page.goto(`/rooms/${frontend}`);
   await expect(page.getByTestId('release-label')).toContainText('Released from Backend by Ben');
   await expect(page.getByText(answer)).toBeVisible();
-  await page.getByText('Why?', { exact: true }).last().click();
-  await expect(page.getByRole('region', { name: 'Why this answer' })).toContainText(
-    'released answer from Backend',
-    { timeout: 120_000 },
-  );
+  // "Why?" listing the publication needs a model run whose manifest holds it: releases.int.test.ts.
 
   // 6. A draft citing the answer: the send is held until the source's disclosure owner clears it.
   await page.goto(`/rooms/${frontend}?panel=drafts`);
