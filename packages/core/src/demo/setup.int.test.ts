@@ -364,4 +364,9 @@ describe('DN-14 seed config', () => {
     // The ask needs room.ask for the Frontend master as well (INV-04).
     expect(backend.ask_from).toEqual(['frontend']);
   });
+
+  it('the QA agent also works in Frontend, so the room master can delegate a verify task to it (V1-24)', () => {
+    const qa = loadDemoSeed().rooms.find((r) => r.key === 'qa')!;
+    expect(qa.specialist_in).toEqual(['frontend']);
+  });
 });

@@ -46,6 +46,8 @@ rooms:
     master: QA master
     # The QA agent accepts only `verify` tasks: the unsuitable assignee of demo step 2.
     specialist: { team: qa, display_name: QA agent }
+    # The Frontend master delegates verify tasks to it (step 5): it must read Frontend.
+    specialist_in: [frontend]
     members:
       - { who: asha, roles: [] }
 decisions:

@@ -130,6 +130,7 @@ async function seedWorkspace(
 
   const roomIds = new Map<string, string>();
   const masterIds = new Map<string, string>();
+  const specialistIds = new Map<string, string>();
   for (const r of seed.rooms) {
     const master = await createAgentFromTemplate(tx, {
       workspaceId: ws,
@@ -157,6 +158,7 @@ async function seedWorkspace(
       .executeTakeFirstOrThrow();
     roomIds.set(r.key, room.id);
     masterIds.set(r.key, master.principalId);
+    specialistIds.set(r.key, specialist.principalId);
     const rows = new Map<string, { roles: string[]; access: 'direct' | 'ask_only' }>(
       r.members.map((m) => [person(m.who), { roles: [...m.roles], access: m.access }]),
     );
@@ -209,6 +211,27 @@ async function seedWorkspace(
           room_id: target,
           principal_id: asker,
           access: 'ask_only',
+          roles: [],
+          added_by: actor.principalId,
+        })
+        .execute();
+    }
+  }
+
+  // A specialist that works in other rooms is a direct member there (it must read a room to take a task of it).
+  for (const r of seed.rooms) {
+    for (const into of r.specialist_in) {
+      const agent = specialistIds.get(r.key);
+      const target = roomIds.get(into);
+      if (!agent || !target)
+        throw new KoinosError('internal', `Seed names an unknown room ${into}`);
+      await tx
+        .insertInto('room_member')
+        .values({
+          workspace_id: ws,
+          room_id: target,
+          principal_id: agent,
+          access: 'direct',
           roles: [],
           added_by: actor.principalId,
         })
