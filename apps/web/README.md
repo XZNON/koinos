@@ -47,3 +47,5 @@ Decisions and holds (S9a): `routes/decisions.ts` (`GET /rooms/:id/decisions`, `P
 
 `POST /demo/setup` (reachable before demo mode; 404 for env off, a non-admin or a persona; 422 without a live installation; under FIT the viewer's token must read the issue) calls `setupDemo` from `@koinos/core`. The CLI `koinos seed-demo --workspace <id> --issue <KEY> --admin-email <e>` (`pnpm seed:demo`) calls the same function as that admin; the env var must be `true` and the address an active non-simulated admin, else it exits non-zero with nothing written.
 Releases (S10a): `routes/publications.ts` (`GET|POST /rooms/:id/publications`, `POST /publications/:id/release|reject|withdraw`; the list returns `{ items }`) and `routes/clearance.ts` (`POST /holds/:id/grant-clearance`). Role-gated: no `controlGeneration`.
+
+Personal access tokens (S11a): `routes/tokens.ts` (`GET|POST /tokens`, `DELETE /tokens/:id`, auth `either`; a persona is `forbidden`). `POST /mcp` dispatches on the bearer: `kr_` run token or `kp_` PAT; a PAT never authenticates a browser or Forge route.

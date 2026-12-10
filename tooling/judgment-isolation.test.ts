@@ -62,7 +62,7 @@ describe('INV-11 judgments are advisory only', () => {
       }
     }
     expect(offenders).toEqual([]);
-    // A synchronous walk of the import graph: slow on a cold Windows file system.
+    // The walk reads the whole core source tree; on a loaded machine it can exceed the 5 s default.
   }, 60_000);
 
   it('INV-11 the trigger in core/feed imports only @koinos/db, @koinos/contracts and kysely', () => {

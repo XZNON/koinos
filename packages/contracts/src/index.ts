@@ -27,4 +27,6 @@ export * from './releases.js';
 export * from './systemone.js';
 export * from './judgments.js';
 export * from './demo.js';
+export * from './pat.js';
 export * from './demo-seed.js';
+export * from './pat-attempts.js';

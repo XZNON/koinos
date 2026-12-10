@@ -20,6 +20,7 @@ import { createReplyRequests } from './reply-requests.js';
 import { ensurePersonalAgent } from './personal-agent.js';
 import { lockWaitingTasks, wakeWaitingTask } from '../tasks/request-input.js';
 import { route, type Activation, type AgentActivation, type WaitingTask } from './router.js';
+import { hasRoomRole } from '../authz/roles.js';
 import { principalRefs } from '../places/principals.js';
 import { authorizeRoom } from '../places/rooms.js';
 
@@ -29,6 +30,7 @@ async function toDtos(
   db: Db,
   workspaceId: string,
   rows: Selectable<DB['message']>[],
+  viewerId: string,
 ): Promise<MessageDto[]> {
   const refs = await principalRefs(
     db,
@@ -64,6 +66,13 @@ async function toDtos(
     workspaceId,
     pubs.flatMap((p) => (p.released_by ? [p.released_by] : [])),
   );
+  // Who may record a message as a decision: its author, or a `decision_authority` of the room.
+  const authorityRooms = new Set<string>();
+  for (const roomId of new Set(rows.map((r) => r.room_id))) {
+    if (await hasRoomRole(db, workspaceId, roomId, viewerId, 'decision_authority')) {
+      authorityRooms.add(roomId);
+    }
+  }
   return rows.map((r) => {
     const pub = pubs.find((p) => p.id === r.publication_id);
     const author = refs.get(r.author_principal_id);
@@ -90,6 +99,11 @@ async function toDtos(
             state: PublicationState.parse(pub.state),
           }
         : null,
+      viewerCan: {
+        recordDecision:
+          author.kind === 'user' &&
+          (r.author_principal_id === viewerId || authorityRooms.has(r.room_id)),
+      },
       createdAt: r.created_at.toISOString(),
     };
   });
@@ -199,7 +213,7 @@ export async function postMessage(
     })
     .returningAll()
     .executeTakeFirstOrThrow();
-  const [message] = await toDtos(tx, actor.workspaceId, [row]);
+  const [message] = await toDtos(tx, actor.workspaceId, [row], actor.principalId);
   if (!message) throw new KoinosError('internal', 'Message was not stored');
   const routed = await routeMessage(tx, actor, room, message, waitingTasks);
   const activations = routed.filter((a): a is AgentActivation => 'agentId' in a);
@@ -270,7 +284,7 @@ export async function listMessages(
     );
   }
   const rows = await q.orderBy('seq', 'desc').limit(limit).execute();
-  return toDtos(db, actor.workspaceId, rows.reverse());
+  return toDtos(db, actor.workspaceId, rows.reverse(), actor.principalId);
 }
 
 /** Loads the room snapshot the pure router needs and runs it (R1, R2). */

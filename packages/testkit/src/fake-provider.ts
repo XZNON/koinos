@@ -18,6 +18,10 @@ export interface FakeProviderRequest {
 }
 
 export interface FakeProviderOptions {
+  /** Listen on this port instead of a free one (standalone use). */
+  port?: number;
+  /** Picks the option each System One question is answered with from its prompt; default the first option. */
+  systemoneChoose?: (prompt: string, options: string[]) => string | undefined;
   /** The key the provider expects as a bearer token. */
   apiKey?: string;
   /** Text of each streamed answer, in order; the last one repeats. */
@@ -46,6 +50,8 @@ export interface FakeProvider {
   url: string;
   apiKey: string;
   requests: FakeProviderRequest[];
+  /** Answers every request with this status from now on; 0 turns it off. */
+  setFailStatus(status: number): void;
   close(): Promise<void>;
 }
 
@@ -84,6 +90,7 @@ export async function startFakeProvider(options: FakeProviderOptions = {}): Prom
   const answers = options.answers ?? ['Here is the answer.'];
   const requests: FakeProviderRequest[] = [];
   let turn = 0;
+  let failNow = 0;
   const failStatuses = [...(options.failStatuses ?? [])];
   const server: Server = createServer((req, res) => {
     void (async () => {
@@ -102,8 +109,8 @@ export async function startFakeProvider(options: FakeProviderOptions = {}): Prom
       await options.onRequest?.();
       if (options.delayMs) await new Promise((r) => setTimeout(r, options.delayMs));
       const scripted = failStatuses.shift();
-      if (options.failStatus || scripted) {
-        res.writeHead((options.failStatus ?? scripted) as number, {
+      if (failNow || options.failStatus || scripted) {
+        res.writeHead((failNow || options.failStatus || scripted) as number, {
           'content-type': 'application/json',
         });
         res.end('{"error":"scripted failure"}');
@@ -113,13 +120,16 @@ export async function startFakeProvider(options: FakeProviderOptions = {}): Prom
         // The Decisions-API shape: a choice question answers `choice`, `probabilities`, `confidence`.
         const questions = (body.questions ?? {}) as Record<string, { criteria?: object }>;
         const p = options.systemoneP ?? 0.97;
+        const state = (body.state ?? []) as { id: string; prompt: string }[];
         const answers = Object.fromEntries(
           Object.entries(questions).map(([id, q]) => {
             const opts = Object.keys(q.criteria ?? {});
+            const prompt = state.find((s) => s.id === id)?.prompt ?? '';
+            const pick = options.systemoneChoose?.(prompt, opts) ?? opts[0];
             const probabilities = Object.fromEntries(
-              opts.map((o, i) => [o, i === 0 ? p : (1 - p) / Math.max(opts.length - 1, 1)]),
+              opts.map((o) => [o, o === pick ? p : (1 - p) / Math.max(opts.length - 1, 1)]),
             );
-            return [id, { type: 'choice', choice: opts[0], probabilities, confidence: p }];
+            return [id, { type: 'choice', choice: pick, probabilities, confidence: p }];
           }),
         );
         res.writeHead(200, { 'content-type': 'application/json' });
@@ -175,12 +185,15 @@ export async function startFakeProvider(options: FakeProviderOptions = {}): Prom
       res.end('data: [DONE]\n\n');
     })();
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(options.port ?? 0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
   return {
     url: `http://127.0.0.1:${port}/v1`,
     apiKey,
     requests,
+    setFailStatus: (status) => {
+      failNow = status;
+    },
     close: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections();

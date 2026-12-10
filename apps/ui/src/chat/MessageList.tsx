@@ -1,5 +1,6 @@
 import type { MessageDto, PrincipalRef } from '@koinos/contracts';
 import { useEffect, useRef } from 'react';
+import { useJudgmentFeed } from '../api/judgments.js';
 import { useReplyRequests } from '../api/chat-queries.js';
 import { useSession } from '../api/queries.js';
 import { TimelineEvents } from './TimelineEvents.js';
@@ -24,7 +25,7 @@ function labels(author: PrincipalRef): string[] {
   return out;
 }
 
-function Item({ message, answerTo }: { message: MessageDto; answerTo?: string }) {
+export function Item({ message, answerTo }: { message: MessageDto; answerTo?: string }) {
   return (
     <div
       id={`message-${message.id}`}
@@ -51,11 +52,13 @@ function Item({ message, answerTo }: { message: MessageDto; answerTo?: string })
       {message.author.kind === 'agent' && message.runId !== null && (
         <WhyPanel messageId={message.id} />
       )}
-      {!answerTo && (
+      {(!answerTo || MESSAGE_ACTIONS.some((a) => a.onAnswers && a.appliesTo(message))) && (
         <div className="mt-1 flex flex-wrap gap-2">
-          {MESSAGE_ACTIONS.filter((a) => a.appliesTo(message)).map((a) => (
-            <a.component key={a.id} message={message} />
-          ))}
+          {MESSAGE_ACTIONS.filter((a) => a.appliesTo(message) && (!answerTo || a.onAnswers)).map(
+            (a) => (
+              <a.component key={a.id} message={message} />
+            ),
+          )}
         </div>
       )}
     </div>
@@ -73,6 +76,7 @@ export function MessageList({
   const count = messages.length;
   const roomId = messages[0]?.roomId ?? roomIdProp ?? '';
   const requests = useReplyRequests(roomId);
+  useJudgmentFeed(roomId);
   const viewerId = useSession().data?.actor.id ?? '';
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'end' });

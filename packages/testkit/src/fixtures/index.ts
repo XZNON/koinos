@@ -15,3 +15,4 @@ export { houseWith, twoWorkspaces, type HouseFixture, type TwoWorkspaces } from 
 export { taskRoom, type TaskRoom } from './task-room.js';
 export { decisionRooms, type DecisionRooms } from './decision-rooms.js';
 export { askRooms, type AskRooms } from './ask-rooms.js';
+export { personWithPat, type PersonWithPat } from './pat.js';

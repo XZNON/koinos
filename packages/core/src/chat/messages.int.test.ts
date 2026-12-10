@@ -1,5 +1,5 @@
 import { createTestDb, type TestDb } from '@koinos/db/testing';
-import { memberWithHome, type MemberWithHome } from '@koinos/testkit';
+import { decisionRooms, memberWithHome, type MemberWithHome } from '@koinos/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { KoinosError } from '../errors.js';
 import { readEvents } from '../feed/read.js';
@@ -133,5 +133,28 @@ describe('postMessageCommand authorization order (06 pipeline: check before rece
       commandKey: key,
     });
     expect(await codeOf(attempt)).toBe('not_found');
+  });
+});
+
+describe('viewerCan.recordDecision (S12b)', () => {
+  it('is true for the author and a decision_authority, false for other members', async () => {
+    const r = await decisionRooms(t.db);
+    const posted = await postMessageCommand(
+      t.db,
+      r.proposer.actor,
+      r.backendId,
+      body('We decided retries back off 30 s'),
+    );
+    expect(posted.body.message.viewerCan.recordDecision).toBe(true);
+    const as = async (who: MemberWithHome, id: string) =>
+      (await listMessages(t.db, who.actor, r.backendId)).find((m) => m.id === id)?.viewerCan
+        .recordDecision;
+    const id = posted.body.message.id;
+    expect(await as(r.proposer, id)).toBe(true);
+    expect(await as(r.authority, id)).toBe(true);
+    expect(await as(r.disclosureOwner, id)).toBe(false);
+    // A plain member cannot record the authority's message.
+    const mine = await postMessageCommand(t.db, r.authority.actor, r.backendId, body('Plan: x'));
+    expect(await as(r.proposer, mine.body.message.id)).toBe(false);
   });
 });

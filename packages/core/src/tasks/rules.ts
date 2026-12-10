@@ -15,6 +15,7 @@ export type TaskEvent =
   | 'report_done'
   | 'accept_result'
   | 'request_revision'
+  | 'reoffer'
   | 'cancel'
   | 'fail'
   | 'recover'
@@ -37,6 +38,8 @@ const TRANSITIONS: Readonly<Record<string, TaskStatus>> = {
   'active:report_done': 'done',
   'review:accept_result': 'done',
   'review:request_revision': 'active',
+  // S11 (#46): a revision for an external agent is offered to it again; it claims it (D23).
+  'review:reoffer': 'offered',
   'active:fail': 'failed',
   'recovering:fail': 'failed',
   // S7a (05 Task): an attempt that ended failed or stopped, or went unresolved; a person's Stop while
@@ -47,6 +50,9 @@ const TRANSITIONS: Readonly<Record<string, TaskStatus>> = {
   'recovering:restart': 'active',
   'recovering:assign': 'offered',
   'active:release': 'unassigned',
+  // S11 ruling 2: an external attempt that lapsed or was released while the task waited (open
+  // children, asks or an input request stay as they are; a later claim parks it again).
+  'waiting:release': 'unassigned',
 };
 
 /** The status after `event`, or `conflict` carrying the current status (05, INV-23). */
