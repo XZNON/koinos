@@ -116,7 +116,11 @@ describe('race 2: grant_clearance vs a draft save in another room citing the sam
           await grantClearanceTx(tx, r.crossOwner.actor, yHold?.id ?? '');
         }
       });
-      await other;
+      expect(await other).toMatchObject(
+        saveFirst
+          ? { status: 200, body: { state: 'cleared' } }
+          : { status: 201, body: { revision: { revNo: 2 } } },
+      );
       expect((await holdsOf(y.action.id)).filter((h) => h.state === 'active')).toHaveLength(0);
       const xActive = (await holdsOf(x.action.id)).filter((h) => h.state === 'active');
       expect(xActive).toHaveLength(saveFirst ? 1 : 0);
@@ -171,6 +175,8 @@ describe('race 3 (INV-13): clearance placement vs confirm', () => {
         }
       });
       const outcome = await other;
+      if (confirmFirst)
+        expect(outcome).toMatchObject({ status: 201, body: { revision: { revNo: 2 } } });
       const state = (
         await t.db
           .selectFrom('action')

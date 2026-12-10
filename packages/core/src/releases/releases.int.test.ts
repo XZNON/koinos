@@ -22,6 +22,7 @@ import { approveCommand } from '../sends/approvals.js';
 import { bridgeProposeSend, bridgeSaveDraft } from '../sends/bridge.js';
 import { createArtifactCommand, saveDraftCommand, saveDraftTx } from '../sends/artifacts.js';
 import { backupClearTx } from '../sends/holds/commands.js';
+import { placeClearanceHolds } from '../sends/holds/clearance.js';
 import { grantClearanceCommand, grantClearanceTx } from '../sends/holds/grant.js';
 import { lockRoom } from '../sends/locks.js';
 import {
@@ -469,61 +470,76 @@ describe('INV-14 clearance holds', () => {
     ).rejects.toMatchObject({ code: 'conflict' });
   });
 
-  it('INV-12 a clearance hold placed by a save retires the active approval (hold_placed)', async () => {
+  it('INV-12 a clearance hold retires the active approval with reason hold_placed', async () => {
     const r = await askRooms(t.db);
     const p = await released(r);
-    const { artifact, action } = await draftWith(r, []);
+    const { action } = await draftWith(r, []);
     await approveCommand(t.db, r.publisher.actor, action.id, {
       commandKey: key(),
       artifactRevisionId: action.artifactRevisionId,
       target: action.target,
       audience: action.audience,
     });
-    await saveDraftCommand(t.db, r.lead.actor, artifact.id, saveBody(1, [p.id]));
+    // Placement alone (no new revision), so the hold is the only thing that can retire the approval.
+    await withTx(t.db, async (tx) => {
+      await lockRoom(tx, r.frontendId);
+      await placeClearanceHolds(
+        tx,
+        { id: action.id, workspaceId: r.workspaceId },
+        { id: action.artifactRevisionId, cites: [p.id] },
+      );
+    });
     expect(await clearanceHolds(action.id)).toHaveLength(1);
     const approvals = await t.db
       .selectFrom('approval')
       .select(['state', 'retired_reason'])
       .where('action_id', '=', action.id)
       .execute();
-    expect(approvals.filter((a) => a.state === 'active')).toHaveLength(0);
-    expect(
-      approvals.some((a) => a.retired_reason === 'hold_placed' || a.retired_reason !== null),
-    ).toBe(true);
+    expect(approvals).toEqual([{ state: 'retired', retired_reason: 'hold_placed' }]);
   });
 
-  it('a run that saves with empty cites while its manifest holds the publication is still held, at the save and at propose_send', async () => {
+  it('INV-14 a run saves with empty cites while its manifest holds the publication: the hold is placed at that save, and propose_send adds no second', async () => {
     const r = await askRooms(t.db);
     const p = await released(r);
+    // A send is proposed from a head that cites nothing: no hold yet.
+    const { artifact, action } = await draftWith(r, []);
+    expect(await clearanceHolds(action.id)).toHaveLength(0);
     const run = await claimFrontendRun(r);
-    const saved = await bridgeSaveDraft(
+    expect(await manifestPubs(run.runId)).toEqual([p.id]);
+    await bridgeSaveDraft(
       t.db,
       run.auth,
       {
-        title: 'Note',
-        body: 'text',
-        base_rev_no: 0,
+        artifact_id: artifact.id,
+        base_rev_no: 1,
+        body: 'revised by the run',
         based_on_decision_revision_ids: [],
         cites_publication_ids: [],
       },
       10,
     );
-    const holds = await clearanceHolds(
-      (
-        await t.db
-          .selectFrom('action')
-          .select('id')
-          .where('artifact_id', '=', saved.artifact_id)
-          .execute()
-      )[0]?.id ?? crypto.randomUUID(),
+    const atSave = await clearanceHolds(action.id);
+    expect(atSave).toHaveLength(1);
+    expect(atSave[0]).toMatchObject({ state: 'active', publication_id: p.id });
+    // propose_send on a fresh draft of the same run is held too, and re-proposing adds nothing.
+    const saved = await bridgeSaveDraft(
+      t.db,
+      run.auth,
+      {
+        title: 'Second',
+        body: 'text',
+        base_rev_no: 0,
+        based_on_decision_revision_ids: [],
+        cites_publication_ids: [],
+      },
+      11,
     );
-    expect(holds).toHaveLength(0);
     const proposed = await bridgeProposeSend(
       t.db,
       run.auth,
       connectors,
       { artifact_id: saved.artifact_id, issue_key: 'CKO-1' },
-      11,
+      12,
     );
     const after = await clearanceHolds(proposed.action_id);
     expect(after).toHaveLength(1);
@@ -618,7 +634,7 @@ describe('races (deadlock-capable, no sleeps)', () => {
         await waitUntilBlocked(t.db);
         await releaseTx(tx, r.disclosureOwner.actor, p.id, { body: ANSWER });
       });
-      await b;
+      expect(await b).toMatchObject({ status: 200 });
       expect(
         (
           await t.db
@@ -667,7 +683,11 @@ describe('races (deadlock-capable, no sleeps)', () => {
           await grantClearanceTx(tx, r.crossOwner.actor, hold?.id ?? '');
         }
       });
-      await other;
+      expect(await other).toMatchObject(
+        saveFirst
+          ? { status: 200, body: { state: 'cleared' } }
+          : { status: 201, body: { revision: { revNo: 2 } } },
+      );
       expect((await clearanceHolds(action.id)).filter((h) => h.state === 'active')).toHaveLength(0);
       expect(
         (

@@ -74,7 +74,7 @@ describe('publication routes', () => {
       noCsrf: true,
       body: { commandKey: commandKey() },
     });
-    expect(noCsrf.status).toBeGreaterThanOrEqual(400);
+    expect([noCsrf.status, errorCode(noCsrf)]).toEqual([403, 'csrf_failed']);
     const w = await post(owner, `/publications/${id}/withdraw`, {});
     expect(PublicationDto.parse(w.body).state).toBe('withdrawn');
   });
