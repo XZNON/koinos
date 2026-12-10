@@ -1,0 +1,98 @@
+/**
+ * `node dist/smoke-egress.js` inside the locked worker container (12 §1, 08 §4, INV-27).
+ * Prints one line per check and never an environment value. Exit 0 only if every check passes.
+ */
+import { spawnSync } from 'node:child_process';
+import { loadEnv } from './env.js';
+import {
+  evaluateBlocked,
+  evaluateProbeEnv,
+  evaluateProcRead,
+  evaluateReachable,
+  type FetchOutcome,
+} from './smoke-egress-eval.js';
+import { buildRunEnv } from './supervisor/env.js';
+import { canIsolate } from './supervisor/supervisor.js';
+import { Slots } from './supervisor/slots.js';
+import { processSpawner } from './supervisor/spawner.js';
+
+const failures: string[] = [];
+const report = (name: string, problem: string | null): void => {
+  process.stdout.write(
+    `${problem === null ? 'PASS' : 'FAIL'} ${name}${problem ? `: ${problem}` : ''}\n`,
+  );
+  if (problem !== null) failures.push(name);
+};
+
+async function attempt(url: string): Promise<FetchOutcome> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    return { kind: 'status', status: res.status };
+  } catch (err) {
+    return { kind: 'error', reason: err instanceof Error ? err.name : 'error' };
+  }
+}
+
+const env = loadEnv();
+for (const target of ['https://example.com', 'http://1.1.1.1']) {
+  report(`outbound ${target} is blocked`, evaluateBlocked(target, await attempt(target)));
+}
+const health = `${env.KOINOS_INTERNAL_URL}/healthz`;
+report('web healthz is reachable', evaluateReachable(health, await attempt(health)));
+
+// uid isolation: a probe spawned through the production Spawner as slot uid 20001 (INV-27).
+if (!canIsolate()) {
+  report('uid isolation', 'not running as root on Linux; the container must');
+} else {
+  const slot = new Slots(1).acquire();
+  if (!slot) throw new Error('no slot');
+  const probe = `
+    const fs = require('fs');
+    const read = (p) => { try { fs.readFileSync(p); return 'read'; } catch (e) { return e.code ?? 'error'; } };
+    process.stdout.write(JSON.stringify({
+      uid: process.getuid(),
+      pid1: read('/proc/1/environ'),
+      parent: read('/proc/' + process.argv[1] + '/environ'),
+      keys: Object.keys(process.env),
+    }));`;
+  const runEnv = buildRunEnv({
+    token: 'kr_probe',
+    mcpUrl: `${env.KOINOS_INTERNAL_URL}/mcp`,
+    gatewayUrl: `${env.KOINOS_INTERNAL_URL}/gateway/v1`,
+    runDir: '/tmp',
+    configPath: '/tmp/opencode.json',
+    ...(process.env.PATH ? { path: process.env.PATH } : {}),
+  });
+  const child = processSpawner({
+    command: [process.execPath, '-e', probe],
+    args: [String(process.pid)],
+    cwd: '/tmp',
+    env: runEnv,
+    uid: slot.uid,
+    gid: slot.gid,
+  });
+  let out = '';
+  child.stdout.on('data', (d: Buffer) => (out += d.toString()));
+  await child.exit;
+  try {
+    const seen = JSON.parse(out) as { uid: number; pid1: string; parent: string; keys: string[] };
+    report('probe runs as the slot uid', seen.uid === slot.uid ? null : `uid ${seen.uid}`);
+    report('/proc/1/environ', evaluateProcRead({ path: '/proc/1/environ', result: seen.pid1 }));
+    report(
+      'supervisor /proc/<pid>/environ',
+      evaluateProcRead({ path: 'supervisor environ', result: seen.parent }),
+    );
+    report('probe environment is the allowlist', evaluateProbeEnv(seen.keys));
+  } catch {
+    report('uid isolation probe', 'the probe produced no result');
+  }
+}
+
+// OpenCode is present and pinned (08 §3).
+const version = spawnSync(env.OPENCODE_BIN, ['--version'], { encoding: 'utf8' });
+report(
+  'opencode is 2.0.23',
+  version.stdout.trim().endsWith('2.0.23') ? null : 'unexpected version',
+);
+
+process.exit(failures.length === 0 ? 0 : 1);
