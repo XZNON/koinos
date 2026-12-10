@@ -7,6 +7,7 @@ import { finishAttempt, parkOnOpenWork } from '../tasks/attempt-end.js';
 import { lockTask } from '../tasks/guard.js';
 import { writeLateResult } from '../tasks/late-result.js';
 import { hasOpenWork, notifyTask } from '../tasks/lifecycle.js';
+import { lockRooms } from '../sends/locks.js';
 import { attemptEffectOf } from '../tasks/recovery.js';
 import { createAttemptRun, startNextForAttempt, startNextForPair } from './create.js';
 
@@ -190,6 +191,28 @@ export async function cancelQueuedRuns(
   workspaceId: string,
   reason: RunError,
 ): Promise<number> {
+  // Lock order (04): read the queued runs unlocked, lock their tasks (sorted), then their rooms
+  // (sorted), then the runs, so `endRunInTx` finds every task and room already held.
+  const peek = await tx
+    .selectFrom('run')
+    .select(['task_id', 'room_id'])
+    .where('workspace_id', '=', workspaceId)
+    .where('state', '=', 'queued')
+    .execute();
+  const taskIds = [...new Set(peek.flatMap((r) => (r.task_id ? [r.task_id] : [])))].sort();
+  if (taskIds.length) {
+    await tx
+      .selectFrom('task')
+      .select('id')
+      .where('id', 'in', taskIds)
+      .orderBy('id')
+      .forUpdate()
+      .execute();
+  }
+  await lockRooms(
+    tx,
+    peek.map((r) => r.room_id),
+  );
   const runs = await tx
     .selectFrom('run')
     .select('id')
