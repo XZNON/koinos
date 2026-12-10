@@ -21,6 +21,14 @@ describe('parseEnv', () => {
     expect(parseEnv({ ...valid, KOINOS_DEMO_MODE_ALLOWED: 'true' }).demoModeAllowed).toBe(true);
   });
 
+  it('KOINOS_TRUST_PROXY_HOPS defaults to 0, reads a count and rejects a bad value by name', () => {
+    expect(parseEnv(valid).trustProxyHops).toBe(0);
+    expect(parseEnv({ ...valid, KOINOS_TRUST_PROXY_HOPS: '2' }).trustProxyHops).toBe(2);
+    expect(() => parseEnv({ ...valid, KOINOS_TRUST_PROXY_HOPS: '-1' })).toThrow(
+      /KOINOS_TRUST_PROXY_HOPS/,
+    );
+  });
+
   it('KOINOS_COOKIE_SECURE=false turns Secure off', () => {
     expect(parseEnv({ ...valid, KOINOS_COOKIE_SECURE: 'false' }).cookieSecure).toBe(false);
   });

@@ -1,0 +1,17 @@
+# Tunnel mode (12 section 1): cloudflared on the host forwards to 127.0.0.1:3000, which compose maps
+# to this plain-HTTP listener; Cloudflare terminates TLS. Nothing is published on a public port.
+# The peer is the Docker bridge gateway (a private address), so its X-Forwarded-For is trusted and
+# Caddy appends it: web sees the socket (Caddy), the bridge and the client, so
+# KOINOS_TRUST_PROXY_HOPS=2.
+{
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:80 {
+	@gw path /gateway/*
+	respond @gw 404
+	reverse_proxy web:3000
+}

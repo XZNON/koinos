@@ -51,6 +51,7 @@ async function main(): Promise<void> {
     },
     publicOrigin: env.publicOrigin,
     cookieSecure: env.cookieSecure,
+    trustProxyHops: env.trustProxyHops,
     logLevel: env.logLevel,
     staticDir: staticDirIfBuilt(),
     connectors: registry,

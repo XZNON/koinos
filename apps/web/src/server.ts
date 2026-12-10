@@ -36,6 +36,8 @@ export interface ServerOptions {
   /** Where log lines go; tests capture them. Defaults to stdout. */
   logStream?: NodeJS.WritableStream;
   rateLimits?: RateLimits;
+  /** Proxies whose X-Forwarded-For entries count (`KOINOS_TRUST_PROXY_HOPS`); default 0 ignores the header. */
+  trustProxyHops?: number;
   /** Forge entry (09 §2.2); undefined turns it off: Bearer requests and /forge/* answer 404. */
   forge?: {
     appId: string;
@@ -83,6 +85,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
         : { level, redact: REDACT, ...(opts.logStream ? { stream: opts.logStream } : {}) },
     // Requests are logged by the onResponse hook below: route pattern, never the raw URL.
     disableRequestLogging: true,
+    trustProxy: opts.trustProxyHops ?? 0,
     genReqId: () => crypto.randomUUID(),
   });
 
