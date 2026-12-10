@@ -40,14 +40,23 @@ async function lastSeq(): Promise<number> {
 describe('appendEvent', () => {
   it('INV-23 20 concurrent writers in one room produce gap-free seq matching commit order', async () => {
     const before = await lastSeq();
-    const order: number[] = [];
+    // Commit order is checked in the database: when a writer has its seq, every lower seq of this
+    // run must already be committed and visible to it, because the room lock is held to commit.
+    // Client promise resolution order is not commit order, so it is not compared.
+    const missing: number[] = [];
     await Promise.all(
       Array.from({ length: 20 }, (_, i) =>
         withTx(t.db, async (tx) => {
           const e = await appendEvent(tx, input(i));
-          return e.seq;
-        }).then((seq) => {
-          order.push(seq);
+          const seq = int8ToNumber(e.seq);
+          const visible = await tx
+            .selectFrom('event')
+            .select((eb) => eb.fn.countAll<string>().as('n'))
+            .where('room_id', '=', m.homeRoomId)
+            .where('seq', '>', String(before))
+            .where('seq', '<', String(seq))
+            .executeTakeFirstOrThrow();
+          if (Number(visible.n) !== seq - before - 1) missing.push(seq);
         }),
       ),
     );
@@ -63,7 +72,7 @@ describe('appendEvent', () => {
     );
     expect(await lastSeq()).toBe(before + 20);
     // Commit order equals seq order: the room row lock serializes writers until commit.
-    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(missing).toEqual([]);
   });
 
   it('INV-23 a failure injected after the message insert leaves no message, event or receipt and last_seq unchanged', async () => {
