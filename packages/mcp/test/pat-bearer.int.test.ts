@@ -101,7 +101,16 @@ describe('PAT bearer', () => {
   it('INV-07 PAT tools/list: exactly the implemented PAT tools; direct_task and unknown → forbidden', async () => {
     const p = await personWithPat(t.db);
     const list = await rpc(web.url, p.token, 'tools/list');
-    expect(list.body.result?.tools?.map((x) => x.name).sort()).toEqual(['get', 'reply']);
+    expect(list.body.result?.tools?.map((x) => x.name).sort()).toEqual([
+      'checkpoint',
+      'claim_task',
+      'get',
+      'release_task',
+      'renew_lease',
+      'reply',
+      'report',
+      'request_input',
+    ]);
     for (const name of ['direct_task', 'delegate', 'no_such_tool']) {
       const out = await callTool(web.url, p.token, name, {});
       expect(out.body.result?.isError).toBe(true);
