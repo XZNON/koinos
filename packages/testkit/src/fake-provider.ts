@@ -20,6 +20,8 @@ export interface FakeProviderRequest {
 export interface FakeProviderOptions {
   /** Listen on this port instead of a free one (standalone use). */
   port?: number;
+  /** Listen address; loopback unless a container must be reached by name. */
+  host?: string;
   /** Picks the option each System One question is answered with from its prompt; default the first option. */
   systemoneChoose?: (prompt: string, options: string[]) => string | undefined;
   /** The key the provider expects as a bearer token. */
@@ -185,7 +187,9 @@ export async function startFakeProvider(options: FakeProviderOptions = {}): Prom
       res.end('data: [DONE]\n\n');
     })();
   });
-  await new Promise<void>((resolve) => server.listen(options.port ?? 0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) =>
+    server.listen(options.port ?? 0, options.host ?? '127.0.0.1', resolve),
+  );
   const port = (server.address() as AddressInfo).port;
   return {
     url: `http://127.0.0.1:${port}/v1`,

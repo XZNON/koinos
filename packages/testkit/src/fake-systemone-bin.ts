@@ -16,12 +16,16 @@ const choose = (prompt: string, options: string[]): string | undefined => {
   if (options.includes('decision')) return /We decided/.test(prompt) ? 'decision' : 'not_decision';
   return undefined;
 };
+// HOST is set to 0.0.0.0 by the journey overlay: the web container reaches the fallback by name.
+const host = process.env.HOST ?? '127.0.0.1';
 const primary = await startFakeProvider({
+  host,
   port,
   apiKey: process.env.KOINOS_FAKE_PROVIDER_KEY ?? 'fake-provider-key',
   systemoneChoose: choose,
 });
 const fallback = await startFakeProvider({
+  host,
   port: port + 1,
   apiKey: process.env.KOINOS_FAKE_PROVIDER2_KEY ?? 'fake2-key',
   systemoneChoose: choose,
