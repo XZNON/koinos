@@ -5,6 +5,7 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import { envelope, registerErrorHandling } from './errors.js';
 import { EMPTY_CONNECTOR_REGISTRY, type ConnectorRegistry } from '@koinos/core';
 import { fetchMyself } from '@koinos/connectors';
+import type { ModelsConfig } from '@koinos/gateway';
 import { createFitVerifier, type FitKeyResolver } from './auth/fit.js';
 import { forgeAuthenticators, type MyselfFetcher } from './forge/authenticators.js';
 import { createTokenCache, type TokenCache } from './forge/token-cache.js';
@@ -12,6 +13,8 @@ import { cookieAuthenticator, registerAuth } from './plugins/auth.js';
 import { forgeRoutes } from './routes/forge.js';
 import { DEFAULT_RATE_LIMITS, createLimiters, type RateLimits } from './plugins/rate-limit.js';
 import { PresenceStore } from './presence/store.js';
+import { gatewayRoutes } from './routes/gateway.js';
+import { mcpRoutes } from './routes/mcp.js';
 import { registerHealth } from './routes/health.js';
 import { API_ROUTES } from './routes/index.js';
 import { registerStatic } from './static.js';
@@ -32,6 +35,10 @@ export interface ServerOptions {
     fetchMyself?: MyselfFetcher;
     cache?: TokenCache;
   };
+  /** Model routes (`KOINOS_MODELS_CONFIG`); undefined leaves `/gateway` unmounted. */
+  models?: ModelsConfig;
+  /** Provider HTTP client for the gateway; tests inject one. */
+  gatewayFetch?: typeof fetch;
   /** Migrations bundled in the image; injectable for tests. */
   bundledMigrations?: () => number;
   /** Directory of the built SPA; undefined serves none. */
@@ -123,6 +130,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
 
   if (forge) forgeRoutes(app, { db, cache });
   registerHealth(app, { pool: opts.handle.pool, bundled: opts.bundledMigrations });
+  mcpRoutes(app, { db });
+  if (opts.models) {
+    gatewayRoutes(app, {
+      db,
+      models: opts.models,
+      ...(opts.gatewayFetch ? { fetchImpl: opts.gatewayFetch } : {}),
+    });
+  }
   await app.register(
     (api, _opts, done) => {
       for (const register of API_ROUTES) {

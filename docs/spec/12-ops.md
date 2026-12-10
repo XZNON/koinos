@@ -64,9 +64,10 @@ Files `ops/env/web.env`, `ops/env/worker.env`, `ops/env/postgres.env` and `ops/.
 | `DATABASE_URL` | web, worker | yes | yes | `postgres://postgres:<pw>@postgres:5432/koinos` |
 | `KOINOS_PUBLIC_URL` | web | yes | no | `https://<domain>`; also the Forge remote base URL |
 | `KOINOS_COOKIE_SECURE` | web | no | no | `true`; `false` only in `pnpm dev` |
-| `KOINOS_MODELS_CONFIG` | web | no | no | `/app/config/models.yaml` |
+| `KOINOS_MODELS_CONFIG` | web, worker | no | no | `/app/config/models.yaml` |
 | `SUBQ_API_KEY`, `OPENROUTER_API_KEY` | web | one per route in use | yes | Boot fails if a configured route's provider has no key |
-| `SUBQ_BASE_URL`, `OPENROUTER_BASE_URL` | web | no | no | Provider defaults |
+| `SUBQ_BASE_URL`, `OPENROUTER_BASE_URL` | web | no | no | `https://api.subq.ai/v1`, `https://openrouter.ai/api/v1` |
+| `KOINOS_FAKE_PROVIDER_URL`, `KOINOS_FAKE_PROVIDER_KEY` | web | tests and local acceptance only | key: yes | Used by `config/models.fake.yaml` |
 | `KOINOS_WORKSPACE_DAILY_CEILING_USD` | web | no | no | `5` |
 | `KOINOS_GLOBAL_DAILY_CEILING_USD` | web | no | no | `25` |
 | `KOINOS_RUN_BUDGET_USD` | web | no | no | `0.50` |

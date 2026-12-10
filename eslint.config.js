@@ -4,6 +4,7 @@ import { importX } from 'eslint-plugin-import-x';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import { boundaryConfigs, resolverSettings } from './tooling/boundaries.mjs';
+import { providerNameConfigs } from './tooling/provider-names.mjs';
 
 export default defineConfig(
   globalIgnores([
@@ -52,4 +53,5 @@ export default defineConfig(
     settings: resolverSettings(),
   },
   ...boundaryConfigs(import.meta.dirname),
+  ...providerNameConfigs(),
 );

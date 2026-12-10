@@ -1,4 +1,10 @@
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+
+/** `config/models.yaml` of the repository and of the image (`src/` and `dist/` sit at the same depth). */
+const DEFAULT_MODELS_CONFIG = fileURLToPath(
+  new URL('../../../config/models.yaml', import.meta.url),
+);
 
 const Boolish = z.enum(['true', 'false']).transform((v) => v === 'true');
 
@@ -9,6 +15,7 @@ const EnvSchema = z.object({
   KOINOS_COOKIE_SECURE: Boolish.default('true'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  KOINOS_MODELS_CONFIG: z.string().min(1).default(DEFAULT_MODELS_CONFIG),
   // Unset: Forge is off, so every Bearer request and /forge/* answer 404 (12 §2).
   FORGE_APP_ID: z.string().min(1).optional(),
   FORGE_JWKS_URL: z
@@ -25,6 +32,7 @@ export interface WebEnv {
   cookieSecure: boolean;
   logLevel: string;
   port: number;
+  modelsConfigPath: string;
   forgeAppId: string | undefined;
   forgeJwksUrl: string;
 }
@@ -47,6 +55,7 @@ export function parseEnv(source: Record<string, string | undefined>): WebEnv {
     cookieSecure: e.KOINOS_COOKIE_SECURE,
     logLevel: e.LOG_LEVEL,
     port: e.PORT,
+    modelsConfigPath: e.KOINOS_MODELS_CONFIG,
     forgeAppId: e.FORGE_APP_ID,
     forgeJwksUrl: e.FORGE_JWKS_URL,
   };

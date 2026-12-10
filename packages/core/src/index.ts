@@ -138,6 +138,8 @@ export {
 export { buildRoomDto, createRoomCommand, listRooms, updateRoomCommand } from './places/rooms.js';
 export { removeMemberCommand, setMemberCommand } from './places/members.js';
 export { listPrincipals } from './places/principals.js';
+export { CONTEXT_PAGE_CHARS, bridgeGet, bridgeReply, runModelRoute } from './runs/bridge.js';
+export type { Db } from '@koinos/db';
 export {
   CREATE_INVITATION_ROUTE_ID,
   PASSWORD_RESET_TTL_MS,

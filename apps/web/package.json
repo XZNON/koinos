@@ -21,6 +21,8 @@
     "@koinos/contracts": "workspace:*",
     "@koinos/core": "workspace:*",
     "@koinos/db": "workspace:*",
+    "@koinos/gateway": "workspace:*",
+    "@koinos/mcp": "workspace:*",
     "fastify": "5.12.8",
     "fastify-type-provider-zod": "4.0.2",
     "jose": "6.3.1",
@@ -29,5 +31,10 @@
   "devDependencies": {
     "@koinos/testkit": "workspace:*",
     "tsx": "4.23.15"
+  },
+  "exports": {
+    "./server": {
+      "source": "./src/server.ts"
+    }
   }
 }

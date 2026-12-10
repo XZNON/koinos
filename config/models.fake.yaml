@@ -1,0 +1,17 @@
+# Test and local-acceptance routes (orchestrator ruling 2 on #7): a scripted OpenAI-compatible server
+# stands in for a model provider. Never used in production.
+providers:
+  fake:
+    kind: openai_compatible
+    base_url_env: KOINOS_FAKE_PROVIDER_URL
+    api_key_env: KOINOS_FAKE_PROVIDER_KEY
+routes:
+  turns.default:
+    kind: chat
+    provider: fake
+    model: fake-model-1
+    context_window: 32000
+    max_output_tokens: 4000
+    context_tokens: 8000
+    drop_params: [temperature]
+    price_usd_per_mtok: { input: 0, output: 0 }
