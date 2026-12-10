@@ -13,7 +13,8 @@ function NewDraft({ roomId }: { roomId: string }) {
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  if (!room.data?.controller || room.data.controller.id !== session.data?.actor.id) return null;
+  const controller = room.data?.controller ?? room.data?.lead;
+  if (!room.data || !controller || controller.id !== session.data?.actor.id) return null;
   const generation = room.data.controlGeneration;
   return (
     <form

@@ -69,7 +69,7 @@ test('send flow: draft, propose, approve, then an unknown outcome shows the P0 b
   // Seed: a live installation and the publisher role for the room's lead (this person).
   psql(
     `INSERT INTO forge_installation (installation_id, workspace_id, cloud_id, site_url, environment_id)
-     SELECT 'inst-${run}', workspace_id, 'cloud-${run}', 'https://${run}.atlassian.net', 'env-1' FROM room WHERE id = '${roomId}'`,
+     SELECT 'inst-${run}', workspace_id, 'cloud-${run}', 'https://${run}.atlassian.net', 'env-1' FROM room WHERE id = '${roomId}' ON CONFLICT DO NOTHING`,
   );
   psql(
     `UPDATE room_member SET roles = ARRAY['publisher'] WHERE room_id = '${roomId}'
@@ -111,4 +111,10 @@ test('send flow: draft, propose, approve, then an unknown outcome shows the P0 b
   await expect(bar.getByRole('button', { name: /dismiss|close/i })).toHaveCount(0);
   await page.goto('/inbox');
   await expect(page.getByTestId('p0-bar')).toBeVisible({ timeout: 20_000 });
+
+  // 4. The bar leads to the send, whose card offers the check and Send again (publisher).
+  await page.getByTestId('p0-bar').getByRole('link', { name: 'Open the send' }).click();
+  const unknown = page.locator('[data-testid="send-card"][data-state="unknown"]');
+  await expect(unknown.getByRole('button', { name: 'Check in Jira' })).toBeVisible();
+  await expect(unknown.getByRole('button', { name: 'Send again' })).toBeVisible();
 });

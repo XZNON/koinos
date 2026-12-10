@@ -28,7 +28,7 @@ export function RoomChat({ roomId }: { roomId: string }) {
         </div>
       )}
       <div className="flex-1 overflow-y-auto">
-        <MessageList messages={chat.messages} />
+        <MessageList messages={chat.messages} roomId={roomId} />
       </div>
       <Composer roomId={roomId} />
     </section>

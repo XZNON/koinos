@@ -25,7 +25,8 @@ function Editor({ artifact }: { artifact: ArtifactDto }) {
   }, [artifact.revision.body, dirtyOn]);
 
   const isController =
-    !!room.data?.controller && room.data.controller.id === session.data?.actor.id;
+    !!(room.data?.controller ?? room.data?.lead) &&
+    (room.data?.controller ?? room.data?.lead)?.id === session.data?.actor.id;
   const generation = room.data?.controlGeneration ?? 0;
   const author = attribute(artifact.revision.author);
   const names = new Map<string, string>();
