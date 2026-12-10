@@ -17,7 +17,8 @@ import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { createReplyRequests } from './reply-requests.js';
 import { ensurePersonalAgent } from './personal-agent.js';
-import { route, type Activation } from './router.js';
+import { lockWaitingTasks, wakeWaitingTask } from '../tasks/request-input.js';
+import { route, type Activation, type AgentActivation, type WaitingTask } from './router.js';
 import { principalRefs } from '../places/principals.js';
 import { authorizeRoom } from '../places/rooms.js';
 
@@ -120,6 +121,16 @@ export async function postMessage(
   if (body.replyToId) await requireMessageInRoom(tx, roomId, body.replyToId);
   if (body.threadRootId) await requireMessageInRoom(tx, roomId, body.threadRootId);
 
+  // Lock order (04): a task this reply may wake is locked before the first event write takes the room.
+  const waitingTasks =
+    body.threadRootId && actor.kind === 'user'
+      ? await lockWaitingTasks(tx, {
+          workspaceId: actor.workspaceId,
+          roomId,
+          threadRootId: body.threadRootId,
+          authorId: actor.principalId,
+        })
+      : [];
   const messageId = crypto.randomUUID();
   const event = await appendEvent(tx, {
     workspaceId: actor.workspaceId,
@@ -150,7 +161,17 @@ export async function postMessage(
     .executeTakeFirstOrThrow();
   const [message] = await toDtos(tx, actor.workspaceId, [row]);
   if (!message) throw new KoinosError('internal', 'Message was not stored');
-  const activations = await routeMessage(tx, actor, room, message);
+  const routed = await routeMessage(tx, actor, room, message, waitingTasks);
+  const activations = routed.filter((a): a is AgentActivation => 'agentId' in a);
+  for (const a of routed) {
+    if (!('wakeTaskId' in a)) continue;
+    const woken = await tx
+      .selectFrom('task')
+      .selectAll()
+      .where('id', '=', a.wakeTaskId)
+      .executeTakeFirstOrThrow();
+    await wakeWaitingTask(tx, woken, actor, messageId);
+  }
   const activated = activations.map((a) => a.agentId);
   if (activated.join() !== addressedIds.join()) {
     // `addressed_ids` holds the agents the router activated (08 §1).
@@ -218,6 +239,7 @@ async function routeMessage(
   actor: Actor,
   room: Selectable<DB['room']>,
   message: MessageDto,
+  waitingTasks: readonly WaitingTask[],
 ): Promise<Activation[]> {
   const members = await tx
     .selectFrom('room_member as m')
@@ -263,6 +285,6 @@ async function routeMessage(
       members: members.map((m) => ({ principalId: m.id, kind: PrincipalKind.parse(m.kind) })),
       personalAgentId,
     },
-    [],
+    waitingTasks,
   );
 }

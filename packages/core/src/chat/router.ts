@@ -22,35 +22,55 @@ export interface RouterRoom {
   personalAgentId: string | null;
 }
 
-/** A task that waits for a person's reply (R3). S7 fills this in. */
+/** A task that waits for a person's reply (R3). */
 export interface WaitingTask {
   id: string;
   waitingMessageId: string;
   waitingOnPrincipalId: string;
 }
 
-export interface Activation {
+export interface AgentActivation {
   agentId: string;
   /** The author is not the room's current controller (INV-10). */
   readOnly: boolean;
 }
 
+/** R3: the reply wakes a task waiting for input; no reply request is made (ruling 4 on #36). */
+export interface WakeActivation {
+  wakeTaskId: string;
+}
+
+export type Activation = AgentActivation | WakeActivation;
+
 const AGENT_KINDS: readonly PrincipalKind[] = ['agent', 'external_agent'];
 
 /**
  * Participation router (08 §1, INV-09). Pure: the same input gives the same output and nothing is
- * read or written. R1 and R2 are implemented; R3 (a task waiting for input) and R4 (task lifecycle)
- * arrive with S7 and S5 and activate nobody here. Anything else activates nobody (Q-05).
+ * read or written. R3, R1 and R2 are implemented; R4 (task lifecycle) is `routeTaskLifecycle`.
+ * R3 comes first (ruling 10 on #35): a reply in the waiting thread by the person waited on is
+ * unambiguous and wakes only that task. Anything else activates nobody (Q-05).
  */
 export function route(
   message: RouterMessage,
   room: RouterRoom,
-  _waitingTasks: readonly WaitingTask[] = [],
+  waitingTasks: readonly WaitingTask[] = [],
 ): Activation[] {
   // An agent, external agent or system author never activates anyone (INV-08).
   if (message.authorKind !== 'user') return [];
+  // R3: a reply in the thread of the question, by the person the task waits for.
+  if (message.threadRootId) {
+    const woken = waitingTasks
+      .filter(
+        (w) =>
+          w.waitingMessageId === message.threadRootId &&
+          w.waitingOnPrincipalId === message.authorId,
+      )
+      .map((w) => w.id)
+      .sort();
+    if (woken.length > 0) return woken.map((wakeTaskId) => ({ wakeTaskId }));
+  }
   const readOnly = room.controllerId !== message.authorId && room.ownerId !== message.authorId;
-  const activate = (ids: readonly string[]): Activation[] =>
+  const activate = (ids: readonly string[]): AgentActivation[] =>
     ids.map((agentId) => ({ agentId, readOnly }));
 
   // R1: a Home, or a private room of exactly one person and one agent.
@@ -115,7 +135,7 @@ export type TaskLifecycleEvent = 'offer' | 'accept' | 'dependency_done' | 'reque
 export function routeTaskLifecycle(
   _event: TaskLifecycleEvent,
   assignee: { id: string; kind: PrincipalKind } | null,
-): Activation[] {
+): AgentActivation[] {
   if (!assignee || assignee.kind !== 'agent') return [];
   return [{ agentId: assignee.id, readOnly: false }];
 }

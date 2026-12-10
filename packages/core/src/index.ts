@@ -37,7 +37,13 @@ export {
   postMessage,
   postMessageCommand,
 } from './chat/messages.js';
-export { route, type Activation, type RouterMessage, type RouterRoom } from './chat/router.js';
+export {
+  route,
+  type Activation,
+  type AgentActivation,
+  type RouterMessage,
+  type RouterRoom,
+} from './chat/router.js';
 export {
   cancelReplyRequestCommand,
   replyRequestDtos,
