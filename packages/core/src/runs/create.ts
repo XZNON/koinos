@@ -103,6 +103,7 @@ export async function createAttemptRun(
   tx: Tx,
   task: Selectable<DB['task']>,
   attemptNo: number,
+  options: { runAt?: Date } = {},
 ): Promise<string> {
   if (!task.assignee_principal_id) throw new Error('An attempt run needs an assignee');
   const definition = await tx
@@ -128,12 +129,55 @@ export async function createAttemptRun(
     })
     .returning('id')
     .executeTakeFirstOrThrow();
+  // One live run per attempt (08 §3 step 6): while another run of the attempt is live, this one
+  // waits `queued` with no job; `startNextForAttempt` gives it its job when the other ends.
+  const other = await tx
+    .selectFrom('run')
+    .select('id')
+    .where('task_id', '=', task.id)
+    .where('attempt_no', '=', attemptNo)
+    .where('id', '<>', run.id)
+    .where('state', 'in', LIVE_STATES)
+    .executeTakeFirst();
+  if (other) return run.id;
   await enqueue(tx, {
     lane: 'worker',
     kind: 'run.start',
     workspaceId: task.workspace_id,
     payload: { runId: run.id },
     dedupeKey: `run.start:${run.id}`,
+    ...(options.runAt ? { runAt: options.runAt } : {}),
   });
   return run.id;
+}
+
+/**
+ * After an attempt run ends: the oldest `queued` run of the attempt gets its `run.start` job when no
+ * other run of the attempt is live. A repeated call finds the job by its dedupe key. Returns its ID.
+ */
+export async function startNextForAttempt(
+  tx: Tx,
+  workspaceId: string,
+  taskId: string,
+  attemptNo: number,
+): Promise<string | null> {
+  const runs = await tx
+    .selectFrom('run')
+    .select(['id', 'state'])
+    .where('task_id', '=', taskId)
+    .where('attempt_no', '=', attemptNo)
+    .where('state', 'in', LIVE_STATES)
+    .orderBy('created_at')
+    .orderBy('id')
+    .execute();
+  const next = runs[0];
+  if (!next || runs.some((r) => r.state !== 'queued')) return null;
+  await enqueue(tx, {
+    lane: 'worker',
+    kind: 'run.start',
+    workspaceId,
+    payload: { runId: next.id },
+    dedupeKey: `run.start:${next.id}`,
+  });
+  return next.id;
 }

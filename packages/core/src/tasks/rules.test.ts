@@ -81,6 +81,11 @@ describe('05 task transition table', () => {
     'review:request_revision',
     'active:fail',
     'recovering:fail',
+    'active:recover',
+    'waiting:recover',
+    'recovering:restart',
+    'recovering:assign',
+    'active:release',
   ]);
   const events: TaskEvent[] = [
     'assign',
@@ -94,6 +99,9 @@ describe('05 task transition table', () => {
     'accept_result',
     'request_revision',
     'fail',
+    'recover',
+    'restart',
+    'release',
   ];
   it('every (status, event) pair not listed is conflict', () => {
     for (const status of TaskStatus.options) {

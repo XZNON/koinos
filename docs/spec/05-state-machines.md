@@ -12,10 +12,11 @@ Each transition is one database transaction that also writes its `event` row, no
 | unassigned | `assign` | Actor is owner or lead | offered | As `create` |
 | active | `request_input` / dependency open | Current attempt (INV-18) | waiting | `waiting_kind`, `waiting_on_principal_id`, `waiting_message_id` set; notify (P1) |
 | waiting | reply in thread (router R3) / dependency `done` | — | active | Run on the current attempt |
-| active | internal attempt ended `failed` or `stopped`, or attempt `unresolved` | — | recovering | Notify master and owner (P1) |
+| active, waiting | internal attempt ended `failed` or `stopped`, or attempt `unresolved` (a person's Stop while `waiting` included; waiting fields cleared) | — | recovering | Notify master and owner (P1) |
 | active | external attempt ended `fenced` or `released` (D23) | — | unassigned | Notify owner (P1); owner reassigns |
-| recovering | automatic `restart` (same transaction as the end) | Previous attempt ended `failed`; `restart_count = 0` (Q-12). A person's `stop` never auto-restarts | active | New attempt `current_attempt_no + 1`, `restart_count + 1`, checkpoint copied |
-| recovering | `restart` by master (`direct_task`, 07), controller or owner | No live attempt (INV-19) | active | As above; explicit direction, any count |
+| recovering | automatic `restart` (same transaction as the end) | Previous attempt ended `failed`; `restart_count = 0` (Q-12). A person's `stop` never auto-restarts | active | New attempt `current_attempt_no + 1`, `restart_count + 1` (counts automatic restarts only), checkpoint copied |
+| recovering | `restart` by master (`direct_task`, 07), controller or owner | No live attempt (INV-19) | active | New attempt and checkpoint as above, explicit direction, any count; `restart_count` unchanged |
+| recovering | `assign` | Actor is owner or lead; no live or `unresolved` attempt | offered | As `create`; the automatic-restart count is kept |
 | recovering | second failure (`restart_count ≥ 1`) | — | recovering | Escalation notification to owner (P1); no automatic restart |
 | active | `report` (agent, MCP) | Current attempt; result passes schema | review, or done if no reviewer and `completion_requires = {work}` | Attempt ends `completed`; result stored and its event written in `output_room_id` (for `ask`, the answering room `task.room_id`). Kind `ask`: the answer becomes a `pending` publication to `requested_in_room_id`; nothing is written to the asking room's feed until it is released, and the asker wakes (R4) only on that publication's `released`/`rejected`, never on the ask task's `done` |
 | active | `report` by a person (`POST /tasks/:id/report`) | Actor is the person assignee; no live attempt; result passes schema; kind ≠ `ask` | review, or done as above | Same as the agent row without an attempt: result event in `output_room_id`, reviewer or requester notified (P2) |

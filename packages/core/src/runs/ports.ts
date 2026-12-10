@@ -17,6 +17,8 @@ export interface SupervisorExit {
   signal: string | null;
   /** Why the supervisor stopped the process itself; absent when the process ended on its own. */
   reason?: 'start_timeout' | 'wall_clock' | 'revoked' | 'stopped';
+  /** In-memory tail (at most 8 KB) of the last assistant text; set only for a non-clean exit. */
+  tail?: string;
 }
 
 export interface Supervisor {
