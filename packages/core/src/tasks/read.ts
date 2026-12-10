@@ -14,6 +14,7 @@ import { KoinosError } from '../errors.js';
 import { authorizeRoom } from '../places/rooms.js';
 import { controllerOf } from '../sends/guards.js';
 import { principalRefs } from '../places/principals.js';
+import { canApply } from './rules.js';
 import { isOwnerOrLead, taskController, type TaskRow } from './guard.js';
 
 type Reader = Db | Tx;
@@ -83,10 +84,12 @@ async function queuedFor(db: Reader, task: TaskRow): Promise<QueuedFor | null> {
 
 const NOTHING: TaskViewerCan = {
   manage: false,
+  assign: false,
+  cancel: false,
+  fail: false,
   respond: false,
   report: false,
   review: false,
-  close: false,
 };
 const FINISHED = ['done', 'cancelled', 'failed'];
 
@@ -97,17 +100,24 @@ async function viewerCan(
   actor: Actor | undefined,
 ): Promise<TaskViewerCan> {
   if (!actor) return NOTHING;
-  const open = !FINISHED.includes(task.status);
+  // Role checks mirror the commands; every status check asks the same table as `setStatus`.
+  const status = task.status as TaskStatus;
   const assignee = task.assignee_principal_id === actor.principalId;
+  const owner = task.owner_principal_id === actor.principalId;
+  const manage =
+    !FINISHED.includes(task.status) &&
+    taskController(task) === actor.principalId &&
+    (await isOwnerOrLead(db, actor, task));
   return {
-    manage:
-      open && taskController(task) === actor.principalId && (await isOwnerOrLead(db, actor, task)),
-    respond: assignee && task.status === 'offered',
-    report: assignee && task.status === 'active' && task.kind !== 'ask',
+    manage,
+    assign: manage && canApply(status, 'assign'),
+    respond: assignee && canApply(status, 'accept'),
+    report: assignee && task.kind !== 'ask' && canApply(status, 'report_done'),
     review:
-      task.status === 'review' &&
-      (task.reviewer_principal_id ?? task.owner_principal_id) === actor.principalId,
-    close: open && task.owner_principal_id === actor.principalId,
+      (task.reviewer_principal_id ?? task.owner_principal_id) === actor.principalId &&
+      canApply(status, 'accept_result'),
+    cancel: owner && canApply(status, 'cancel'),
+    fail: owner && canApply(status, 'fail'),
   };
 }
 

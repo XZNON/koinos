@@ -50,6 +50,16 @@ export function nextStatus(from: TaskStatus, event: TaskEvent): TaskStatus {
   return to;
 }
 
+/** Whether `event` is allowed from `from`: the one rule table the commands and the viewer flags share. */
+export function canApply(from: TaskStatus, event: TaskEvent): boolean {
+  try {
+    nextStatus(from, event);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** D05: an agent takes a task only when it accepts the kind and, for a set team, matches it. */
 export function isSuitable(
   definition: { accepts: readonly string[]; team: string | null },

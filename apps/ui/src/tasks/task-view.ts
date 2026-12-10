@@ -57,7 +57,7 @@ export interface TaskActions {
 export function taskActions(task: TaskDto): TaskActions {
   const can = task.viewerCan;
   return {
-    assign: can.manage,
+    assign: can.assign,
     edit: can.manage,
     links: can.manage,
     accept: can.respond,
@@ -65,8 +65,8 @@ export function taskActions(task: TaskDto): TaskActions {
     report: can.report,
     acceptResult: can.review,
     requestRevision: can.review,
-    cancel: can.close,
-    fail: can.close,
+    cancel: can.cancel,
+    fail: can.fail,
   };
 }
 

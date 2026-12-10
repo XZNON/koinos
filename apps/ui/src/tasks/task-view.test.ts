@@ -15,7 +15,15 @@ const base = {
   waiting: null,
   queuedFor: null,
   dependencies: [],
-  viewerCan: { manage: false, respond: false, report: false, review: false, close: false },
+  viewerCan: {
+    manage: false,
+    assign: false,
+    respond: false,
+    report: false,
+    review: false,
+    cancel: false,
+    fail: false,
+  },
 } as unknown as TaskDto;
 const task = (over: Partial<TaskDto>): TaskDto => ({ ...base, ...over });
 
@@ -77,7 +85,15 @@ describe('taskActions', () => {
     expect(Object.values(taskActions(task({}))).every((a) => !a)).toBe(true);
     const all = taskActions(
       task({
-        viewerCan: { manage: true, respond: true, report: true, review: true, close: true },
+        viewerCan: {
+          manage: true,
+          assign: true,
+          respond: true,
+          report: true,
+          review: true,
+          cancel: true,
+          fail: true,
+        },
       }),
     );
     expect(all).toEqual({

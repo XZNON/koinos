@@ -100,11 +100,8 @@ test('tasks: create, assign, accept, report; the result shows on the board, the 
   // Nothing is offered once the task is done.
   await expect(page.getByRole('button', { name: 'Report result' })).toHaveCount(0);
 
-  // The result card appears in the room timeline, linked to the task. (The timeline renders under
-  // the message list, so the room needs one message first.)
+  // The result card appears in the room timeline, even in a room with no messages.
   await page.goto(`${roomHref}?panel=tasks`);
-  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Task reported');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
   const event = page
     .getByTestId('timeline-event')
     .filter({ hasText: 'The submit button is hidden on mobile' });

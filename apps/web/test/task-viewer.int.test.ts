@@ -54,8 +54,26 @@ describe('task viewer flags', () => {
       TaskDto.parse((await api(s.app, 'GET', `/tasks/${created.id}`, { session: sess[who]! })).body)
         .viewerCan;
     expect(created.status).toBe('offered');
-    expect(await view('lead')).toMatchObject({ manage: true, respond: false, close: true });
+    expect(await view('lead')).toMatchObject({
+      manage: true,
+      assign: true,
+      respond: false,
+      cancel: true,
+      fail: false,
+    });
     expect(await view('assignee')).toMatchObject({ manage: false, respond: true, report: false });
+    // Once accepted the task is active: assign is no longer possible, fail now is.
+    await api(s.app, 'POST', `/tasks/${created.id}/accept`, {
+      session: sess.assignee!,
+      body: { commandKey: commandKey() },
+    });
+    expect(await view('lead')).toMatchObject({
+      manage: true,
+      assign: false,
+      cancel: true,
+      fail: true,
+    });
+    expect(await view('assignee')).toMatchObject({ respond: false, report: true });
     expect(await view('reviewer')).toMatchObject({ manage: false, respond: false, review: false });
   });
 });

@@ -50,16 +50,19 @@ export type QueuedFor = z.infer<typeof QueuedFor>;
 
 /**
  * What the viewer may do now, decided by the server from role and status (the UI never guesses
- * authority). `manage` covers edit, assign, dependencies and the Jira link (the owner or lead who is
- * the task's controller). Command responses carry all false: they have no viewer context, so
+ * authority). Each flag is role plus the 05 transition table (`canApply`), the rules the commands
+ * enforce. `manage` covers edit, dependencies and the Jira link (the owner or lead who is the task's
+ * controller); `assign` adds the status check. Command responses carry all false: they have no viewer context, so
  * clients reload `GET /tasks/:id`.
  */
 export const TaskViewerCan = z.object({
   manage: z.boolean(),
+  assign: z.boolean(),
   respond: z.boolean(),
   report: z.boolean(),
   review: z.boolean(),
-  close: z.boolean(),
+  cancel: z.boolean(),
+  fail: z.boolean(),
 });
 export type TaskViewerCan = z.infer<typeof TaskViewerCan>;
 
