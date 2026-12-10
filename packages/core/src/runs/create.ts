@@ -4,6 +4,13 @@ import { sql } from 'kysely';
 /** `KOINOS_RUN_BUDGET_USD` default (08 §3) in micro-USD. */
 export const DEFAULT_RUN_BUDGET_MICROUSD = 500_000;
 
+let runBudgetMicrousd = DEFAULT_RUN_BUDGET_MICROUSD;
+
+/** Sets the budget new runs get (`KOINOS_RUN_BUDGET_USD`); called once at web and worker boot. */
+export function setRunBudgetMicrousd(microusd: number): void {
+  runBudgetMicrousd = microusd;
+}
+
 /** Run states that occupy the (room, agent) slot. */
 const LIVE_STATES = ['queued', 'starting', 'running', 'paused_provider'];
 
@@ -66,7 +73,7 @@ export async function startNextForPair(
       acting_for_principal_id: next.requested_by,
       audience_room_id: next.room_id,
       read_only: next.read_only,
-      budget_microusd: String(DEFAULT_RUN_BUDGET_MICROUSD),
+      budget_microusd: String(runBudgetMicrousd),
     })
     .returning('id')
     .executeTakeFirstOrThrow();

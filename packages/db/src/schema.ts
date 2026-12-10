@@ -433,6 +433,7 @@ export interface Run {
   id: Generated<string>;
   read_only: Generated<boolean>;
   reply_request_id: string | null;
+  reserved_microusd: Generated<Int8>;
   room_id: string;
   spent_microusd: Generated<Int8>;
   started_at: Timestamp | null;

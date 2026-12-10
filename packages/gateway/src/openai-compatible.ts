@@ -6,10 +6,12 @@ import type { RouteConfig } from './config.js';
  * provider's model. The caller's body is not mutated.
  */
 export function prepareBody(
-  route: Pick<RouteConfig, 'drop_params' | 'model'>,
+  route: Pick<RouteConfig, 'drop_params' | 'model' | 'request_extra'>,
   body: Record<string, unknown>,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = { ...body };
+  // Routing fields are the route's, never the caller's: they could reach another model (INV-28).
+  for (const param of ['models', 'provider', 'route', 'transforms']) delete out[param];
   for (const param of route.drop_params) delete out[param];
   if (out.stream === true) {
     const existing =
@@ -18,6 +20,7 @@ export function prepareBody(
         : {};
     out.stream_options = { ...existing, include_usage: true };
   }
+  Object.assign(out, route.request_extra);
   out.model = route.model;
   return out;
 }

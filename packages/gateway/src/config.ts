@@ -16,7 +16,7 @@ const Provider = z.object({
   systemone: z.boolean().default(false),
 });
 
-const Route = z.object({
+const RouteShape = z.object({
   kind: z.enum(['chat', 'systemone']),
   provider: z.string().min(1),
   model: z.string().min(1),
@@ -25,16 +25,26 @@ const Route = z.object({
   context_tokens: z.number().int().positive().optional(),
   drop_params: z.array(z.string()).default([]),
   timeout_ms: z.number().int().positive().optional(),
-  price_usd_per_mtok: Price,
+  // Either a per-token price or a flat per-call price is required (ruling 2 on #23).
+  price_usd_per_mtok: Price.optional(),
+  price_usd_per_call: z.number().nonnegative().optional(),
+  /** Extra request fields the provider needs, e.g. upstream pinning; merged into the body. */
+  request_extra: z.record(z.string(), z.unknown()).optional(),
+  /** A route to use when this one is unavailable (08 §5). */
+  fallback: z.string().min(1).optional(),
 });
+const Route = RouteShape.refine(
+  (r) => r.price_usd_per_mtok !== undefined || r.price_usd_per_call !== undefined,
+  { message: 'price_usd_per_mtok or price_usd_per_call is required', path: ['price_usd_per_mtok'] },
+);
 
-/** `config/models.yaml` (08 §5). Price fields are required (orchestrator ruling 15 on #7). */
+/** `config/models.yaml` (08 §5). A price is required (orchestrator ruling 15 on #7). */
 export const ModelsFile = z.object({
   providers: z.record(z.string(), Provider),
   routes: z.record(z.string(), Route),
 });
 export type ModelsFile = z.infer<typeof ModelsFile>;
-export type RouteConfig = z.infer<typeof Route>;
+export type RouteConfig = z.infer<typeof RouteShape>;
 
 export interface ResolvedProvider {
   baseUrl: string;
@@ -47,13 +57,30 @@ export interface ModelsConfig {
 }
 
 /**
- * Validates the file and resolves every provider a route uses from the environment. Boot fails
- * when a route names an unknown provider or its key variable is unset; the message names the
- * variable, never a value.
+ * The routes a deployment uses: `turns.default`, every agent `model_route`, and the System One
+ * routes that are nobody's fallback. Only their providers need keys (12 �2 "per route in use").
+ */
+export function routesInUse(file: ModelsFile, agentRoutes: readonly string[]): string[] {
+  const fallbacks = new Set(
+    Object.values(file.routes).flatMap((r) => (r.fallback ? [r.fallback] : [])),
+  );
+  const primaries = Object.entries(file.routes)
+    .filter(([name, r]) => r.kind === 'systemone' && !fallbacks.has(name))
+    .map(([name]) => name);
+  return [...new Set(['turns.default', ...agentRoutes, ...primaries])].filter(
+    (name) => name in file.routes,
+  );
+}
+
+/**
+ * Validates the file and resolves the providers of the routes in use (default: every route) from
+ * the environment. Boot fails when a route names an unknown provider or fallback, or a provider
+ * in use has no key; the message names the variable, never a value.
  */
 export function parseModelsConfig(
   text: string,
   env: Record<string, string | undefined> = process.env,
+  options: { inUse?: (file: ModelsFile) => readonly string[] } = {},
 ): ModelsConfig {
   const parsed = ModelsFile.safeParse(parse(text));
   if (!parsed.success) {
@@ -63,9 +90,16 @@ export function parseModelsConfig(
   const file = parsed.data;
   const providers = new Map<string, ResolvedProvider>();
   for (const [name, route] of Object.entries(file.routes)) {
-    const provider = file.providers[route.provider];
-    if (!provider) throw new Error(`Route ${name} names an unknown provider`);
-    if (providers.has(route.provider)) continue;
+    if (!file.providers[route.provider]) throw new Error(`Route ${name} names an unknown provider`);
+    if (route.fallback && !file.routes[route.fallback]) {
+      throw new Error(`Route ${name} names an unknown fallback`);
+    }
+  }
+  const used = options.inUse ? options.inUse(file) : Object.keys(file.routes);
+  for (const name of used) {
+    const route = file.routes[name];
+    const provider = route ? file.providers[route.provider] : undefined;
+    if (!route || !provider || providers.has(route.provider)) continue;
     const apiKey = env[provider.api_key_env];
     if (!apiKey) throw new Error(`Missing environment variable ${provider.api_key_env}`);
     const baseUrl = env[provider.base_url_env] ?? provider.base_url_default;
@@ -78,6 +112,7 @@ export function parseModelsConfig(
 export function loadModelsConfig(
   path: string,
   env: Record<string, string | undefined> = process.env,
+  options: { inUse?: (file: ModelsFile) => readonly string[] } = {},
 ): ModelsConfig {
-  return parseModelsConfig(readFileSync(path, 'utf8'), env);
+  return parseModelsConfig(readFileSync(path, 'utf8'), env, options);
 }
