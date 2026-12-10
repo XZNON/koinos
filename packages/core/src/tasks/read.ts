@@ -1,3 +1,4 @@
+import { actsForAssignee } from './agent-offer.js';
 import {
   TaskKind,
   TaskStatus,
@@ -92,6 +93,7 @@ const NOTHING: TaskViewerCan = {
   cancel: false,
   fail: false,
   respond: false,
+  declineForAgent: false,
   report: false,
   review: false,
   stop: false,
@@ -155,6 +157,8 @@ async function viewerCan(
       task.waiting_on_principal_id === actor.principalId,
     assign: manage && canApply(status, 'assign'),
     respond: assignee && canApply(status, 'accept'),
+    declineForAgent:
+      !assignee && canApply(status, 'decline') && (await actsForAssignee(db, actor, task)),
     report: assignee && task.kind !== 'ask' && canApply(status, 'report_done'),
     review:
       (task.reviewer_principal_id ?? task.owner_principal_id) === actor.principalId &&

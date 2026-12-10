@@ -64,7 +64,7 @@ export function taskActions(task: TaskDto): TaskActions {
     edit: can.manage,
     links: can.manage,
     accept: can.respond,
-    decline: can.respond,
+    decline: can.respond || can.declineForAgent,
     report: can.report,
     acceptResult: can.review,
     requestRevision: can.review,

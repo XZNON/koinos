@@ -1,5 +1,5 @@
 import { PatGetInput, PatReplyInput } from '@koinos/contracts';
-import { patGet, patReply, type Db, type PatAuth } from '@koinos/core';
+import { patGet, patReply, type ConnectorRegistry, type Db, type PatAuth } from '@koinos/core';
 import {
   claimTaskTool,
   patCheckpointTool,
@@ -8,6 +8,13 @@ import {
   releaseTaskTool,
   renewLeaseTool,
 } from './attempts.js';
+import {
+  patAskTool,
+  patDelegateTool,
+  patProposeDecisionTool,
+  patProposeSendTool,
+  patSaveDraftTool,
+} from './writes.js';
 
 export interface PatToolContext {
   db: Db;
@@ -15,6 +22,7 @@ export interface PatToolContext {
   args: unknown;
   /** The call time; lease code compares against it, never SQL now() (INV-21). */
   now: Date;
+  connectors: ConnectorRegistry;
 }
 
 export interface PatTool {
@@ -68,4 +76,9 @@ export const PAT_TOOLS: readonly PatTool[] = [
   patCheckpointTool,
   patReportTool,
   patRequestInputTool,
+  patSaveDraftTool,
+  patProposeSendTool,
+  patDelegateTool,
+  patProposeDecisionTool,
+  patAskTool,
 ];

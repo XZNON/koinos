@@ -115,127 +115,157 @@ export async function bridgeAsk(
       } else {
         throw new KoinosError('forbidden', 'This run cannot ask another room');
       }
-      const target = await tx
-        .selectFrom('room')
-        .select(['id', 'kind', 'master_agent_id'])
-        .where('id', '=', input.room_id)
-        .where('workspace_id', '=', auth.workspaceId)
-        .executeTakeFirst();
-      if (
-        !target ||
-        target.kind === 'home' ||
-        target.id === auth.audienceRoomId ||
-        !(await mayAsk(tx, auth.workspaceId, auth.agentPrincipalId, 'agent', target.id)) ||
-        !(await mayAsk(tx, auth.workspaceId, auth.actingForPrincipalId, 'user', target.id))
-      ) {
-        throw notFound();
-      }
-      const agentId = input.agent_id ?? target.master_agent_id;
-      if (!agentId) throw notFound();
-      const agent = await loadPrincipal(tx, auth.workspaceId, agentId);
-      const definition = agent?.kind === 'agent' ? await latestDefinition(tx, agentId) : undefined;
-      const member =
-        agentId === target.master_agent_id ||
-        (await tx
-          .selectFrom('room_member')
-          .select('principal_id')
-          .where('room_id', '=', target.id)
-          .where('principal_id', '=', agentId)
-          .executeTakeFirst()) !== undefined;
-      if (!definition || !member || !isSuitable(definition, { kind: 'ask', team: null })) {
-        throw notFound();
-      }
-      const ownerId = await controllerOf(tx, target.id);
-      if (!ownerId) throw notFound();
-
-      const refuse = async (kind: 'ask_count' | 'ask_pair'): Promise<never> => {
-        await escalateLimit(db, {
-          workspaceId: auth.workspaceId,
-          roomId: auth.audienceRoomId,
-          ownerId: asker.ownerId,
-          subjectKind: asker.kind === 'task' ? 'task' : 'reply_request',
-          subjectId: asker.id,
-          commandKey,
-          kind,
-        });
-        throw new KoinosError('limit_exceeded', `At most ${MAX_ASKS} asks, one open per agent`);
-      };
-      if (asker.askCount >= MAX_ASKS) return refuse('ask_count');
-      const open = await tx
-        .selectFrom('task')
-        .select('id')
-        .where('kind', '=', 'ask')
-        .where('created_by', '=', auth.agentPrincipalId)
-        .where('assignee_principal_id', '=', agentId)
-        .where('status', 'not in', ['done', 'cancelled', 'failed'])
-        .executeTakeFirst();
-      if (open) return refuse('ask_pair');
-
-      await (
-        asker.kind === 'task'
-          ? tx
-              .updateTable('task')
-              .set({ ask_count: asker.askCount + 1 })
-              .where('id', '=', asker.id)
-          : tx
-              .updateTable('reply_request')
-              .set({ ask_count: asker.askCount + 1 })
-              .where('id', '=', asker.id)
-      ).execute();
-      let row;
-      try {
-        row = await tx
-          .insertInto('task')
-          .values({
-            workspace_id: auth.workspaceId,
-            room_id: target.id,
-            requested_in_room_id: auth.audienceRoomId,
-            output_room_id: target.id,
-            asked_from_task_id: asker.kind === 'task' ? asker.id : null,
-            asked_from_reply_request_id: asker.kind === 'request' ? asker.id : null,
-            depth: 0,
-            kind: 'ask',
-            title: input.question.slice(0, 80),
-            brief: input.question,
-            expected_result: 'An answer for release',
-            completion_requires: ['work'],
-            created_by: auth.agentPrincipalId,
-            owner_principal_id: ownerId,
-            assignee_principal_id: agentId,
-            status: 'offered',
-            tool_grant: ['get'],
-          })
-          .returningAll()
-          .executeTakeFirstOrThrow();
-      } catch (err) {
-        // A concurrent ask of the same pair holds the unique index entry.
-        if (isUniqueViolation(err)) return refuse('ask_pair');
-        throw err;
-      }
-      await appendEvent(tx, {
+      return askTarget(db, tx, {
         workspaceId: auth.workspaceId,
-        roomId: target.id,
-        kind: 'task.created',
-        subjectKind: 'task',
-        subjectId: row.id,
-        actorPrincipalId: auth.agentPrincipalId,
-        realPrincipalId: auth.agentPrincipalId,
-        payload: { taskId: row.id, kind: 'ask', parentTaskId: null, depth: 0 },
+        audienceRoomId: auth.audienceRoomId,
+        agentPrincipalId: auth.agentPrincipalId,
+        actingForPrincipalId: auth.actingForPrincipalId,
+        checkAgent: true,
+        commandKey,
+        asker,
+        input,
       });
-      const settled = await offerTo(tx, row, {
-        principalId: auth.agentPrincipalId,
-        realPrincipalId: auth.agentPrincipalId,
-      });
-      const final = await tx
-        .selectFrom('task')
-        .select('status')
-        .where('id', '=', settled.id)
-        .executeTakeFirstOrThrow();
-      return {
-        status: 200,
-        body: { task_id: row.id, status: final.status as AskOutput['status'] },
-      };
     },
   );
   return result.body;
+}
+
+export interface AskContext {
+  workspaceId: string;
+  audienceRoomId: string;
+  agentPrincipalId: string;
+  actingForPrincipalId: string;
+  /** A run's agent needs `room.ask` too; a PAT agent is only the label (authority is the person's). */
+  checkAgent: boolean;
+  commandKey: string;
+  asker: { kind: 'task' | 'request'; id: string; askCount: number; ownerId: string };
+  input: AskInput;
+}
+
+/** The checks and writes of `ask` once the asker is locked; shared by the run and PAT forms. */
+export async function askTarget(
+  db: Db,
+  tx: Tx,
+  c: AskContext,
+): Promise<{ status: number; body: AskOutput }> {
+  const target = await tx
+    .selectFrom('room')
+    .select(['id', 'kind', 'master_agent_id'])
+    .where('id', '=', c.input.room_id)
+    .where('workspace_id', '=', c.workspaceId)
+    .executeTakeFirst();
+  if (
+    !target ||
+    target.kind === 'home' ||
+    target.id === c.audienceRoomId ||
+    (c.checkAgent && !(await mayAsk(tx, c.workspaceId, c.agentPrincipalId, 'agent', target.id))) ||
+    !(await mayAsk(tx, c.workspaceId, c.actingForPrincipalId, 'user', target.id))
+  ) {
+    throw notFound();
+  }
+  const agentId = c.input.agent_id ?? target.master_agent_id;
+  if (!agentId) throw notFound();
+  const agent = await loadPrincipal(tx, c.workspaceId, agentId);
+  const definition = agent?.kind === 'agent' ? await latestDefinition(tx, agentId) : undefined;
+  const member =
+    agentId === target.master_agent_id ||
+    (await tx
+      .selectFrom('room_member')
+      .select('principal_id')
+      .where('room_id', '=', target.id)
+      .where('principal_id', '=', agentId)
+      .executeTakeFirst()) !== undefined;
+  if (!definition || !member || !isSuitable(definition, { kind: 'ask', team: null })) {
+    throw notFound();
+  }
+  const ownerId = await controllerOf(tx, target.id);
+  if (!ownerId) throw notFound();
+
+  const refuse = async (kind: 'ask_count' | 'ask_pair'): Promise<never> => {
+    await escalateLimit(db, {
+      workspaceId: c.workspaceId,
+      roomId: c.audienceRoomId,
+      ownerId: c.asker.ownerId,
+      subjectKind: c.asker.kind === 'task' ? 'task' : 'reply_request',
+      subjectId: c.asker.id,
+      commandKey: c.commandKey,
+      kind,
+    });
+    throw new KoinosError('limit_exceeded', `At most ${MAX_ASKS} asks, one open per agent`);
+  };
+  if (c.asker.askCount >= MAX_ASKS) return refuse('ask_count');
+  const open = await tx
+    .selectFrom('task')
+    .select('id')
+    .where('kind', '=', 'ask')
+    .where('created_by', '=', c.agentPrincipalId)
+    .where('assignee_principal_id', '=', agentId)
+    .where('status', 'not in', ['done', 'cancelled', 'failed'])
+    .executeTakeFirst();
+  if (open) return refuse('ask_pair');
+
+  await (
+    c.asker.kind === 'task'
+      ? tx
+          .updateTable('task')
+          .set({ ask_count: c.asker.askCount + 1 })
+          .where('id', '=', c.asker.id)
+      : tx
+          .updateTable('reply_request')
+          .set({ ask_count: c.asker.askCount + 1 })
+          .where('id', '=', c.asker.id)
+  ).execute();
+  let row;
+  try {
+    row = await tx
+      .insertInto('task')
+      .values({
+        workspace_id: c.workspaceId,
+        room_id: target.id,
+        requested_in_room_id: c.audienceRoomId,
+        output_room_id: target.id,
+        asked_from_task_id: c.asker.kind === 'task' ? c.asker.id : null,
+        asked_from_reply_request_id: c.asker.kind === 'request' ? c.asker.id : null,
+        depth: 0,
+        kind: 'ask',
+        title: c.input.question.slice(0, 80),
+        brief: c.input.question,
+        expected_result: 'An answer for release',
+        completion_requires: ['work'],
+        created_by: c.agentPrincipalId,
+        owner_principal_id: ownerId,
+        assignee_principal_id: agentId,
+        status: 'offered',
+        tool_grant: ['get'],
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+  } catch (err) {
+    // A concurrent ask of the same pair holds the unique index entry.
+    if (isUniqueViolation(err)) return refuse('ask_pair');
+    throw err;
+  }
+  await appendEvent(tx, {
+    workspaceId: c.workspaceId,
+    roomId: target.id,
+    kind: 'task.created',
+    subjectKind: 'task',
+    subjectId: row.id,
+    actorPrincipalId: c.agentPrincipalId,
+    realPrincipalId: c.agentPrincipalId,
+    payload: { taskId: row.id, kind: 'ask', parentTaskId: null, depth: 0 },
+  });
+  const settled = await offerTo(tx, row, {
+    principalId: c.agentPrincipalId,
+    realPrincipalId: c.agentPrincipalId,
+  });
+  const final = await tx
+    .selectFrom('task')
+    .select('status')
+    .where('id', '=', settled.id)
+    .executeTakeFirstOrThrow();
+  return {
+    status: 200,
+    body: { task_id: row.id, status: final.status as AskOutput['status'] },
+  };
 }
