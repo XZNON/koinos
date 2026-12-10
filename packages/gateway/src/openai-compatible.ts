@@ -10,6 +10,8 @@ export function prepareBody(
   body: Record<string, unknown>,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = { ...body };
+  // Routing fields are the route's, never the caller's: they could reach another model (INV-28).
+  for (const param of ['models', 'provider', 'route', 'transforms']) delete out[param];
   for (const param of route.drop_params) delete out[param];
   if (out.stream === true) {
     const existing =

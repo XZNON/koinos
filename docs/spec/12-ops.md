@@ -70,7 +70,7 @@ Files `ops/env/web.env`, `ops/env/worker.env`, `ops/env/postgres.env` and `ops/.
 | `KOINOS_FAKE_PROVIDER_URL`, `KOINOS_FAKE_PROVIDER_KEY` | web | tests and local acceptance only | key: yes | Used by `config/models.fake.yaml` |
 | `KOINOS_WORKSPACE_DAILY_CEILING_USD` | web | no | no | `5` |
 | `KOINOS_GLOBAL_DAILY_CEILING_USD` | web | no | no | `25` |
-| `KOINOS_RUN_BUDGET_USD` | web | no | no | `0.50` |
+| `KOINOS_RUN_BUDGET_USD` | web, worker | no | no | `0.50` |
 | `KOINOS_KILL_SWITCH` | web | no | no | `false`; `true` refuses every model call with reason "model access off" |
 | `FORGE_APP_ID` | web | for Forge | no | `ari:cloud:ecosystem::app/<uuid>`; unset → `/forge/*` and FIT auth return 404 |
 | `FORGE_JWKS_URL` | web | no | no | `https://forge.cdn.prod.atlassian-dev.net/.well-known/jwks.json` |
