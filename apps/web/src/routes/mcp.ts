@@ -9,7 +9,10 @@ import { envelope } from '../errors.js';
  * missing, unknown, revoked or ended token is 401 before any JSON-RPC handling (INV-01, INV-30).
  * Registered outside `/api/v1`: no cookie, CSRF or per-principal limiter applies.
  */
-export function mcpRoutes(app: FastifyInstance, deps: { db: Db; connectors?: ConnectorRegistry }): void {
+export function mcpRoutes(
+  app: FastifyInstance,
+  deps: { db: Db; connectors?: ConnectorRegistry },
+): void {
   const limiter = new RunRateLimiter();
   app.post('/mcp', async (req, reply) => {
     const auth = await authenticateBearer(deps.db, req.headers.authorization);

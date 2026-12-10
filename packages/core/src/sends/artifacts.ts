@@ -20,7 +20,12 @@ import {
 } from './effective-sources.js';
 import { assertController, lockRoomGeneration } from './guards.js';
 import { placeSourceHolds } from './holds.js';
-import { assertRunGeneration, authorizeRunRoom, loadRunManifest, type RunWrite } from './run-guards.js';
+import {
+  assertRunGeneration,
+  authorizeRunRoom,
+  loadRunManifest,
+  type RunWrite,
+} from './run-guards.js';
 import { authorizeArtifact, loadArtifactRoom } from './load.js';
 
 export const CREATE_ARTIFACT_ROUTE_ID = 'POST /rooms/:id/artifacts';

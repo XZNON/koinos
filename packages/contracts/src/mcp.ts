@@ -64,7 +64,10 @@ export const ProposeSendInput = z
   .object({
     artifact_id: z.string().uuid(),
     issue_key: IssueKey,
-    audience: z.object({ issue: z.literal(true) }).strict().optional(),
+    audience: z
+      .object({ issue: z.literal(true) })
+      .strict()
+      .optional(),
   })
   .strict();
 export type ProposeSendInput = z.infer<typeof ProposeSendInput>;
