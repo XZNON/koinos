@@ -82,8 +82,6 @@ export function gatewayRoutes(
     });
     const stream = Readable.fromWeb(upstream.body as import('node:stream/web').ReadableStream);
 
-
-
     stream.on('error', () => reply.raw.destroy());
     // A client that goes away cancels the provider stream, which settles the reservation.
     reply.raw.on('close', () => stream.destroy());

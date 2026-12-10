@@ -31,3 +31,5 @@ Forge (S3a): `src/auth/fit.ts` verifies a Forge Invocation Token with `jose`; `s
 S3c: `POST /account-links` (FIT only; a cookie is 401) and `GET /jira/issues/:key` (`either`: FIT reads under the viewer's user token, a cookie gets `available: false`; no connector or installation is 422, a Jira failure is 503, a hidden issue is 404). `buildServer({ connectors })` takes the registry built in `main.ts`; the default is empty (C-4). Account-link accept goes through `/invitations/accept` (kind dispatch in core).
 
 People (S2b): `POST|GET /invitations`, `DELETE /invitations/:id` (member and `password_reset`; `link` only in the 201), `GET /home`, `GET /notifications`, `POST /notifications/:id/open`. CLI `reset-link --workspace <id> --email <e>` prints `<KOINOS_PUBLIC_URL>/reset#<token>` (1 h) once.
+
+Spend (S4a): `/gateway/v1/chat/completions` reserves against `spend_day` and the run budget before the provider and settles after (`KOINOS_WORKSPACE_DAILY_CEILING_USD`, `KOINOS_GLOBAL_DAILY_CEILING_USD`, `KOINOS_RUN_BUDGET_USD`, `KOINOS_KILL_SWITCH`). Boot releases the current day's reservations. CLI `spend set --scope <global|ws:<id>> --usd <n>` sets today's ceiling.

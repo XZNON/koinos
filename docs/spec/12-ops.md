@@ -65,7 +65,7 @@ Files `ops/env/web.env`, `ops/env/worker.env`, `ops/env/postgres.env` and `ops/.
 | `KOINOS_PUBLIC_URL` | web | yes | no | `https://<domain>`; also the Forge remote base URL |
 | `KOINOS_COOKIE_SECURE` | web | no | no | `true`; `false` only in `pnpm dev` |
 | `KOINOS_MODELS_CONFIG` | web, worker | no | no | `/app/config/models.yaml` |
-| `SUBQ_API_KEY`, `OPENROUTER_API_KEY` | web | one per route in use | yes | Boot fails if a configured route's provider has no key |
+| `SUBQ_API_KEY`, `OPENROUTER_API_KEY` | web | one per route in use | yes | Boot fails if a route in use (`turns.default`, agent `model_route`s, System One primaries) has a provider without a key |
 | `SUBQ_BASE_URL`, `OPENROUTER_BASE_URL` | web | no | no | `https://api.subq.ai/v1`, `https://openrouter.ai/api/v1` |
 | `KOINOS_FAKE_PROVIDER_URL`, `KOINOS_FAKE_PROVIDER_KEY` | web | tests and local acceptance only | key: yes | Used by `config/models.fake.yaml` |
 | `KOINOS_WORKSPACE_DAILY_CEILING_USD` | web | no | no | `5` |

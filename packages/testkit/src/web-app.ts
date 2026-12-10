@@ -31,7 +31,11 @@ export async function startWebApp(
   options: {
     models?: ModelsConfig;
     logStream?: NodeJS.WritableStream;
-    spend?: { workspaceCeilingMicrousd: number; globalCeilingMicrousd: number; killSwitch: boolean };
+    spend?: {
+      workspaceCeilingMicrousd: number;
+      globalCeilingMicrousd: number;
+      killSwitch: boolean;
+    };
   } = {},
 ): Promise<WebApp> {
   const app = await buildServer({

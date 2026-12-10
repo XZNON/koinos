@@ -39,12 +39,12 @@ async function withApp(
 ): Promise<void> {
   const t = await createTestDb();
   const logs: string[] = [];
-  let env: Env | undefined;
+  const ref: { env?: Env } = {};
   const provider = await startFakeProvider({
     answers: ['alpha beta gamma'],
     ...providerOptions,
     onRequest: async () => {
-      if (env && onRequest) await onRequest(env);
+      if (ref.env && onRequest) await onRequest(ref.env);
     },
   });
   const web = await startWebApp(t, {
@@ -57,12 +57,14 @@ async function withApp(
       },
     }),
   });
-  env = { t, web, provider, logs };
+  const env: Env = { t, web, provider, logs };
+  ref.env = env;
   try {
     await fn(env);
   } finally {
     await provider.close();
-    await web.close();
+    // After a client abort Node keeps an unused keep-alive socket that stalls close(); do not wait for it.
+    await Promise.race([web.close(), new Promise((r) => setTimeout(r, 1500))]);
     await t.destroy();
   }
 }

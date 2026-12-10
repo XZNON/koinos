@@ -46,6 +46,13 @@ describe('INV-28 provider names', () => {
     ).toEqual(['no-restricted-syntax']);
   });
 
+  it('INV-28 the openrouter literal is allowed only in packages/gateway', async () => {
+    expect(await lint('packages/gateway/src/y.ts', "export const p = 'openrouter';\n")).toEqual([]);
+    expect(await lint('packages/core/src/y.ts', "export const p = 'openrouter';\n")).toEqual([
+      'no-restricted-syntax',
+    ]);
+  });
+
   it('INV-28 the same literal in packages/gateway is allowed', async () => {
     expect(await lint('packages/gateway/src/x.ts', "export const p = 'subq';\n")).toEqual([]);
     expect(await lint('packages/gateway/test/x.test.ts', "export const p = 'savant';\n")).toEqual(
