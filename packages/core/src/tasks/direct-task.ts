@@ -36,7 +36,14 @@ export async function bridgeDirectTask(
     async (tx) => {
       const run = await tx
         .selectFrom('run')
-        .select(['state', 'token_revoked_at', 'read_only', 'task_id', 'room_id', 'control_generation'])
+        .select([
+          'state',
+          'token_revoked_at',
+          'read_only',
+          'task_id',
+          'room_id',
+          'control_generation',
+        ])
         .where('id', '=', auth.runId)
         .forUpdate()
         .executeTakeFirst();

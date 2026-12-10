@@ -35,9 +35,9 @@ describe('statusLabel', () => {
     expect(statusLabel('waiting', { kind: 'input', onPrincipalId: null, messageId: null })).toBe(
       'Waiting for input',
     );
-    expect(statusLabel('waiting', { kind: 'dependency', onPrincipalId: null, messageId: null })).toBe(
-      'Waiting for a dependency',
-    );
+    expect(
+      statusLabel('waiting', { kind: 'dependency', onPrincipalId: null, messageId: null }),
+    ).toBe('Waiting for a dependency');
   });
 });
 
@@ -63,7 +63,12 @@ describe('waitingBanner', () => {
   it('shows only for waiting tasks', () => {
     expect(waitingBanner(task({ status: 'active' }))).toBeNull();
     expect(
-      waitingBanner(task({ status: 'waiting', waiting: { kind: 'input', onPrincipalId: 'p1', messageId: null } })),
+      waitingBanner(
+        task({
+          status: 'waiting',
+          waiting: { kind: 'input', onPrincipalId: 'p1', messageId: null },
+        }),
+      ),
     ).toBe('Waiting for an answer');
   });
   it('counts the dependencies that are still open', () => {

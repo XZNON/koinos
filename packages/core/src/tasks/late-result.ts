@@ -59,7 +59,13 @@ export async function recordBridgeLateResult(
   const run = await db
     .selectFrom('run as r')
     .innerJoin('task as t', 't.id', 'r.task_id')
-    .select(['r.workspace_id', 'r.agent_principal_id', 'r.attempt_no', 't.id as task_id', 't.room_id'])
+    .select([
+      'r.workspace_id',
+      'r.agent_principal_id',
+      'r.attempt_no',
+      't.id as task_id',
+      't.room_id',
+    ])
     .where('r.id', '=', input.runId)
     .executeTakeFirst();
   if (!run || run.attempt_no === null) return;

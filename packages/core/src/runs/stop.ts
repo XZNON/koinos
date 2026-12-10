@@ -7,7 +7,7 @@ import { KoinosError } from '../errors.js';
 import { authorizeRoom } from '../places/rooms.js';
 import { controllerOf } from '../sends/guards.js';
 import { requestAttemptStop } from '../tasks/attempt-stop.js';
-import { taskController, type TaskRow } from '../tasks/guard.js';
+import { taskController } from '../tasks/guard.js';
 import { endRunInTx } from './end.js';
 
 const LIVE_PROCESS = ['starting', 'running', 'paused_provider'];
@@ -29,12 +29,15 @@ async function assertMayStopRun(db: Db | Tx, actor: Actor, runId: string): Promi
   await authorizeRoom(db, actor, run.room_id, 'room.read');
   if ((await controllerOf(db, run.room_id)) === actor.principalId) return;
   if (run.task_id) {
-    const task = (await db
+    const task = await db
       .selectFrom('task')
       .selectAll()
       .where('id', '=', run.task_id)
-      .executeTakeFirst()) as TaskRow | undefined;
-    if (task && (taskController(task) === actor.principalId || task.owner_principal_id === actor.principalId)) {
+      .executeTakeFirst();
+    if (
+      task &&
+      (taskController(task) === actor.principalId || task.owner_principal_id === actor.principalId)
+    ) {
       return;
     }
   }

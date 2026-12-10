@@ -157,7 +157,12 @@ export async function attemptDtos(db: Reader, taskId: string): Promise<AttemptDt
       .filter((e) => (e.payload as { attemptNo?: number }).attemptNo === a.attempt_no)
       .map((e) => {
         const p = e.payload as { source: 'bridge' | 'supervisor'; tool?: string; text: string };
-        return { at: e.created_at.toISOString(), source: p.source, tool: p.tool ?? null, text: p.text };
+        return {
+          at: e.created_at.toISOString(),
+          source: p.source,
+          tool: p.tool ?? null,
+          text: p.text,
+        };
       }),
   }));
 }
