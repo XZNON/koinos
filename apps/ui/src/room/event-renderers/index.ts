@@ -7,7 +7,12 @@ export interface EventLine {
   to?: string;
 }
 
-export type EventRenderer = (event: EventDto, roomId: string) => EventLine | null;
+/** `names` are the display names the viewer may read (room members), by principal id. */
+export type EventRenderer = (
+  event: EventDto,
+  roomId: string,
+  names?: ReadonlyMap<string, string>,
+) => EventLine | null;
 
 const text = (event: EventDto, key: string): string | null => {
   const value = event.payload[key];
@@ -115,11 +120,21 @@ export const EVENT_RENDERERS: Readonly<Record<string, EventRenderer>> = {
   }),
   // Ids and states only: no names in the payload, so the line says what happened, not to whom.
   'handoff.offered': () => ({ text: 'Control was offered', to: '/home' }),
-  'handoff.state_changed': (event) => {
+  'handoff.state_changed': (event, _roomId, names) => {
     const to = text(event, 'to');
+    if (to === 'accepted') {
+      // A full transfer: name the new lead when the viewer can read the name, else say only that control changed.
+      const who = names?.get(text(event, 'toPrincipalId') ?? '');
+      if (!who) return { text: 'Control changed' };
+      return {
+        text:
+          text(event, 'targetKind') === 'task'
+            ? `${who} now owns a task`
+            : `${who} now leads this room`,
+      };
+    }
     const lines: Record<string, string> = {
       active: 'A control lease started',
-      accepted: 'Ownership was transferred; pending sends need a fresh approval',
       pending_checkpoint: 'A transfer waits for running work',
       returned: 'Control was returned',
       revoked: 'Control was taken back',
@@ -136,6 +151,10 @@ export const EVENT_RENDERERS: Readonly<Record<string, EventRenderer>> = {
 };
 
 /** The inline line for an event, or null when its kind has no renderer. */
-export function renderEvent(event: EventDto, roomId: string): EventLine | null {
-  return EVENT_RENDERERS[event.kind]?.(event, roomId) ?? null;
+export function renderEvent(
+  event: EventDto,
+  roomId: string,
+  names?: ReadonlyMap<string, string>,
+): EventLine | null {
+  return EVENT_RENDERERS[event.kind]?.(event, roomId, names) ?? null;
 }

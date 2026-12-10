@@ -5,6 +5,20 @@ import { EVENT_RENDERERS, renderEvent } from './index.js';
 const event = (kind: string, payload: Record<string, unknown> = {}): EventDto =>
   ({ seq: 1, kind, subjectKind: 'action', subjectId: 'a1', payload }) as unknown as EventDto;
 
+describe('handoff.state_changed accepted (10 §4.5)', () => {
+  const accepted = (targetKind: string) =>
+    event('handoff.state_changed', { to: 'accepted', targetKind, toPrincipalId: 'p1' });
+  it('names the new lead when the viewer can read the name', () => {
+    const names = new Map([['p1', 'Casey']]);
+    expect(renderEvent(accepted('room'), 'r1', names)?.text).toBe('Casey now leads this room');
+    expect(renderEvent(accepted('task'), 'r1', names)?.text).toBe('Casey now owns a task');
+  });
+  it('says only "Control changed" when the name is not readable', () => {
+    expect(renderEvent(accepted('room'), 'r1', new Map())?.text).toBe('Control changed');
+    expect(renderEvent(accepted('room'), 'r1')?.text).toBe('Control changed');
+  });
+});
+
 describe('renderEvent', () => {
   it('has a renderer for the send events and links to the draft', () => {
     expect(Object.keys(EVENT_RENDERERS)).toEqual(

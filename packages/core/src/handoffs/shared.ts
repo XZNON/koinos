@@ -120,7 +120,15 @@ export async function closeHandoff(
     subjectKind: 'handoff',
     subjectId: h.id,
     ...by,
-    payload: { handoffId: h.id, from: h.state, to },
+    payload: {
+      handoffId: h.id,
+      from: h.state,
+      to,
+      // Ids only: the feed line resolves names the viewer may read (10 §4.5).
+      targetKind: target.kind,
+      kind: h.kind,
+      toPrincipalId: h.to_principal_id,
+    },
   });
   if (h.state === 'offered') {
     await tx
