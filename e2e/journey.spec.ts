@@ -148,6 +148,24 @@ test('3 mentions: Asha and then Ben mention the room master; both answers attach
 });
 
 test('4 ask: the Frontend master asks Backend, Ben releases, Frontend sees it; Why? names the unreadable request', async () => {
+  // Asha holds a full House grant, which cannot be limited to "ask only": the admin (Asha) first makes
+  // her own grant explicit, then Backend's lead (Ben) gives her ask-only access to Backend (INV-04).
+  await page.goto('/admin?tab=houses');
+  await page.getByTestId('admin-house').getByRole('link', { name: 'Checkout' }).click();
+  await page.getByLabel('Person').selectOption({ label: `Asha ${run}` });
+  await page.getByLabel('Level').selectOption('explicit');
+  await page.getByLabel('House admin').check();
+  await page.getByRole('button', { name: 'Set grant' }).click();
+  await expect(
+    page.getByTestId('grant-row').filter({ hasText: `Asha ${run} · Explicit` }),
+  ).toBeVisible();
+  await asPersona('Ben · Simulated');
+  await page.goto(`/rooms/${backend}?panel=members`);
+  await page.getByLabel('Add member').selectOption({ label: `Asha ${run}` });
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByLabel(`Access for Asha ${run}`).selectOption('ask_only');
+  await expect(page.getByLabel(`Access for Asha ${run}`)).toHaveValue('ask_only');
+  await asPersona(ME);
   await page.goto(`/rooms/${frontend}`);
   await say(`@Frontend master ask Backend about retries [fake:j-ask=${backend}]`);
   await asPersona('Ben · Simulated');
@@ -163,4 +181,83 @@ test('4 ask: the Frontend master asks Backend, Ben releases, Frontend sees it; W
   await expect(page.getByRole('region', { name: 'Why this answer' })).toContainText(
     '1 request could not be read here',
   );
+});
+
+let buildTask = '';
+let draftUrl = '';
+
+test('5 dependency: the verify child waits for Build 42; Ben completes it; the QA finding shows in Frontend', async () => {
+  // The QA agent's id comes from the QA room's member list (the model never invents ids).
+  const qa = await roomId('QA');
+  const detail = await page.request.get(`/api/v1/rooms/${qa}`);
+  const members = (
+    (await detail.json()) as {
+      members: Array<{ principal: { id: string; displayName: string } }>;
+    }
+  ).members;
+  const qaAgent = members.find((m) => m.principal.displayName === 'QA agent')?.principal.id ?? '';
+  expect(qaAgent).not.toBe('');
+
+  buildTask = await newTask(`Build 42 ${run}`, 'work', 'Ben');
+  await page.goto(`/rooms/${frontend}`);
+  await say(`@Frontend master verify build 42 [fake:j-verify=${qaAgent}:${buildTask}]`);
+  await page.goto(`/rooms/${frontend}?panel=tasks`);
+  const child = page.getByTestId('task-card').filter({ hasText: 'Verify build 42' });
+  await expect(child).toBeVisible({ timeout: 120_000 });
+  await child.getByRole('link', { name: 'Verify build 42' }).click();
+  await expect(page.getByTestId('task-status')).toContainText('Waiting');
+
+  await asPersona('Ben · Simulated');
+  await page.goto(`/tasks/${buildTask}`);
+  await page.getByRole('button', { name: 'Accept', exact: true }).click();
+  await page.getByLabel('Summary').fill('Build 42 is deployed');
+  await page.getByRole('button', { name: 'Report result' }).click();
+  await expect(page.getByTestId('task-status')).toContainText('Done');
+  await asPersona(ME);
+  await page.goto(`/rooms/${frontend}`);
+  await expect(
+    page.getByTestId('timeline-event').filter({ hasText: 'The submit button is hidden on mobile' }),
+  ).toBeVisible({ timeout: 180_000 });
+});
+
+test('6 hold: the agent revises the draft; Ben places an editing hold; the card says Paused by Ben', async () => {
+  await page.goto(`/rooms/${frontend}?panel=drafts`);
+  await page.getByLabel('Draft title').fill('Status update');
+  await page.getByLabel('Draft text').fill('Checkout status.');
+  await page.getByRole('button', { name: 'Create draft' }).click();
+  await expect(page.getByRole('heading', { name: 'Status update' })).toBeVisible();
+  draftUrl = page.url();
+  const artifact = /\/artifacts\/([0-9a-f-]{36})/.exec(draftUrl)?.[1] ?? '';
+  await page.getByLabel('Jira issue').fill('CKO-1');
+  await page.getByRole('button', { name: 'Propose send' }).click();
+  await expect(page.getByTestId('send-card')).toContainText('Proposed');
+
+  await page.goto(`/rooms/${frontend}`);
+  await say(`@Frontend master revise the draft [fake:j-draft=${artifact}]`);
+  await page.goto(draftUrl);
+  await expect(
+    page.getByText('Checkout retries failed payment calls at most 3 times.'),
+  ).toBeVisible({ timeout: 120_000 });
+
+  await asPersona('Ben · Simulated');
+  await page.goto(draftUrl);
+  await page.getByRole('button', { name: 'Place hold' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Place hold' });
+  await dialog.getByLabel('Reason').fill('editing');
+  await dialog.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByTestId('hold-row').filter({ hasText: 'Paused by Ben' })).toContainText(
+    'editing',
+  );
+  await asPersona(ME);
+});
+
+test('7 decision: Ben approves the retry rule v2; the draft is Stale with a stale hold', async () => {
+  await asPersona('Ben · Simulated');
+  await page.goto(`/rooms/${backend}?panel=decisions`);
+  await page.getByRole('button', { name: 'Approve' }).first().click();
+  await expect(page.getByTestId('decision-head')).toContainText('v2');
+  await asPersona(ME);
+  await page.goto(draftUrl);
+  await expect(page.getByTestId('stale-badge')).toBeVisible();
+  await expect(page.getByTestId('hold-row').filter({ hasText: /stale/i })).toBeVisible();
 });
