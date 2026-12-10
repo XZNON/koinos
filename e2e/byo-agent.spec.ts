@@ -29,7 +29,12 @@ async function mcp(token: string, name: string, args: Record<string, unknown>) {
     }),
   });
   const text = await res.text();
-  return { status: res.status, body: text ? (JSON.parse(text) as Record<string, any>) : {} };
+  return {
+    status: res.status,
+    body: text
+      ? (JSON.parse(text) as { result?: { structuredContent?: { attempt_no?: number } } })
+      : {},
+  };
 }
 
 test('byo agent: create a token, the agent claims a task, the page shows it active, revoke gives 401', async ({
