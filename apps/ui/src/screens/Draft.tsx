@@ -9,6 +9,7 @@ import { StaleBadge } from '../decisions/StaleBadge.js';
 import { attribute } from '../lib/attribution.js';
 import { isController } from '../sends/controller.js';
 import { SendCard } from '../sends/SendCard.js';
+import { PageSubjectNote } from '../judgments/SubjectNote.js';
 import { NotFound } from './NotFound.js';
 
 function Editor({ artifact }: { artifact: ArtifactDto }) {
@@ -70,6 +71,11 @@ function Editor({ artifact }: { artifact: ArtifactDto }) {
           {artifact.revision.runId ? ' · written by an agent run' : ''}
         </p>
         {artifact.revision.stale && <StaleBadge basis={artifact.revision.staleBasis} />}
+        <PageSubjectNote
+          roomId={artifact.roomId}
+          kind="artifact_revision"
+          subjectId={artifact.revision.id}
+        />
       </header>
       <label className="flex flex-col gap-1 text-sm">
         Draft (Markdown)

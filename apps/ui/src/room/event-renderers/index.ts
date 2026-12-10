@@ -76,6 +76,9 @@ export const EVENT_RENDERERS: Readonly<Record<string, EventRenderer>> = {
     text: 'A decision proposal was withdrawn',
     to: `/rooms/${roomId}?panel=decisions`,
   }),
+  // S12: judgments attach to their subject as a note or chip, never to the timeline.
+  'judgment.decided': () => null,
+  'judgment.dismissed': () => null,
   'hold.placed': (event) => ({
     text: 'A send was put on hold',
     to: `/actions/${text(event, 'actionId') ?? ''}`,
