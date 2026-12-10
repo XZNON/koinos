@@ -38,6 +38,34 @@ export async function lockAsker(tx: Tx, workspaceId: string, publicationId: stri
 }
 
 /**
+ * The cancel and fail commands of an ask task take the asker first too (ruling 12 on #45): the
+ * asker is found by an unlocked read of the ask task and locked before the ask task itself, the
+ * order `release` and `reject` use. A task that is not an ask locks nothing here.
+ */
+export async function lockAskerOfAsk(
+  tx: Tx,
+  workspaceId: string,
+  askTaskId: string,
+): Promise<void> {
+  const ask = await tx
+    .selectFrom('task')
+    .select(['kind', 'asked_from_task_id', 'asked_from_reply_request_id'])
+    .where('id', '=', askTaskId)
+    .where('workspace_id', '=', workspaceId)
+    .executeTakeFirst();
+  if (ask?.kind !== 'ask') return;
+  if (ask.asked_from_task_id) await lockTask(tx, workspaceId, ask.asked_from_task_id);
+  if (ask.asked_from_reply_request_id) {
+    await tx
+      .selectFrom('reply_request')
+      .select('id')
+      .where('id', '=', ask.asked_from_reply_request_id)
+      .forUpdate()
+      .execute();
+  }
+}
+
+/**
  * Wakes the asker of an ask task (R4, ruling 7 on #45) when its answer is decided. A task asker
  * that waits (`dependency`) and has nothing else open gets a new run on its current attempt; a
  * reply-request asker gets a new reply request for the original message. Locks are already held

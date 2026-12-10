@@ -15,6 +15,7 @@ export {
 export { getPublicationDto, listPublications, publicationDtos } from './read.js';
 export {
   lockAsker,
+  lockAskerOfAsk,
   onAskEndedUnanswered,
   onPublicationDecided,
   type DecidedPublication,

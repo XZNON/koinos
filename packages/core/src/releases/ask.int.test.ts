@@ -5,7 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkNotificationOpen } from '../authz/ops/notifications.js';
 import { createAttemptRun } from '../runs/create.js';
 import { lockRoom } from '../sends/locks.js';
+import { lockAsker } from './asker-wake.js';
 import { lockTask } from '../tasks/guard.js';
+import { approveRevisionCommand, proposeDecisionCommand } from '../decisions/index.js';
 import { appendEvent } from '../feed/append.js';
 import { postMessageCommand } from '../chat/messages.js';
 import { bridgeGet } from '../runs/bridge.js';
@@ -269,17 +271,53 @@ describe('INV-05 a pending answer reaches nothing of the asking room', () => {
     ).rejects.toMatchObject({ code: 'not_found' });
   });
 
-  it('an answer that cites only house-scope decisions still waits as pending', async () => {
+  it('an answer that cites only a house-scope decision, declared and via the run manifest, is stored with that citation and still waits as pending', async () => {
     const r = await askRooms(t.db);
+    const rev = (
+      await proposeDecisionCommand(t.db, r.proposer.actor, r.backendId, {
+        commandKey: key(),
+        key: 'page-size',
+        value: '50 per page',
+        rationale: '',
+        releaseScope: 'house',
+        sourceMessageIds: [],
+        expectedHeadRevNo: 0,
+      })
+    ).body;
+    await approveRevisionCommand(t.db, r.authority.actor, rev.id, {
+      commandKey: key(),
+      expectedHeadRevNo: 0,
+    });
     const asker = await attemptRun(r);
     const out = await ask(asker.auth, r);
-    const { publicationId } = await answer(out.task_id, 'Per the house rule, 50 per page.');
+    const run = await t.db
+      .selectFrom('run')
+      .select('id')
+      .where('task_id', '=', out.task_id)
+      .executeTakeFirstOrThrow();
+    const auth = await authOf(run.id);
+    const manifest = await t.db
+      .selectFrom('manifest')
+      .select('decision_revision_ids')
+      .where('run_id', '=', run.id)
+      .executeTakeFirstOrThrow();
+    expect(manifest.decision_revision_ids).toContain(rev.id);
+    const { publicationId } = await answer(
+      out.task_id,
+      'Per the house rule, 50 per page.',
+      [rev.id],
+      auth,
+    );
     const pub = await t.db
       .selectFrom('publication')
-      .select(['state', 'released_at'])
+      .select(['state', 'released_at', 'cited_decision_revision_ids'])
       .where('id', '=', publicationId)
       .executeTakeFirstOrThrow();
-    expect(pub).toEqual({ state: 'pending', released_at: null });
+    expect(pub).toEqual({
+      state: 'pending',
+      released_at: null,
+      cited_decision_revision_ids: [rev.id],
+    });
   });
 });
 
@@ -561,13 +599,88 @@ describe('release and reject wake the asker (R4)', () => {
       .where('id', '=', first.publicationId)
       .executeTakeFirstOrThrow();
     expect(old).toEqual({ state: 'superseded', superseded_by: second.id });
-    // The re-release did not wake the asker a second time.
-    const woken = await t.db
+  });
+
+  it('a superseding re-release does not wake the asker again: the waiting task and the run count stay exactly as they were', async () => {
+    const r = await askRooms(t.db);
+    const asker = await attemptRun(r);
+    const out = await ask(asker.auth, r);
+    const first = await answer(out.task_id);
+    await release(r, first.publicationId);
+    // The woken asker waits again with nothing open: only the guard stops a second wake.
+    await t.db
+      .updateTable('task')
+      .set({ status: 'waiting', waiting_kind: 'dependency' })
+      .where('id', '=', asker.taskId)
+      .execute();
+    const runsBefore = await t.db
       .selectFrom('run')
       .select('id')
       .where('task_id', '=', asker.taskId)
       .execute();
-    expect(woken.length).toBeLessThanOrEqual(2);
+    await t.db
+      .updateTable('publication')
+      .set({ state: 'source_updated' })
+      .where('id', '=', first.publicationId)
+      .execute();
+    const { requestReleaseCommand } = await import('./request.js');
+    const second = (
+      await requestReleaseCommand(t.db, r.authority.actor, r.backendId, {
+        commandKey: key(),
+        audienceRoomId: r.frontendId,
+        taskId: out.task_id,
+        body: 'Fresh answer.',
+        citedDecisionRevisionIds: [],
+      })
+    ).body;
+    await release(r, second.id, 'Fresh answer.');
+    const task = await t.db
+      .selectFrom('task')
+      .select('status')
+      .where('id', '=', asker.taskId)
+      .executeTakeFirstOrThrow();
+    expect(task.status).toBe('waiting');
+    const runsAfter = await t.db
+      .selectFrom('run')
+      .select('id')
+      .where('task_id', '=', asker.taskId)
+      .execute();
+    expect(runsAfter).toHaveLength(runsBefore.length);
+  });
+
+  it('a superseding re-release for a reply-request asker creates no further reply request', async () => {
+    const r = await askRooms(t.db);
+    const run = await replyRun(r);
+    const out = await ask(run.auth, r);
+    await endRun(t.db, { runId: run.runId, outcome: 'completed' });
+    const first = await answer(out.task_id);
+    await release(r, first.publicationId);
+    const count = async () =>
+      (
+        await t.db
+          .selectFrom('reply_request')
+          .select('id')
+          .where('message_id', '=', run.messageId)
+          .execute()
+      ).length;
+    expect(await count()).toBe(2);
+    await t.db
+      .updateTable('publication')
+      .set({ state: 'source_updated' })
+      .where('id', '=', first.publicationId)
+      .execute();
+    const { requestReleaseCommand } = await import('./request.js');
+    const second = (
+      await requestReleaseCommand(t.db, r.authority.actor, r.backendId, {
+        commandKey: key(),
+        audienceRoomId: r.frontendId,
+        taskId: out.task_id,
+        body: 'Fresh answer.',
+        citedDecisionRevisionIds: [],
+      })
+    ).body;
+    await release(r, second.id, 'Fresh answer.');
+    expect(await count()).toBe(2);
   });
 });
 
@@ -673,6 +786,41 @@ describe('races (deadlock-capable: A holds its first lock, B is proven blocked, 
       .where('publication_id', '=', publicationId)
       .execute();
     expect(messages).toHaveLength(1);
+  });
+
+  it('release of answer 1 vs cancel of a second ask of the same asker: cancel takes the asker before the ask task, so it waits for the release instead of deadlocking', async () => {
+    const r = await askRooms(t.db);
+    const asker = await attemptRun(r);
+    const first = await ask(asker.auth, r, 'First');
+    const { publicationId } = await answer(first.task_id);
+    const second = await ask(asker.auth, r, 'Second');
+    await endRun(t.db, { runId: asker.runId, outcome: 'completed' });
+    const { cancelTaskCommand } = await import('../tasks/commands.js');
+    const { releaseTx } = await import('./decide.js');
+    let cancel: Promise<unknown> | undefined;
+    await withTx(t.db, async (a) => {
+      // A (release): the asker task first, as release and reject always do.
+      await lockAsker(a, r.workspaceId, publicationId);
+      cancel = cancelTaskCommand(t.db, r.authority.actor, second.task_id, {
+        commandKey: key(),
+      }).catch((e: unknown) => e);
+      await waitUntilBlocked(t.db);
+      // A takes its next locks (rooms, publication) and commits while B waits.
+      await releaseTx(a, r.disclosureOwner.actor, publicationId, { body: ANSWER });
+    });
+    expect(await cancel).toMatchObject({ status: 200 });
+    const messages = await t.db
+      .selectFrom('message')
+      .select('id')
+      .where('publication_id', '=', publicationId)
+      .execute();
+    expect(messages).toHaveLength(1);
+    const ended = await t.db
+      .selectFrom('task')
+      .select('status')
+      .where('id', '=', second.task_id)
+      .executeTakeFirstOrThrow();
+    expect(ended.status).toBe('cancelled');
   });
 
   it('a reply-request asker P1 for an unanswered ask opens (subject is the asker request in its own room)', async () => {
