@@ -4,6 +4,7 @@ import { actionRoutes } from './actions.js';
 import { artifactRoutes } from './artifacts.js';
 import { authRoutes } from './auth.js';
 import { decisionRoutes } from './decisions.js';
+import { demoRoutes } from './demo.js';
 import { holdRoutes } from './holds.js';
 import { clearanceRoutes } from './clearance.js';
 import { publicationRoutes } from './publications.js';
@@ -52,6 +53,7 @@ export const API_ROUTES: readonly RouteRegistrar[] = [
   handoffRoutes,
   opsRoutes,
   runRoutes,
+  demoRoutes,
 ];
 
 export type { RouteDeps, RouteRegistrar } from './types.js';

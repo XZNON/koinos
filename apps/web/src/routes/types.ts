@@ -1,4 +1,4 @@
-import type { ConnectorRegistry } from '@koinos/core';
+import type { ConnectorRegistry, FaultStore } from '@koinos/core';
 import type { Db } from '@koinos/db';
 import type { TokenCache } from '../forge/token-cache.js';
 import type { PresenceStore } from '../presence/store.js';
@@ -18,6 +18,10 @@ export interface RouteDeps {
   tokenCache: TokenCache;
   /** The model kill switch (`KOINOS_KILL_SWITCH`), shown by `/ops/summary`. */
   killSwitch?: boolean;
+  /** `KOINOS_DEMO_MODE_ALLOWED` (INV-29). */
+  demoAllowed: boolean;
+  /** Armed demo faults of this process (DN-15). */
+  faults: FaultStore;
 }
 
 export type RouteRegistrar = (app: FastifyInstance, deps: RouteDeps) => void;

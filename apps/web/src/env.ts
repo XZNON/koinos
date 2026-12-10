@@ -29,6 +29,8 @@ const EnvSchema = z.object({
   KOINOS_GLOBAL_DAILY_CEILING_USD: Usd('25'),
   KOINOS_RUN_BUDGET_USD: Usd('0.50'),
   KOINOS_KILL_SWITCH: Boolish.default('false'),
+  // Demo mode (INV-29): personas, setup and faults answer 404 unless true.
+  KOINOS_DEMO_MODE_ALLOWED: Boolish.default('false'),
   // Unset: Forge is off, so every Bearer request and /forge/* answer 404 (12 §2).
   FORGE_APP_ID: z.string().min(1).optional(),
   FORGE_JWKS_URL: z
@@ -52,6 +54,8 @@ export interface WebEnv {
   runBudgetMicrousd: number;
   /** `KOINOS_KILL_SWITCH=true` refuses every model call (INV-28). */
   killSwitch: boolean;
+  /** `KOINOS_DEMO_MODE_ALLOWED=true` lets a workspace admin set up and use demo mode (INV-29). */
+  demoModeAllowed: boolean;
   forgeAppId: string | undefined;
   forgeJwksUrl: string;
 }
@@ -79,6 +83,7 @@ export function parseEnv(source: Record<string, string | undefined>): WebEnv {
     globalCeilingMicrousd: e.KOINOS_GLOBAL_DAILY_CEILING_USD,
     runBudgetMicrousd: e.KOINOS_RUN_BUDGET_USD,
     killSwitch: e.KOINOS_KILL_SWITCH,
+    demoModeAllowed: e.KOINOS_DEMO_MODE_ALLOWED,
     forgeAppId: e.FORGE_APP_ID,
     forgeJwksUrl: e.FORGE_JWKS_URL,
   };

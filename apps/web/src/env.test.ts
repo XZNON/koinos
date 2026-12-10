@@ -16,6 +16,11 @@ describe('parseEnv', () => {
     });
   });
 
+  it('KOINOS_DEMO_MODE_ALLOWED defaults to false and reads true', () => {
+    expect(parseEnv(valid).demoModeAllowed).toBe(false);
+    expect(parseEnv({ ...valid, KOINOS_DEMO_MODE_ALLOWED: 'true' }).demoModeAllowed).toBe(true);
+  });
+
   it('KOINOS_COOKIE_SECURE=false turns Secure off', () => {
     expect(parseEnv({ ...valid, KOINOS_COOKIE_SECURE: 'false' }).cookieSecure).toBe(false);
   });
