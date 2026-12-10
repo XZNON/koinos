@@ -94,13 +94,7 @@ export async function bridgeDirectTask(
       const who = { principalId: auth.agentPrincipalId, realPrincipalId: auth.agentPrincipalId };
       let task = await lockTask(tx, auth.workspaceId, input.task_id);
       if (input.action === 'stop') {
-        await requestAttemptStop(
-          tx,
-          auth.workspaceId,
-          task.id,
-          input.attempt_no ?? task.current_attempt_no,
-          who,
-        );
+        await requestAttemptStop(tx, auth.workspaceId, task.id, input.attempt_no ?? 0, who);
       } else {
         await restartTaskInTx(tx, task, who, input.direction);
       }

@@ -154,7 +154,11 @@ export const DirectTaskInput = z
     attempt_no: z.number().int().positive().optional(),
     direction: z.string().trim().min(1).max(2_000).optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => v.action !== 'stop' || v.attempt_no !== undefined, {
+    message: 'stop needs the attempt_no you saw',
+    path: ['attempt_no'],
+  });
 export type DirectTaskInput = z.infer<typeof DirectTaskInput>;
 
 export const DirectTaskOutput = z.object({

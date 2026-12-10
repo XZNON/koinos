@@ -1,4 +1,4 @@
-import { claimRun, createTaskCommand, postMessageCommand } from '@koinos/core';
+import { claimRun, createTaskCommand, endRun, postMessageCommand } from '@koinos/core';
 import { taskRoom, type TaskRoom } from '@koinos/testkit';
 import { createTestDb, startWebApp, type TestDb, type WebApp } from '@koinos/testkit/web-app';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -123,6 +123,32 @@ describe('direct_task (07, D18)', () => {
     expect(await row(task.id)).toMatchObject({ restart_count: 0 });
   });
 
+  it('07 the master saw attempt 1, it failed and restarted as 2: stop(1) is fenced and attempt 2 keeps running', async () => {
+    const task = await createTask();
+    const { runId } = await attemptToken(task.id);
+    await endRun(t.db, { runId, outcome: 'failed', error: 'nonzero_exit' });
+    expect(await row(task.id)).toMatchObject({ current_attempt_no: 2, status: 'active' });
+    const token = await masterToken();
+    expect(
+      errorOf(
+        await callTool(web.url, token, 'direct_task', {
+          task_id: task.id,
+          action: 'stop',
+          attempt_no: 1,
+        }),
+      ),
+    ).toBe('fenced');
+    expect((await attempts(task.id))[1]).toMatchObject({ attempt_no: 2, state: 'starting' });
+  });
+
+  it('stop without attempt_no is refused (validation_failed)', async () => {
+    const task = await createTask();
+    const token = await masterToken();
+    expect(
+      errorOf(await callTool(web.url, token, 'direct_task', { task_id: task.id, action: 'stop' })),
+    ).toBe('validation_failed');
+  });
+
   it('a stale attempt_no is fenced; restart of an active task is conflict', async () => {
     const task = await createTask();
     const token = await masterToken();
@@ -151,7 +177,13 @@ describe('direct_task (07, D18)', () => {
       .where('id', '=', r.roomId)
       .execute();
     expect(
-      errorOf(await callTool(web.url, token, 'direct_task', { task_id: task.id, action: 'stop' })),
+      errorOf(
+        await callTool(web.url, token, 'direct_task', {
+          task_id: task.id,
+          action: 'stop',
+          attempt_no: 1,
+        }),
+      ),
     ).toBe('stale_generation');
     expect((await attempts(task.id))[0]?.state).toBe('starting');
   });
@@ -160,7 +192,13 @@ describe('direct_task (07, D18)', () => {
     const task = await createTask();
     const { token } = await attemptToken(task.id);
     expect(
-      errorOf(await callTool(web.url, token, 'direct_task', { task_id: task.id, action: 'stop' })),
+      errorOf(
+        await callTool(web.url, token, 'direct_task', {
+          task_id: task.id,
+          action: 'stop',
+          attempt_no: 1,
+        }),
+      ),
     ).toBe('forbidden');
   });
 });

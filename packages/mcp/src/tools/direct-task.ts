@@ -11,7 +11,10 @@ export const directTaskTool: Tool = {
     properties: {
       task_id: { type: 'string', format: 'uuid' },
       action: { type: 'string', enum: ['stop', 'restart'] },
-      attempt_no: { type: 'integer', description: 'stop: the attempt to stop (default current)' },
+      attempt_no: {
+        type: 'integer',
+        description: 'stop: required, the attempt you saw; a newer attempt is fenced',
+      },
       direction: { type: 'string', description: 'restart: guidance for the next attempt' },
     },
     required: ['task_id', 'action'],
