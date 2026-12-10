@@ -19,7 +19,7 @@ Read-only at run start (Q3 on #36): `reply_request.read_only` is fixed at mentio
 - Each R1/R2 activation inserts one `reply_request` (`queued`, `read_only` = author is not the room's current controller, INV-10; `requested_by` = actor) and stores the agents in `message.addressed_ids`.
 - Queue per `(room_id, agent_principal_id)` in `created_at` order, one `running` at a time (`reply_request_running_uq`). A `run` (`queued`) and a `run.start` job are created for a request only when no other request of that pair is `queued` or `running`; when a request reaches a terminal state, the same transaction creates the run and job for the next `queued` one.
 - R4 for an `ask` released to a reply-request asker: a new `reply_request` for the asking agent on the original message, `ask_count` copied, `read_only` copied.
-- A transfer in `pending_checkpoint` freezes new runs in its target (05): activations are recorded as `queued` and start after the handoff settles.
+- A transfer in `pending_checkpoint` freezes new runs in its target (05): activations are recorded as `queued` and start after the handoff settles. Only new attempts and new reply runs in the target wait: runs on an already-live attempt continue, so the transfer can reach its checkpoint. Settle, decline, cancel and expiry start what waited: queued reply requests, an unstarted `active` task, and each `recovering` task whose automatic restart is unused and whose last attempt `failed` (never after a person's stop). Explicit restarts are `409 conflict` meanwhile.
 
 ## 2. Context compilation (`core/compiler`, INV-05)
 

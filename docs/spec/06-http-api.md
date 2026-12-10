@@ -138,7 +138,7 @@ Tokens travel only in bodies, never in paths or query strings (log hygiene, V1-5
 | --- | --- | --- | --- | --- | --- | --- |
 | POST | /handoffs | either | `OfferHandoffBody {commandKey, kind: lease\|transfer, roomId?, taskId?, toPrincipalId, expectedGeneration, leaseMinutes? (≤240, default 30)}` | 201 `HandoffDto` | `forbidden` (owner), `stale_generation`, `conflict` (open handoff) | 31, 32 |
 | GET | /handoffs | either | `?mine` | Open handoffs to or from the actor | — | 31 |
-| GET | /handoffs/:id | either | — | `HandoffDto {kind, target, from, to, state, offerExpiresAt, leaseExpiresAt?}`; visible to grantor and recipient only | `not_found` | 31, 32 |
+| GET | /handoffs/:id | either | — | `HandoffDto {kind, target, from, to, state, offerExpiresAt, leaseExpiresAt?, waitingFor? {attempts[], dispatchingActionIds[]} (only in `pending_checkpoint`)}`; visible to grantor and recipient only | `not_found` | 31, 32 |
 | POST | /handoffs/:id/accept | either | `{commandKey, expectedGeneration}` | `HandoffDto`: lease `active`; transfer `accepted`, or 202 `pending_checkpoint` | `forbidden`, `stale_generation`, `conflict` | 31, 32 |
 | POST | /handoffs/:id/decline, /cancel, /return, /revoke | either | `{commandKey}` | `HandoffDto` | `forbidden`, `conflict` | 31 |
 
