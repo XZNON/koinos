@@ -484,6 +484,10 @@ describe('09 §3.5 Retry-After', () => {
       reqs: jira.requests.slice(-3),
       base: s.cache.getApiBaseUrl(x.r.installationId!),
       user: !!s.cache.getUser(x.r.installationId!, x.r.publisherAccountId),
+      state: (await row(x.action.id)).state,
+      t0,
+      runAt: next!.run_at.getTime(),
+      job: { s: next!.state, e: next!.last_error },
     });
     expect(next!.run_at.getTime(), diag).toBeGreaterThanOrEqual(t0 + 6_000);
     expect(next!.run_at.getTime()).toBeLessThan(t0 + 20_000);
