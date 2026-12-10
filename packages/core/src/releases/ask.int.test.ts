@@ -319,6 +319,55 @@ describe('INV-05 a pending answer reaches nothing of the asking room', () => {
       cited_decision_revision_ids: [rev.id],
     });
   });
+
+  it('an answer reported with declared cites [] still cites the house-scope decision the run manifest holds, and waits as pending', async () => {
+    const r = await askRooms(t.db);
+    const rev = (
+      await proposeDecisionCommand(t.db, r.proposer.actor, r.backendId, {
+        commandKey: key(),
+        key: 'page-size',
+        value: '50 per page',
+        rationale: '',
+        releaseScope: 'house',
+        sourceMessageIds: [],
+        expectedHeadRevNo: 0,
+      })
+    ).body;
+    await approveRevisionCommand(t.db, r.authority.actor, rev.id, {
+      commandKey: key(),
+      expectedHeadRevNo: 0,
+    });
+    const asker = await attemptRun(r);
+    const out = await ask(asker.auth, r);
+    const run = await t.db
+      .selectFrom('run')
+      .select('id')
+      .where('task_id', '=', out.task_id)
+      .executeTakeFirstOrThrow();
+    const auth = await authOf(run.id);
+    const manifest = await t.db
+      .selectFrom('manifest')
+      .select('decision_revision_ids')
+      .where('run_id', '=', run.id)
+      .executeTakeFirstOrThrow();
+    expect(manifest.decision_revision_ids).toContain(rev.id);
+    const { publicationId } = await answer(
+      out.task_id,
+      'Per the house rule, 50 per page.',
+      [],
+      auth,
+    );
+    const pub = await t.db
+      .selectFrom('publication')
+      .select(['state', 'released_at', 'cited_decision_revision_ids'])
+      .where('id', '=', publicationId)
+      .executeTakeFirstOrThrow();
+    expect(pub).toEqual({
+      state: 'pending',
+      released_at: null,
+      cited_decision_revision_ids: [rev.id],
+    });
+  });
 });
 
 describe('INV-08 ask limits', () => {
