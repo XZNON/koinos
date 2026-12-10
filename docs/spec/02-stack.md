@@ -24,7 +24,7 @@ One TypeScript pnpm monorepo. Node 22 LTS, pnpm 10 (pinned by the root `packageM
 | Harness | OpenCode `2.0.23` pinned (Q-04, G7), unmodified, run by the worker supervisor as a child process per run with a disposable data directory |
 | Tests | Vitest 3 with two projects: `unit` (`*.test.ts`) and `integration` (`*.int.test.ts`, real PostgreSQL 18; CI runs a `postgres:18` service, local runs use compose). Each integration worker gets its own database cloned from a migrated template. Fakes for Jira, providers and OpenCode live in `packages/testkit` |
 | Stack | CI job `stack` (ubuntu, Docker): builds both images, brings up the compose stack with the local, fake-provider and tunnel overlays, checks that all services are healthy, that `/gateway/*` answers 404 through Caddy, that `koinos` runs in the web image, runs `smoke:egress -- --local`, and rehearses a restore (`scripts/restore-rehearsal.mjs`) |
-| End to end | Playwright, `pnpm test:e2e`, run before rehearsals; not in CI |
+| End to end | Playwright, `pnpm test:e2e` (local specs, run before rehearsals); the demo journey (`pnpm test:e2e:journey`, 10 §8) runs in CI (`stack` job) on fake providers, a fake Forge and fake Jira, and never skips |
 | Lint and format | ESLint 9 flat config + `typescript-eslint` (type-aware) + `eslint-plugin-import-x` for boundaries; Prettier 3 |
 | IDs | `uuidv7()` in PostgreSQL; `uuid` v7 in code only for client `command_key`s |
 

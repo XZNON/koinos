@@ -1,9 +1,10 @@
 import { defineConfig } from '@playwright/test';
 
-// Runs against a live stack (postgres, web, worker, ui). Not part of CI yet; see skeleton.spec.ts.
+// Runs against a live stack (postgres, web, worker, ui). The journey has its own config (playwright.journey.config.ts).
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.ts',
+  testIgnore: 'journey.spec.ts',
   timeout: 60_000,
   fullyParallel: false,
   workers: 1,
