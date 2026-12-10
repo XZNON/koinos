@@ -55,6 +55,7 @@ Each transition is one database transaction that also writes its `event` row, no
 | `failed` with `superseded` (claim guard failed: attempt no longer current, or reply request cancelled) | unchanged | nothing; the current attempt has its own run |
 | `failed` with `provider_unavailable` (pause outlasted `pause_max_seconds`) | unchanged, `restart_count` unchanged | new run on the same attempt at +60 s ([08](08-runtime.md) §3) |
 | `failed` with `spend_ceiling_reached` (workspace or global daily ceiling) | unchanged | new run on the same attempt at 00:05 UTC next day; P1 to owner ([08](08-runtime.md) §5) |
+| `failed` with `kill_switch` (`KOINOS_KILL_SWITCH=true` refused a model call, "model access off") | unchanged | nothing; the reply request is `failed` with a visible retry |
 | `failed` with `installation_revoked` (queued run of a workspace whose Forge installation was uninstalled) | unchanged | nothing; the workspace is closed |
 
 ## Run

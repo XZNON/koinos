@@ -1,5 +1,6 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setRunBudgetMicrousd } from '@koinos/core';
 import { createDb } from '@koinos/db';
 import { loadEnv } from './env.js';
 import { buildHandlers } from './handlers/index.js';
@@ -11,6 +12,7 @@ import { Slots } from './supervisor/slots.js';
 import { canIsolate, RunSupervisor } from './supervisor/supervisor.js';
 
 const env = loadEnv();
+setRunBudgetMicrousd(env.KOINOS_RUN_BUDGET_USD);
 const handle = createDb(env.DATABASE_URL);
 const { db } = handle;
 const controller = new AbortController();

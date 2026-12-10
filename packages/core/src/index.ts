@@ -48,7 +48,12 @@ export { audiencePrincipals, allMayRead, roomReaders } from './authz/audience.js
 export { replyRunGrant, type GrantInput } from './tools/grant.js';
 export { compile } from './compiler/compile.js';
 export type { CompileResult, CompileSnapshot } from './compiler/types.js';
-export { DEFAULT_RUN_BUDGET_MICROUSD, startNextForPair } from './runs/create.js';
+export {
+  DEFAULT_RUN_BUDGET_MICROUSD,
+  setRunBudgetMicrousd,
+  startNextForPair,
+} from './runs/create.js';
+export { gatewayRunOutcomes, type GatewayRefusal } from './runs/gateway-outcomes.js';
 export { authenticateRunToken, hashRunToken, mintRunToken, type RunAuth } from './runs/token.js';
 export {
   claimRun,

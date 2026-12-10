@@ -88,4 +88,24 @@ describe('operator CLI', () => {
     expect((await cli(['create-workspace'])).code).not.toBe(0);
     expect((await cli(['nope'])).code).not.toBe(0);
   });
+
+  it('INV-28 spend set changes only today, and refuses a value below reserved + spent', async () => {
+    const scope = 'ws:01900000-0000-7000-8000-000000000001';
+    const ok = await cli(['spend', 'set', '--scope', scope, '--usd', '0.01']);
+    expect(ok.code).toBe(0);
+    const row = await t.db
+      .selectFrom('spend_day')
+      .select('ceiling_microusd')
+      .where('scope', '=', scope)
+      .executeTakeFirstOrThrow();
+    expect(Number(row.ceiling_microusd)).toBe(10_000);
+    await t.db
+      .updateTable('spend_day')
+      .set({ spent_microusd: '9000' })
+      .where('scope', '=', scope)
+      .execute();
+    const low = await cli(['spend', 'set', '--scope', scope, '--usd', '0.005']);
+    expect(low.code).toBe(1);
+    expect((await cli(['spend', 'set', '--scope', 'nope', '--usd', '1'])).code).toBe(1);
+  });
 });

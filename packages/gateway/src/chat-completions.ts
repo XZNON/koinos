@@ -13,6 +13,10 @@ export interface GatewayLogEntry {
   status: number;
   ms: number;
   runId?: string;
+  promptTokens?: number;
+  completionTokens?: number;
+  /** Settled cost in micro-USD (08 §5 step 7). */
+  costMicrousd?: number;
 }
 
 export interface UpstreamResponse {

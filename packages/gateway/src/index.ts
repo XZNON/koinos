@@ -2,6 +2,7 @@ export { GatewayError } from './errors.js';
 export {
   loadModelsConfig,
   parseModelsConfig,
+  routesInUse,
   type ModelsConfig,
   type ModelsFile,
   type RouteConfig,
@@ -16,3 +17,17 @@ export {
   type GatewayLogEntry,
   type UpstreamResponse,
 } from './chat-completions.js';
+export { runChatCall, type GatewayCallDeps, type RunCallInput } from './call.js';
+export type { RefusalReason, RunOutcomes } from './outcomes.js';
+export {
+  clearStaleReservations,
+  reserve,
+  setTodayCeiling,
+  settle,
+  utcDay,
+  type Ceilings,
+  type Reservation,
+  type SpendScope,
+} from './spend.js';
+export { usdToMicrousd, callCostMicrousd } from './money.js';
+export { estimateMicrousd, promptChars } from './estimate.js';

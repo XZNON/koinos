@@ -3,6 +3,7 @@ import { createWorkspaceCommand } from './create-workspace.js';
 import { inviteAdminCommand } from './invite-admin.js';
 import { resetLinkCommand } from './reset-link.js';
 import { migrateCommand } from './migrate.js';
+import { spendSetCommand } from './spend-set.js';
 import type { CliCommand, CliIo } from './util.js';
 
 export type { CliCommand, CliIo } from './util.js';
@@ -12,18 +13,24 @@ const USAGE = `Usage: koinos <command>
   migrate
   create-workspace --name <name>
   invite-admin --workspace <id> --email <email>
-  reset-link --workspace <id> --email <email>`;
+  reset-link --workspace <id> --email <email>
+  spend set --scope <global|ws:<id>> --usd <amount>`;
 
 const COMMANDS: Record<string, CliCommand> = {
   migrate: migrateCommand,
   'create-workspace': createWorkspaceCommand,
   'invite-admin': inviteAdminCommand,
   'reset-link': resetLinkCommand,
+  'spend set': spendSetCommand,
 };
 
 /** Runs one command and returns the process exit code. */
 export async function runCli(argv: string[], io: CliIo): Promise<number> {
-  const [name, ...rest] = argv;
+  // Two-word commands (`spend set`) are looked up before one-word ones.
+  const twoWord =
+    argv.length >= 2 && argv[1] && !argv[1].startsWith('-') ? `${argv[0]} ${argv[1]}` : undefined;
+  const name = twoWord && twoWord in COMMANDS ? twoWord : argv[0];
+  const rest = argv.slice(name === twoWord ? 2 : 1);
   const command = name ? COMMANDS[name] : undefined;
   if (!command) {
     io.stderr(USAGE);
@@ -36,6 +43,8 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
         name: { type: 'string' },
         workspace: { type: 'string' },
         email: { type: 'string' },
+        scope: { type: 'string' },
+        usd: { type: 'string' },
       },
       strict: true,
     });
