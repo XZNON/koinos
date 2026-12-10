@@ -21,7 +21,7 @@ Updated 2026-12-11 by the orchestrator. Coordination state, not a changelog; his
 
 - S8c #66 control UI (Closes #36), open.
 - S14a #67 ops packaging (open), then S14b journey steps 1 to 7, S14c steps 8 to 14. S14d (this file and `docs/ops/live-checklist.md`) is in review.
-- Open issues: #4 guard-main `cd` handling; #9, #35, #36, #46, #47 and #48 are kept for live checks; #49 is S14.
+- Open issues: #4 guard-main `cd` handling; #9 (S3 live checks); #36 (S8, PR #66); #49 (S14). #35, #46, #47 and #48 are closed: record their live-check results on those issues or their PRs, as the checklist says.
 
 ## Needed from the user
 
