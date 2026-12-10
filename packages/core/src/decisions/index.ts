@@ -7,4 +7,10 @@ export {
   withdrawRevisionCommand,
   closeRevisionTx,
 } from './decide.js';
-export { getDecision, listDecisionHeads, listRoomDecisions } from './read.js';
+export {
+  getDecision,
+  listDecisionHeads,
+  listHouseDecisionHeads,
+  listRoomDecisions,
+  staleBasisOf,
+} from './read.js';

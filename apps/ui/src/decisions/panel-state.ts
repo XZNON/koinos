@@ -17,10 +17,9 @@ export interface DecisionRow {
 }
 
 /**
- * The decisions panel rows (10 §2). Approve and Reject come from the server's `viewer.canApprove`;
- * Withdraw is offered on the viewer's own proposals and the server refuses anyone else.
+ * The decisions panel rows (10 §2). Every button comes from the server's per-revision `viewerCan`.
  */
-export function decisionRows(decisions: readonly DecisionDto[], viewerId: string): DecisionRow[] {
+export function decisionRows(decisions: readonly DecisionDto[]): DecisionRow[] {
   return decisions.map((decision) => ({
     decision,
     headLine: decision.head
@@ -32,8 +31,9 @@ export function decisionRows(decisions: readonly DecisionDto[], viewerId: string
       .map((revision) => ({
         revision,
         buttons: [
-          ...(decision.viewer.canApprove ? (['approve', 'reject'] as const) : []),
-          ...(revision.proposedBy === viewerId ? (['withdraw'] as const) : []),
+          ...(revision.viewerCan?.approve ? (['approve'] as const) : []),
+          ...(revision.viewerCan?.reject ? (['reject'] as const) : []),
+          ...(revision.viewerCan?.withdraw ? (['withdraw'] as const) : []),
         ],
       })),
     history: decision.revisions.filter((r) => r.status !== 'proposed'),

@@ -16,7 +16,7 @@ import {
 import { proposeSendCommand } from '../sends/actions.js';
 import { approveCommand, retireActiveApprovals } from '../sends/approvals.js';
 import { applySendOutcomeTx, lockAction as lockOutcomeAction } from '../sends/outcome.js';
-import { lockActionForWrite } from '../sends/locks.js';
+import { lockActionForWrite, lockRoom } from '../sends/locks.js';
 import { proposeSendTx } from '../sends/actions.js';
 import { createArtifactCommand, saveDraftCommand, saveDraftTx } from '../sends/artifacts.js';
 import { postMessageCommand } from '../chat/messages.js';
@@ -652,6 +652,29 @@ describe('lock order: outcome, claim, member loss and decision commands (no 40P0
     );
     expect(out.a.ok).toBe(true);
     expect(out.b).toMatchObject({ ok: false, e: { code: 'conflict' } });
+    expect((await getAction(t.db, w.r.lead.actor, w.action.id)).state).toBe('posted');
+  });
+
+  it('outcome path vs a writer that holds the room first: the outcome takes room then action, no deadlock', async () => {
+    const w = await world();
+    const approval = await approveSend(w.r, w.action as never);
+    await withTx(t.db, (tx) => claimDispatch(tx, w.r.publisher.actor, w.action.id, approval.id));
+    // A holds the room, B (the real outcome path) blocks on the room as its first lock, then A takes
+    // the action. If the outcome path took the action first, B would hold it and this is a cycle.
+    const out = await choreo(
+      (tx) => lockRoom(tx, w.r.frontendId),
+      (tx) => lockActionForWrite(tx, w.action.id),
+      () =>
+        withTx(t.db, (tx) =>
+          applySendOutcomeTx(tx, {
+            actionId: w.action.id,
+            outcome: { kind: 'confirmed', receipt },
+          }),
+        ),
+    );
+    expect(deadlocked(out.a)).toBe(false);
+    expect(deadlocked(out.b)).toBe(false);
+    expect(out.a.ok && out.b.ok).toBe(true);
     expect((await getAction(t.db, w.r.lead.actor, w.action.id)).state).toBe('posted');
   });
 

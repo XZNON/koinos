@@ -1,10 +1,15 @@
 import {
   approveRevisionCommand,
   connectorRegistry,
+  claimRun,
   getArtifact,
+  getDecision,
+  getHouse,
+  postMessageCommand,
   proposeDecisionCommand,
 } from '@koinos/core';
 import type { Connector } from '@koinos/contracts';
+import { roomWithMaster } from '@koinos/testkit';
 import {
   claimedRun,
   createTestDb,
@@ -74,14 +79,20 @@ async function authorityOf(run: ClaimedRun) {
 }
 
 /** A person-approved head `key` = `value` in the run's room; returns the revision id. */
-async function approvedHead(run: ClaimedRun, key: string, expected: number, value: string) {
+async function approvedHead(
+  run: ClaimedRun,
+  key: string,
+  expected: number,
+  value: string,
+  releaseScope: 'room' | 'house' = 'room',
+) {
   const p = await authorityOf(run);
   const proposed = await proposeDecisionCommand(t.db, p.actor, run.fixture.roomId, {
     commandKey: ckey(),
     key,
     value,
     rationale: '',
-    releaseScope: 'room',
+    releaseScope,
     sourceMessageIds: [],
     expectedHeadRevNo: expected,
   });
@@ -293,5 +304,79 @@ describe('INV-25 manifest union', () => {
       .where('action_id', '=', sent.action_id)
       .execute();
     expect(holds).toEqual([{ kind: 'stale', state: 'active' }]);
+  });
+});
+
+describe('S9b read models', () => {
+  it('a Home run proposes only into its own Home room', async () => {
+    const f = await roomWithMaster(t.db);
+    const out = await postMessageCommand(t.db, f.person.actor, f.person.homeRoomId, {
+      commandKey: ckey(),
+      body: 'what should we decide?',
+      addressedIds: [],
+    });
+    const request = await t.db
+      .selectFrom('run')
+      .select('id')
+      .where('reply_request_id', '=', out.body.replyRequests[0]?.id ?? '')
+      .executeTakeFirstOrThrow();
+    const claimed = await claimRun(t.db, request.id);
+    if (claimed.status !== 'claimed') throw new Error(claimed.status);
+    const res = await callTool(web.url, claimed.token, 'propose_decision', {
+      key: 'home-note',
+      value: 'v',
+      expected_head_rev_no: 0,
+    });
+    expect(err(res)).toBeUndefined();
+    const rows = await t.db
+      .selectFrom('decision')
+      .select('room_id')
+      .where('workspace_id', '=', f.workspaceId)
+      .execute();
+    expect(rows).toEqual([{ room_id: f.person.homeRoomId }]);
+  });
+
+  it('viewerCan comes from the commands’ rule: authority all three, the proposer withdraw, others none', async () => {
+    const run = await claimedRun(t.db, {
+      fixture: await roomWithMaster(t.db, { extraMembers: 2 }),
+    });
+    const f = run.fixture;
+    const [proposer, other] = f.extraMembers;
+    if (!proposer || !other) throw new Error('fixture');
+    const authority = await authorityOf(run);
+    const proposed = await proposeDecisionCommand(t.db, proposer.actor, f.roomId, {
+      commandKey: ckey(),
+      key: 'who-can',
+      value: 'x',
+      rationale: '',
+      releaseScope: 'room',
+      sourceMessageIds: [],
+      expectedHeadRevNo: 0,
+    });
+    const flags = async (actor: typeof authority.actor) =>
+      (await getDecision(t.db, actor, proposed.body.decisionId)).revisions[0]?.viewerCan;
+    expect(await flags(authority.actor)).toEqual({ approve: true, reject: true, withdraw: true });
+    expect(await flags(proposer.actor)).toEqual({ approve: false, reject: false, withdraw: true });
+    expect(await flags(other.actor)).toEqual({ approve: false, reject: false, withdraw: false });
+  });
+
+  it('GET /houses/:id carries the approved house-scope heads', async () => {
+    const run = await claimedRun(t.db);
+    await approvedHead(run, 'shared', 0, 'one', 'house');
+    await approvedHead(run, 'local', 0, 'two', 'room');
+    await t.db
+      .insertInto('house_grant')
+      .values({
+        workspace_id: run.fixture.workspaceId,
+        house_id: run.fixture.houseId,
+        principal_id: run.fixture.person.principalId,
+        level: 'explicit',
+        is_admin: false,
+      })
+      .execute();
+    const house = await getHouse(t.db, run.fixture.person.actor, run.fixture.houseId);
+    expect(house.decisionHeads.map((d) => [d.key, d.revNo, d.value])).toEqual([
+      ['shared', 1, 'one'],
+    ]);
   });
 });

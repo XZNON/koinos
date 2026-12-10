@@ -10,11 +10,14 @@ import {
 import type { Db } from '@koinos/db';
 import { sql } from 'kysely';
 import type { Actor } from '../authz/actor.js';
+import { listHouseDecisionHeads } from '../decisions/read.js';
 import { check } from '../authz/check.js';
 import { authorizeHouse } from '../authz/load.js';
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
+import { runAccessLossHooks } from './access-loss-hooks.js';
+import { lockHandoffTasks } from './handoff-locks.js';
 import { removeRowsSideEffects } from './members.js';
 import { principalRefs } from './principals.js';
 import { listRooms } from './rooms.js';
@@ -81,6 +84,7 @@ export async function getHouse(db: Db, actor: Actor, houseId: string): Promise<H
     // Rooms only through the actor's own access, never because they administer the workspace.
     rooms: await listRooms(db, actor, { houseId }),
     agents,
+    decisionHeads: await listHouseDecisionHeads(db, actor.workspaceId, houseId),
   };
 }
 
@@ -157,6 +161,16 @@ export function setGrantCommand(
       if (target.kind === 'system' || target.status !== 'active') {
         throw new KoinosError('validation_failed', 'This principal cannot hold a grant');
       }
+      const before = await tx
+        .selectFrom('house_grant')
+        .select('level')
+        .where('house_id', '=', houseId)
+        .where('principal_id', '=', principalId)
+        .executeTakeFirst();
+      if (before?.level === 'full' && body.level !== 'full') {
+        // Tasks first, then rooms (lock order, Q7): the hook may end a handoff of this person.
+        await lockHandoffTasks(tx, actor.workspaceId, principalId);
+      }
       await tx
         .insertInto('house_grant')
         .values({
@@ -172,6 +186,21 @@ export function setGrantCommand(
             .doUpdateSet({ level: body.level, is_admin: body.isAdmin }),
         )
         .execute();
+      if (before?.level === 'full' && body.level !== 'full') {
+        // A full grant reached every room without a row; the hooks re-check who still reads.
+        const rooms = await tx
+          .selectFrom('room')
+          .select('id')
+          .where('house_id', '=', houseId)
+          .where('workspace_id', '=', actor.workspaceId)
+          .execute();
+        await runAccessLossHooks(tx, {
+          workspaceId: actor.workspaceId,
+          principalId,
+          roomIds: rooms.map((r) => r.id),
+          lostRoles: [],
+        });
+      }
       const principal = (await principalRefs(tx, actor.workspaceId, [principalId])).get(
         principalId,
       );
@@ -215,6 +244,7 @@ export function revokeGrantCommand(
         .returning('principal_id')
         .executeTakeFirst();
       if (!grant) throw notFound();
+      await lockHandoffTasks(tx, actor.workspaceId, principalId);
       const houseRooms = await tx
         .selectFrom('room')
         .select('id')
@@ -308,6 +338,8 @@ export function revokeGrantCommand(
         actor,
         principalId,
         removed.map((r) => ({ roomId: r.room_id, roles: r.roles })),
+        // The grant itself was access to every room of the House, with or without a row.
+        houseRooms.map((r) => r.id),
       );
       return { status: 204, body: null };
     },

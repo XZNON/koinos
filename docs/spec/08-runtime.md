@@ -6,6 +6,8 @@ How agent work runs: routing, context compilation, the OpenCode supervisor, the 
 
 Pure function `route(message, roomSnapshot, waitingTasks) → Activation[]`, called inside the `POST /rooms/:id/messages` transaction. Rules in order; the first matching rule decides; anything else activates **nobody** (Q-05).
 
+Read-only at run start (Q3 on #36): `reply_request.read_only` is fixed at mention time, but control can change while a request waits. At claim, a reply run whose requester is no longer the effective controller becomes read-only (run and request) before its context and tool grant are computed.
+
 | Rule | Condition | Activates |
 | --- | --- | --- |
 | R1 | Room is a Home (`kind = 'home'`), or a `private` room whose members are exactly one person and one agent, and the author is that person | That agent (Home: the owner's personal agent) |
@@ -13,6 +15,7 @@ Pure function `route(message, roomSnapshot, waitingTasks) → Activation[]`, cal
 | R3 | `threadRootId` equals `task.waiting_message_id` of a `waiting`/`input` task and the author is `waiting_on_principal_id` | Wakes that task: new run on the current attempt (05 `waiting → active`) |
 | R4 | Not a message: task lifecycle (offer or accept to an internal agent, dependency `done`, `request_revision`, restart, an `ask` publication `released` or `rejected` for the asker, a watcher reevaluation) | The task's assignee, or the room master for reevaluation |
 
+- **R3 is checked first** (ruling 10 on #35): a reply in the waiting thread by the person waited on wakes that task only, even in a private one-person-one-agent room or when it also names an agent. A wake makes no `reply_request`; its run is on the live current attempt and counts no restart. A pending handoff does not block it (runs on a live attempt continue, #36 Q5).
 - An author with `principal.kind` in (`agent`, `external_agent`, `system`) never activates anyone via R1–R3 (INV-08).
 - Each R1/R2 activation inserts one `reply_request` (`queued`, `read_only` = author is not the room's current controller, INV-10; `requested_by` = actor) and stores the agents in `message.addressed_ids`.
 - Queue per `(room_id, agent_principal_id)` in `created_at` order, one `running` at a time (`reply_request_running_uq`). A `run` (`queued`) and a `run.start` job are created for a request only when no other request of that pair is `queued` or `running`; when a request reaches a terminal state, the same transaction creates the run and job for the next `queued` one.

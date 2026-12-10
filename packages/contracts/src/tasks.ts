@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { CommandKey, IsoTimestamp, PrincipalRef, Uuid } from './common.js';
+import { StaleBasisDto } from './decisions.js';
+import { HandoffDto } from './handoffs.js';
 import {
   AttemptExecutorKind,
   AttemptOutcome,
@@ -88,7 +90,11 @@ export const TaskDto = TaskSummaryDto.extend({
   brief: z.string(),
   expectedResult: z.string(),
   completionRequires: z.array(z.string()),
+  /** The effective controller: controller_principal_id, else the owner. */
+  controller: PrincipalRef.nullable(),
   controlGeneration: z.number().int(),
+  ownershipGeneration: z.number().int(),
+  openHandoff: HandoffDto.optional(),
   currentAttemptNo: z.number().int(),
   restartCount: z.number().int(),
   waiting: z
@@ -105,6 +111,8 @@ export const TaskDto = TaskSummaryDto.extend({
   result: z.record(z.string(), z.unknown()).nullable(),
   outcome: TaskOutcome.nullable(),
   stale: z.boolean(),
+  /** The decision revisions this task relied on that are no longer the head (Stale badge). */
+  staleBasis: z.array(StaleBasisDto),
   jiraIssueKey: z.string().nullable(),
   version: z.number().int(),
   createdAt: IsoTimestamp,

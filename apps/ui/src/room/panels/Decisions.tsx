@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { isNotFound } from '../../api/client.js';
 import { useDecideRevision, useRoomDecisions, type RevisionVerb } from '../../api/decisions.js';
-import { useSession } from '../../api/queries.js';
 import { decisionRows, WHO_CAN_CREATE } from '../../decisions/panel-state.js';
 import { RecordDecisionDialog } from '../../decisions/RecordDecisionDialog.js';
 
@@ -14,13 +13,12 @@ const LABEL: Record<RevisionVerb, string> = {
 /** Room · decisions (10 §2): keys with the approved head, proposals to decide and the history. */
 export function Decisions({ roomId }: { roomId: string }) {
   const decisions = useRoomDecisions(roomId);
-  const session = useSession();
   const decide = useDecideRevision(roomId);
   const [recording, setRecording] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   if (isNotFound(decisions.error)) return <p className="p-3 text-sm">Not found or no access</p>;
   if (!decisions.data) return <p className="p-3 text-sm text-gray-500">Loading…</p>;
-  const rows = decisionRows(decisions.data, session.data?.actor.id ?? '');
+  const rows = decisionRows(decisions.data);
 
   return (
     <div className="flex flex-col gap-3 p-3 text-sm">

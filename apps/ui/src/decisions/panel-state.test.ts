@@ -31,32 +31,41 @@ const decision = (over: Partial<DecisionDto> = {}): DecisionDto => ({
   ...over,
 });
 
+const can = (over: Partial<NonNullable<DecisionRevisionDto['viewerCan']>>) => ({
+  approve: false,
+  reject: false,
+  withdraw: false,
+  ...over,
+});
+
 describe('decisionRows', () => {
-  it('Approve and Reject only when the server says canApprove', () => {
-    expect(decisionRows([decision()], id(9))[0]?.proposed[0]?.buttons).toEqual([]);
-    const authority = decision({ viewer: { canApprove: true, canPropose: true } });
-    expect(decisionRows([authority], id(9))[0]?.proposed[0]?.buttons).toEqual([
+  it('buttons come only from the server viewerCan flags, never from ids or roles', () => {
+    const none = decision({ revisions: [rev(2, { viewerCan: can({}) })] });
+    expect(decisionRows([none])[0]?.proposed[0]?.buttons).toEqual([]);
+    // Even the proposer's own revision shows no Withdraw unless the server says so.
+    const own = decision({ viewer: { canApprove: true, canPropose: true }, revisions: [rev(2)] });
+    expect(decisionRows([own])[0]?.proposed[0]?.buttons).toEqual([]);
+    const authority = decision({
+      revisions: [rev(2, { viewerCan: can({ approve: true, reject: true, withdraw: true }) })],
+    });
+    expect(decisionRows([authority])[0]?.proposed[0]?.buttons).toEqual([
       'approve',
       'reject',
+      'withdraw',
     ]);
-  });
-
-  it('Withdraw is offered on the viewer’s own proposal', () => {
-    expect(decisionRows([decision()], id(50))[0]?.proposed[0]?.buttons).toEqual(['withdraw']);
+    const proposer = decision({ revisions: [rev(2, { viewerCan: can({ withdraw: true }) })] });
+    expect(decisionRows([proposer])[0]?.proposed[0]?.buttons).toEqual(['withdraw']);
   });
 
   it('the expected head is the approved head the viewer saw, and history holds decided revisions', () => {
-    const row = decisionRows([decision()], id(9))[0];
+    const row = decisionRows([decision()])[0];
     expect(row?.expectedHeadRevNo).toBe(1);
     expect(row?.headLine).toBe('v1: value 1');
     expect(row?.history.map((r) => r.revNo)).toEqual([1]);
   });
 
   it('a key with no approved head says so and expects head 0', () => {
-    const row = decisionRows(
-      [decision({ headRevNo: 0, head: null, revisions: [rev(1)] })],
-      id(9),
-    )[0];
+    const row = decisionRows([decision({ headRevNo: 0, head: null, revisions: [rev(1)] })])[0];
     expect(row?.headLine).toBe('No approved revision yet');
     expect(row?.expectedHeadRevNo).toBe(0);
   });

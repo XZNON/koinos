@@ -37,7 +37,13 @@ export {
   postMessage,
   postMessageCommand,
 } from './chat/messages.js';
-export { route, type Activation, type RouterMessage, type RouterRoom } from './chat/router.js';
+export {
+  route,
+  type Activation,
+  type AgentActivation,
+  type RouterMessage,
+  type RouterRoom,
+} from './chat/router.js';
 export {
   cancelReplyRequestCommand,
   replyRequestDtos,
@@ -184,6 +190,7 @@ export { pausedMillis } from './runs/paused-time.js';
 export { resumeReplyRequest } from './chat/resume.js';
 export { nextUtcResume } from './runs/end.js';
 export type { GatewayRunOutcomes } from './runs/gateway-outcomes.js';
+export * from './handoffs/index.js';
 export * from './decisions/index.js';
 export { runWatcher, lockWatcherScope, type WatcherInput } from './watcher/index.js';
 export { hasRoomRole, roomRoleHolders, systemPrincipalId } from './authz/roles.js';

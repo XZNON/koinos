@@ -25,6 +25,8 @@ export const MessageDto = z.object({
   body: z.string(),
   addressedIds: z.array(Uuid).max(MAX_ADDRESSED_AGENTS),
   runId: Uuid.nullable(),
+  /** The message came from a read-only run (INV-10); the UI labels it Read-only. */
+  readOnly: z.boolean().default(false),
   /** Home messages only: the room the message is about (the "about room" picker). */
   aboutRoomId: Uuid.nullable().default(null),
   publicationId: Uuid.nullable(),

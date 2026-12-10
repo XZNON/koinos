@@ -12,6 +12,7 @@ import type { Db, DB, Tx } from '@koinos/db';
 import type { Selectable } from 'kysely';
 import type { Actor } from '../authz/actor.js';
 import { KoinosError } from '../errors.js';
+import { staleBasisOf } from '../decisions/read.js';
 import { principalRefs } from '../places/principals.js';
 import { hasRoomRole } from '../authz/roles.js';
 import { holdsPublisher, isRealPerson } from './guards.js';
@@ -34,30 +35,6 @@ export function approvalDto(row: ApprovalRow): ApprovalDto {
     createdAt: row.created_at.toISOString(),
     endedAt: row.ended_at ? row.ended_at.toISOString() : null,
   };
-}
-
-type StaleBasis = ArtifactRevisionDto['staleBasis'][number];
-
-/** The cited decision revisions that are not the approved head, with the key and the head number. */
-async function staleBasisOf(db: Db | Tx, ids: readonly string[]): Promise<Map<string, StaleBasis>> {
-  const out = new Map<string, StaleBasis>();
-  if (ids.length === 0) return out;
-  const rows = await db
-    .selectFrom('decision_revision as r')
-    .innerJoin('decision as d', 'd.id', 'r.decision_id')
-    .select(['r.id', 'r.status', 'r.rev_no', 'd.id as decision_id', 'd.key', 'd.head_rev_no'])
-    .where('r.id', 'in', [...new Set(ids)])
-    .execute();
-  for (const r of rows) {
-    if (r.status === 'approved') continue;
-    out.set(r.id, {
-      decisionId: r.decision_id,
-      key: r.key,
-      revNo: r.rev_no,
-      headRevNo: r.head_rev_no,
-    });
-  }
-  return out;
 }
 
 export async function revisionDtos(

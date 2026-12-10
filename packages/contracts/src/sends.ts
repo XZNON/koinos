@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { StaleBasisDto } from './decisions.js';
 import { HoldDto } from './holds.js';
 import { CommandKey, IsoTimestamp, PrincipalRef, Uuid } from './common.js';
 import {
@@ -43,14 +44,7 @@ export const ArtifactRevisionDto = z.object({
   stale: z.boolean(),
   basedOn: z.array(Uuid),
   /** The `basedOn` revisions that are no longer the approved head (the Stale badge, 10 §4). */
-  staleBasis: z.array(
-    z.object({
-      decisionId: Uuid,
-      key: z.string(),
-      revNo: z.number().int().positive(),
-      headRevNo: z.number().int().nonnegative(),
-    }),
-  ),
+  staleBasis: z.array(StaleBasisDto),
   cites: z.array(Uuid),
   createdAt: IsoTimestamp,
 });

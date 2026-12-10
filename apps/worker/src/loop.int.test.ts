@@ -38,7 +38,11 @@ describe('worker loop', () => {
   });
 
   it('a job of a kind without a handler is failed, not lost', async () => {
-    const { id } = await enqueue(t.db, { lane: 'worker', kind: 'handoff.expiry', maxAttempts: 1 });
+    const { id } = await enqueue(t.db, {
+      lane: 'worker',
+      kind: 'judgment.evaluate',
+      maxAttempts: 1,
+    });
     await runOnce({ db: t.db, heartbeatPath: hb });
     expect(await stateOf(id)).toBe('dead');
   });

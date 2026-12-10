@@ -3,6 +3,7 @@ import {
   TaskStatus,
   type AttemptDto,
   type QueuedFor,
+  type StaleBasisDto,
   type TaskDto,
   type TaskSummaryDto,
   type TaskViewerCan,
@@ -13,6 +14,8 @@ import type { Actor } from '../authz/actor.js';
 import { KoinosError } from '../errors.js';
 import { authorizeRoom } from '../places/rooms.js';
 import { controllerOf } from '../sends/guards.js';
+import { openHandoffFor } from '../handoffs/read.js';
+import { staleBasisOf } from '../decisions/read.js';
 import { principalRefs } from '../places/principals.js';
 import { canApply } from './rules.js';
 import { isOwnerOrLead, taskController, type TaskRow } from './guard.js';
@@ -167,10 +170,38 @@ export async function attemptDtos(db: Reader, taskId: string): Promise<AttemptDt
   }));
 }
 
+/** The decisions a stale task relied on: its latest manifest and its artifacts' head revisions. */
+async function taskStaleBasis(db: Reader, taskId: string): Promise<StaleBasisDto[]> {
+  const manifest = await db
+    .selectFrom('run as r')
+    .innerJoin('manifest as m', 'm.run_id', 'r.id')
+    .select('m.decision_revision_ids')
+    .where('r.task_id', '=', taskId)
+    .orderBy('r.created_at', 'desc')
+    .orderBy('r.id', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  const heads = await db
+    .selectFrom('artifact as a')
+    .innerJoin('artifact_revision as v', (j) =>
+      j.onRef('v.artifact_id', '=', 'a.id').onRef('v.rev_no', '=', 'a.head_rev_no'),
+    )
+    .select('v.based_on_decision_revision_ids')
+    .where('a.task_id', '=', taskId)
+    .execute();
+  const ids = [
+    ...(manifest?.decision_revision_ids ?? []),
+    ...heads.flatMap((h) => h.based_on_decision_revision_ids),
+  ];
+  return [...(await staleBasisOf(db, ids)).values()];
+}
+
 export async function buildTaskDto(db: Reader, task: TaskRow, actor?: Actor): Promise<TaskDto> {
   const [self] = await summaries(db, task.workspace_id, [task]);
   if (!self) throw new KoinosError('internal', 'Task is missing');
   const attempts = await attemptDtos(db, task.id);
+  const openHandoff = await openHandoffFor(db, { taskId: task.id });
+  const controllerId = taskController(task);
   const current = attempts.find((a) => a.attemptNo === task.current_attempt_no);
   const nextStep = current?.checkpoint.next_step;
   const children = await db
@@ -195,7 +226,12 @@ export async function buildTaskDto(db: Reader, task: TaskRow, actor?: Actor): Pr
     brief: task.brief,
     expectedResult: task.expected_result,
     completionRequires: task.completion_requires,
+    controller: controllerId
+      ? ((await principalRefs(db, task.workspace_id, [controllerId])).get(controllerId) ?? null)
+      : null,
     controlGeneration: task.control_generation,
+    ownershipGeneration: task.ownership_generation,
+    ...(openHandoff ? { openHandoff } : {}),
     currentAttemptNo: task.current_attempt_no,
     restartCount: task.restart_count,
     waiting: task.waiting_kind
@@ -208,6 +244,7 @@ export async function buildTaskDto(db: Reader, task: TaskRow, actor?: Actor): Pr
     result: (task.result as Record<string, unknown> | null) ?? null,
     outcome: (task.outcome as 'pass' | 'fail' | 'none' | null) ?? null,
     stale: task.stale,
+    staleBasis: task.stale ? await taskStaleBasis(db, task.id) : [],
     jiraIssueKey: task.jira_issue_key,
     version: task.version,
     createdAt: task.created_at.toISOString(),

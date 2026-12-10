@@ -6,6 +6,7 @@ import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { runAccessLossHooks } from './access-loss-hooks.js';
+import { lockHandoffTasks } from './handoff-locks.js';
 import { principalRefs } from './principals.js';
 
 export const SET_MEMBER_ROUTE_ID = 'PUT /rooms/:id/members/:principalId';
@@ -36,6 +37,8 @@ export function setMemberCommand(
     },
     async (tx) => {
       await authorize(tx);
+      // Tasks before rooms (Q7): the access-loss hook may end a handoff of this person.
+      await lockHandoffTasks(tx, actor.workspaceId, principalId);
       const room = await tx
         .selectFrom('room')
         .select(['house_id', 'lead_principal_id'])
@@ -70,7 +73,7 @@ export function setMemberCommand(
       }
       const old = await tx
         .selectFrom('room_member')
-        .select('roles')
+        .select(['roles', 'access'])
         .where('room_id', '=', roomId)
         .where('principal_id', '=', principalId)
         .forUpdate()
@@ -94,7 +97,9 @@ export function setMemberCommand(
       const lostRoles = (old?.roles ?? [])
         .filter((r) => !roleStrings.includes(r))
         .map((r) => RoomRole.parse(r));
-      if (lostRoles.length > 0) {
+      // A direct member limited to `ask_only` loses reading the room, with or without a role.
+      const limited = old?.access === 'direct' && body.access === 'ask_only';
+      if (lostRoles.length > 0 || limited) {
         await runAccessLossHooks(tx, {
           workspaceId: actor.workspaceId,
           principalId,
@@ -153,6 +158,7 @@ export function removeMemberCommand(
     },
     async (tx) => {
       await authorize(tx);
+      await lockHandoffTasks(tx, actor.workspaceId, principalId);
       const room = await tx
         .selectFrom('room')
         .select('lead_principal_id')
@@ -184,13 +190,15 @@ export async function removeRowsSideEffects(
   actor: Actor,
   principalId: string,
   removed: { roomId: string; roles: string[] }[],
+  /** Rooms the principal may have lost access to, rows or not (a revoked full House grant). */
+  hookRoomIds: string[] = removed.map((r) => r.roomId),
 ): Promise<void> {
-  if (removed.length === 0) return;
+  if (removed.length === 0 && hookRoomIds.length === 0) return;
   const lostRoles = [...new Set(removed.flatMap((r) => r.roles))].map((r) => RoomRole.parse(r));
   await runAccessLossHooks(tx, {
     workspaceId: actor.workspaceId,
     principalId,
-    roomIds: removed.map((r) => r.roomId),
+    roomIds: hookRoomIds,
     lostRoles,
   });
   for (const r of removed) {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CommandKey, PrincipalRef, Uuid, listOf } from './common.js';
+import { HandoffDto } from './handoffs.js';
 import { RoomAccess, RoomKind, RoomRole, RoomStatus } from './states.js';
 
 /** `via` says why a member can read: an explicit row, or a House `full` grant (INV-03). */
@@ -34,6 +35,7 @@ export const RoomDto = z.object({
   members: z.array(RoomMemberDto),
   judgmentsEnabled: z.boolean(),
   lastSeq: z.number().int().nonnegative(),
+  openHandoff: HandoffDto.optional(),
 });
 export type RoomDto = z.infer<typeof RoomDto>;
 

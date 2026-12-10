@@ -7,6 +7,7 @@ import { proposeDecisionTool } from './propose-decision.js';
 import { proposeSendTool } from './propose-send.js';
 import { delegateTool, reportTool } from './delegate.js';
 import { replyTool } from './reply.js';
+import { requestInputTool } from './request-input.js';
 import { saveDraftTool } from './save-draft.js';
 
 export interface ToolContext {
@@ -35,6 +36,7 @@ export const TOOLS: readonly Tool[] = [
   saveDraftTool,
   proposeSendTool,
   directTaskTool,
+  requestInputTool,
   proposeDecisionTool,
 ];
 

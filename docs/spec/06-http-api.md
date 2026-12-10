@@ -100,7 +100,7 @@ Tokens travel only in bodies, never in paths or query strings (log hygiene, V1-5
 | Method | Path | Auth | Body | Response | Errors | V1 |
 | --- | --- | --- | --- | --- | --- | --- |
 | GET | /rooms/:id/events | either | `?after&limit&kind` | Feed (Conventions); also the audit trail with actor and real principal | `not_found` | 09, 14 |
-| GET | /rooms/:id/messages | either | `?before&limit&threadRootId` | `MessageDto[]` | `not_found` | 09 |
+| GET | /rooms/:id/messages | either | `?before&limit&threadRootId` | `MessageDto[]` (`readOnly`: the message came from a read-only run, INV-10; the UI labels it `Read-only`) | `not_found` | 09 |
 | POST | /rooms/:id/messages | either | `PostMessageBody {commandKey, body, replyToId?, threadRootId?, addressedIds[≤3]}` | 201 `{message: MessageDto, replyRequests: ReplyRequestDto[]}`; router runs in the same transaction ([08](08-runtime.md) §1) | `not_found`, `forbidden` (`ask_only`), `validation_failed` (>3 agents, agent not in room) | 09, 10 |
 <!-- ReplyRequestDto also carries (S4b): queuePosition (1-based while queued, else null), declineReason (declined only), pausedProvider (run paused_provider), modelAccessOff (failed by the kill switch), resumeAt (queued after a daily ceiling, DN-12). -->
 | POST | /reply-requests/:id/cancel | either | `{commandKey}` | `ReplyRequestDto` → `cancelled` | `forbidden` (requester), `conflict` (not `queued`) | 11 |
@@ -118,7 +118,7 @@ Tokens travel only in bodies, never in paths or query strings (log hygiene, V1-5
 | Method | Path | Auth | Body | Response | Errors | V1 |
 | --- | --- | --- | --- | --- | --- | --- |
 | GET | /rooms/:id/tasks | either | `?status` | `{items: TaskSummaryDto[], controlGeneration, canCreate}` (board; `canCreate` is the server's answer for `POST /rooms/:id/tasks` G) | `not_found` | 21 |
-| GET | /tasks/:id | either | — | `TaskDto {…task, attempts[] (each: state, outcome, stopRequestedAt, stopConfirmedAt, stopEvidence, leaseExpiresAt, checkpoint, lateResults[] read from the task room's `attempt.late_result` events), children[], dependencies[], checkpointSummary, escalated, waiting?: {kind, onPrincipalId, messageId}, jiraIssueKey, queuedFor?: {principal, agent, kind, team}, viewerCan: {manage, assign, respond, report, review, cancel, fail}}` (`viewerCan` is the server's role-and-status answer for this viewer; command responses carry all false, so clients reload) | `not_found` | 21, 29 |
+| GET | /tasks/:id | either | — | `TaskDto {…task, controller (the effective controller: `controller_principal_id`, else the owner), controlGeneration, ownershipGeneration, openHandoff?, attempts[] (each: state, outcome, stopRequestedAt, stopConfirmedAt, stopEvidence, leaseExpiresAt, checkpoint, lateResults[] read from the task room's `attempt.late_result` events), children[], dependencies[], checkpointSummary, escalated, waiting?: {kind, onPrincipalId, messageId}, jiraIssueKey, queuedFor?: {principal, agent, kind, team}, viewerCan: {manage, assign, respond, report, review, cancel, fail}, staleBasis[] ({decisionId, key, revNo, headRevNo} of the cited revisions that are no longer the head; empty unless `stale`)}` (`viewerCan` is the server's role-and-status answer for this viewer; command responses carry all false, so clients reload) | `not_found` | 21, 29 |
 | POST | /rooms/:id/tasks **G** | either | `CreateTaskBody {commandKey, controlGeneration, kind: work\|verify, title, brief, expectedResult, completionRequires[], assigneeId?, reviewerId?, team?, dependsOn[], jiraIssueKey?, parentTaskId?}` | 201 `TaskDto`; with `parentTaskId` this is `delegate` (depth, INV-07) | `limit_exceeded`, `conflict` (cycle) | 21, 23 |
 | PATCH | /tasks/:id **G** | either | `UpdateTaskBody {commandKey, controlGeneration, version, title?, brief?, expectedResult?, reviewerId?}` | `TaskDto` | `conflict` (version) | 21 |
 | POST | /tasks/:id/assign **G** | either | `{commandKey, controlGeneration, assigneeId}` | `TaskDto` → `offered`; unsuitable agent → `unassigned` + P1 to owner and lead (D05) | `forbidden` (owner or lead) | 22 |
@@ -146,7 +146,7 @@ Tokens travel only in bodies, never in paths or query strings (log hygiene, V1-5
 
 | Method | Path | Auth | Body | Response | Errors | V1 |
 | --- | --- | --- | --- | --- | --- | --- |
-| GET | /rooms/:id/decisions | either | — | `DecisionDto[]` with head and proposed revisions; house-scope heads of the House included | `not_found` | 33 |
+| GET | /rooms/:id/decisions | either | — | `DecisionDto[]` with head and proposed revisions; house-scope heads of the House included. Each revision carries `viewerCan {approve, reject, withdraw}` (the server's rule: an authority may all three, the proposer may withdraw; false unless `proposed`); clients read only these flags | `not_found` | 33 |
 | GET | /decisions/:id | either | — | `DecisionDto {revisions[]}` | `not_found` | 33 |
 | POST | /rooms/:id/decisions | either | `ProposeDecisionBody {commandKey, key, value, rationale, releaseScope?, sourceMessageIds[], expectedHeadRevNo}` | 201 `DecisionRevisionDto` (`proposed`) | `head_moved`, `forbidden` (`direct` access) | 33, 37 |
 | POST | /decision-revisions/:id/approve | either | `{commandKey, expectedHeadRevNo}` | `DecisionRevisionDto` → `approved`; watcher ran ([08](08-runtime.md) §7) | `forbidden` (`decision_authority`), `head_moved` | 33, 34 |

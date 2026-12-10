@@ -73,6 +73,7 @@ export interface StatusChange {
     assignee_principal_id: string | null;
     waiting_kind: 'input' | 'dependency' | null;
     waiting_on_principal_id: string | null;
+    waiting_message_id: string | null;
     result: string | null;
     outcome: string | null;
   }>;
