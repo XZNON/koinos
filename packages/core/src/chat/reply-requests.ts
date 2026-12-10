@@ -163,6 +163,34 @@ export async function createReplyRequests(
   return replyRequestDtos(tx, actor.workspaceId, created);
 }
 
+/**
+ * R4 for an `ask` released or rejected to a reply-request asker (08 �1): a new `reply_request` for
+ * the asking agent on the original message, `ask_count` and `read_only` copied, `requested_by` the
+ * original requester (so the run acts for that person). The caller holds the original request.
+ */
+export async function createAskWakeRequest(
+  tx: Tx,
+  original: ReplyRequestRow,
+  agentPrincipalId: string,
+): Promise<ReplyRequestRow> {
+  const row = await tx
+    .insertInto('reply_request')
+    .values({
+      workspace_id: original.workspace_id,
+      room_id: original.room_id,
+      message_id: original.message_id,
+      agent_principal_id: agentPrincipalId,
+      requested_by: original.requested_by,
+      read_only: original.read_only,
+      ask_count: original.ask_count,
+    })
+    .returningAll()
+    .executeTakeFirstOrThrow();
+  await emitReplyRequestEvent(tx, row, agentPrincipalId, agentPrincipalId);
+  await startNextForPair(tx, row.room_id, row.agent_principal_id);
+  return row;
+}
+
 async function loadRequest(tx: Tx, actor: Actor, id: string): Promise<ReplyRequestRow> {
   const row = await tx
     .selectFrom('reply_request')

@@ -2,9 +2,21 @@
 key: room-master
 kind: room_master
 display_name: Room master
-accepts: []
+accepts: [ask]
 model_route: turns.default
-tool_grant: [get, reply, save_draft, propose_decision, delegate, ask, propose_send, direct_task]
+tool_grant:
+  [
+    get,
+    reply,
+    report,
+    checkpoint,
+    save_draft,
+    propose_decision,
+    delegate,
+    ask,
+    propose_send,
+    direct_task,
+  ]
 direction: >-
   Keep answers short and grounded in the room's own sources. Say when you do not know.
 system_prompt: |-

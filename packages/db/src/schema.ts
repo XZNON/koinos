@@ -461,6 +461,8 @@ export interface SpendDay {
 
 export interface Task {
   ask_count: Generated<number>;
+  asked_from_reply_request_id: string | null;
+  asked_from_task_id: string | null;
   assignee_principal_id: string | null;
   brief: string;
   completion_requires: Generated<string[]>;

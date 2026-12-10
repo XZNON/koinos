@@ -41,7 +41,13 @@ S7a (attempts and recovery, #35): `attempt-end.ts` has `finishAttempt`, the only
 ## demo (S13a)
 
 `demo/access.ts` holds the INV-29 checks (`demoAvailability`, `assertPersonaSwitch`, `assertPersonaTarget`): env flag, `workspace.demo_mode`, the real person an active non-simulated admin, the target an active persona of the same workspace; any failure is `not_found`. `demo/faults.ts` is the in-memory `FaultStore` keyed by the installation `cloudId` (its `filter` is the Jira connector's `replyFilter` and consumes a fault once) and the dispatch-end hook that writes `action.fault_injected` naming the arming admin. `demo/reset.ts` resets a session to the real person and writes `demo.persona_reset`.
+
+`demo/setup.ts` (S13b) is `setupDemo`: one transaction, workspace row `FOR UPDATE`, `conflict` when demo mode is on or a House exists, then personas with Homes, the House and grants, rooms with room-master and specialist agents, roles, decisions (through `core/decisions`, as the persona with the real admin recorded) and one system message. The seed is `config/demo/*.yaml` (schema `DemoSeed` in contracts, loader `demo/seed-config.ts`); personas carry a name only. `afterPersonas` is a test seam for the atomicity test.
 Releases (S10a): `src/releases/` has `request.ts` (`insertPendingPublication`, `requestReleaseCommand`), `decide.ts` (`releaseTx`, `rejectTx`, `withdrawTx` with commands), `locks.ts` (`lockForPublication`: rooms sorted, cited decisions FOR SHARE, publication FOR UPDATE, re-read), `read.ts` (`listPublications`, `publicationDtos`), pure `rules.ts` and the `asker-wake.ts` seam S10b fills. Release of an answer whose cited revision is no longer the head is `409 conflict` (`details.reason = source_updated`). `sends/holds/clearance.ts` places clearance holds from the effective cites; `grant.ts` clears only the named hold. Compiler section 5 lists `released` publications newest first; `runs/claim.ts` writes `manifest.publication_ids`; `get publication:<id>` serves only a manifest publication still `released`. Lock order is now task, room, decision, publication, action, approval.
+
+## Asks (S10b)
+
+`releases/ask.ts` (`bridgeAsk`) turns an agent ask into a task of kind `ask` in the answering room, linked to its asker by `task.asked_from_task_id` or `asked_from_reply_request_id` (never `parent_task_id`). `report` with `answer` on such a task writes a pending publication (`releases/answer.ts`); release or reject wakes the asker (`releases/asker-wake.ts`, R4). Limits: 3 asks per task or reply request, one open ask per agent pair (INV-08).
 
 ## judgments (S12a)
 

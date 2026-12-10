@@ -42,6 +42,7 @@ export async function askRooms(db: Db): Promise<AskRooms> {
       principal_id: master.id,
       version: 1,
       kind: 'room_master',
+      accepts: ['ask'],
       model_route: 'turns.default',
       tool_grant: ['get', 'reply', 'report', 'checkpoint'],
       system_prompt: 'You are the Backend master.',
@@ -66,6 +67,12 @@ export async function askRooms(db: Db): Promise<AskRooms> {
         is_admin: false,
       },
     ])
+    .execute();
+  // The Frontend master may ask (07 `ask`); the decision fixture's grant predates the tool.
+  await db
+    .updateTable('agent_definition')
+    .set({ tool_grant: ['get', 'reply', 'save_draft', 'propose_decision', 'propose_send', 'ask'] })
+    .where('principal_id', '=', r.masterAgentId)
     .execute();
   await db
     .updateTable('room')

@@ -2,17 +2,11 @@ import type { DB, Tx } from '@koinos/db';
 import type { Selectable } from 'kysely';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
+import { recordAskAnswer } from '../releases/answer.js';
 import { ATTEMPT_END_HOOKS, type AttemptEndEvent } from './attempt-end-hooks.js';
 import { lockTask, type TaskRow } from './guard.js';
 import { recoverAfterFailure } from './recovery.js';
-import {
-  notifyTask,
-  openChildCount,
-  openDependencyCount,
-  setStatus,
-  wakeDependents,
-  type Who,
-} from './lifecycle.js';
+import { hasOpenWork, notifyTask, setStatus, wakeDependents, type Who } from './lifecycle.js';
 
 export interface AttemptReport {
   summary: string;
@@ -20,6 +14,10 @@ export interface AttemptReport {
   details?: string;
   evidenceRefs?: string[];
   citedDecisionRevisionIds?: string[];
+  /** Kind `ask` (07): the answer that becomes a pending publication. */
+  answer?: string;
+  /** The reporting run, for the manifest's decision revisions an ask answer cites (ruling 4 on #45). */
+  runId?: string;
 }
 
 /**
@@ -35,7 +33,10 @@ export async function recordReport(
   report: AttemptReport,
   attemptNo: number | null,
 ): Promise<TaskRow> {
-  if (task.kind === 'ask') throw new KoinosError('conflict', 'An ask task is answered by S10');
+  // A person never answers an ask (06): the report route stays `conflict` for kind `ask`.
+  if (task.kind === 'ask' && attemptNo === null) {
+    throw new KoinosError('conflict', 'An ask task is answered by its agent');
+  }
   const direct =
     task.reviewer_principal_id === null &&
     task.completion_requires.length === 1 &&
@@ -66,6 +67,7 @@ export async function recordReport(
     realPrincipalId: who.realPrincipalId,
     payload: { taskId: task.id, attemptNo, title: task.title, outcome, ...result },
   });
+  if (task.kind === 'ask') await recordAskAnswer(tx, task, who, report);
   const notify =
     next.status === 'review'
       ? (task.reviewer_principal_id ?? task.owner_principal_id)
@@ -94,7 +96,7 @@ export async function parkOnOpenWork(
 ): Promise<void> {
   const task = await lockTask(tx, run.workspaceId, run.taskId);
   if (task.status !== 'active' || task.current_attempt_no !== run.attemptNo) return;
-  if ((await openDependencyCount(tx, task.id)) + (await openChildCount(tx, task.id)) === 0) return;
+  if (!(await hasOpenWork(tx, task.id))) return;
   // The run's outcome does not end the attempt (05 Run outcomes, row 1): it stays live and the wake
   // starts a new run on it.
   const live = await tx
@@ -117,7 +119,7 @@ export async function parkOnOpenWork(
  * 05 Task `report` (agent) and Attempt `running → ended(completed)`, in one transaction (INV-18):
  * only the task's current attempt, while `starting` or `running` and the task `active`, may close
  * it. A report from any other attempt is `fenced` (S7 stores such a late result as evidence).
- * Kind `ask` reports belong to S10. The MCP `report` and S7's other outcomes call or extend this.
+ * Kind `ask` reports carry an `answer` (a pending publication, `recordAskAnswer`). The MCP `report` and S7's other outcomes call or extend this.
  */
 export async function endAttemptCompleted(
   tx: Tx,
@@ -150,7 +152,9 @@ export async function endAttemptCompleted(
   ) {
     throw new KoinosError('fenced', 'This attempt is no longer the current one');
   }
-  if (task.kind === 'ask') throw new KoinosError('conflict', 'An ask task is answered by S10');
+  if (task.kind === 'ask' && !input.report.answer) {
+    throw new KoinosError('validation_failed', 'An ask is answered with `answer`');
+  }
   const who = { principalId: input.agentPrincipalId, realPrincipalId: input.agentPrincipalId };
   return finishAttempt(tx, task, attempt, 'completed', { who, report: input.report });
 }

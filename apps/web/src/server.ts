@@ -7,6 +7,7 @@ import {
   EMPTY_CONNECTOR_REGISTRY,
   FaultStore,
   registerFaultEventHook,
+  settleLateFaults,
   type ConnectorRegistry,
 } from '@koinos/core';
 import { fetchMyself } from '@koinos/connectors';
@@ -135,6 +136,12 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   app.addHook('onClose', (_app, done) => {
     unregisterFaultHook();
     done();
+  });
+  // A drop whose action left `dispatching` first (timeout, sweep) never reached that hook: account
+  // for it before the response that learned of it is sent, so the audit stays truthful.
+  app.addHook('onSend', async (_req, _reply, payload) => {
+    if (faults.droppedActionIds().length > 0) await settleLateFaults(db, faults);
+    return payload;
   });
 
   app.addHook('onResponse', (req, reply, done) => {

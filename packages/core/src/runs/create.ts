@@ -1,4 +1,5 @@
 import { enqueue, type Tx } from '@koinos/db';
+import { controllerOf } from '../sends/guards.js';
 import { isFrozen } from '../handoffs/freeze.js';
 import { sql, type Selectable } from 'kysely';
 import type { DB } from '@koinos/db';
@@ -116,6 +117,12 @@ export async function createAttemptRun(
     .orderBy('version', 'desc')
     .limit(1)
     .executeTakeFirstOrThrow();
+  // 05 Run: an `ask` attempt acts for the answering room's controller at run creation; the asker
+  // and its person gain no read. Other attempts act for the task owner.
+  const actingFor =
+    task.kind === 'ask'
+      ? ((await controllerOf(tx, task.room_id)) ?? task.owner_principal_id)
+      : task.owner_principal_id;
   const run = await tx
     .insertInto('run')
     .values({
@@ -125,7 +132,7 @@ export async function createAttemptRun(
       agent_definition_id: definition.id,
       task_id: task.id,
       attempt_no: attemptNo,
-      acting_for_principal_id: task.owner_principal_id,
+      acting_for_principal_id: actingFor,
       audience_room_id: task.output_room_id,
       read_only: false,
       budget_microusd: String(runBudgetMicrousd),
