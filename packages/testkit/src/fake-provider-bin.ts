@@ -49,6 +49,15 @@ createServer((req, res) => {
       res.writeHead(204).end();
       return;
     }
+    // Journey mode: this chat double does not speak the Decisions-API shape, so it refuses it (a 4xx), and
+    // the gateway's one fallback call reaches the fake System One (08 section 5). Streaming a chat answer
+    // there would be read as an answer-less 200 and abstain every judgment.
+    if (mode === 'journey' && (req.url ?? '').endsWith('/systemone')) {
+      for await (const c of req) void c;
+      res.writeHead(404, { 'content-type': 'application/json' });
+      res.end('{"error":"not a System One provider"}');
+      return;
+    }
     let raw = '';
     for await (const c of req) raw += String(c);
     let body: ChatBody = {};
