@@ -65,7 +65,7 @@ Allowed imports (enforced by ESLint `import-x/no-restricted-paths`; anything not
 | `apps/ui` | `contracts` only |
 | `testkit` | everything; imported only from test files |
 
-Inside `core`, `authz`, `sends`, `tasks` and `handoffs` MUST NOT import `judgments` (INV-11).
+Inside `core`, `authz`, `sends`, `tasks`, `handoffs`, `feed`, `decisions` and `watcher` MUST NOT import `judgments` (INV-11), directly or through a barrel (`tooling/judgment-isolation.test.ts` walks the import graph). `core/feed/judgment-trigger.ts` is the only bridge: it imports `@koinos/db`, `@koinos/contracts` and `kysely`, and enqueues `judgment.evaluate` in the event's transaction.
 
 ## Root scripts (names fixed; CI calls exactly these)
 

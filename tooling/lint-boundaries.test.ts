@@ -57,7 +57,7 @@ describe('import boundaries (02)', () => {
     expect(rules).toContain('import-x/no-restricted-paths');
   });
 
-  it.each(['sends', 'tasks', 'handoffs'])(
+  it.each(['sends', 'tasks', 'handoffs', 'feed', 'decisions', 'watcher'])(
     'INV-11 core/%s may not import judgments either',
     async (dir) => {
       const rules = await lint(
@@ -81,6 +81,19 @@ describe('import boundaries (02)', () => {
         "import { x } from '../places/index.js';\nexport const y = x;\n",
       ),
     ).toEqual([]);
+  });
+
+  it('core/judgments may import ../feed and ../decisions', async () => {
+    touch('packages/core/src/feed/index.ts');
+    touch('packages/core/src/decisions/index.ts');
+    for (const dir of ['feed', 'decisions']) {
+      expect(
+        await lint(
+          'packages/core/src/judgments/b.ts',
+          `import { x } from '../${dir}/index.js';\nexport const y = x;\n`,
+        ),
+      ).toEqual([]);
+    }
   });
 
   it('apps/ui importing @koinos/db is a lint error; @koinos/contracts is allowed', async () => {
