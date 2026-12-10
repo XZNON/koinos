@@ -1,6 +1,6 @@
 import type { PublicationDto } from '@koinos/contracts';
 import { describe, expect, it } from 'vitest';
-import { emptyLine, releaseRows } from './panel-state.js';
+import { emptyLine, releaseError, releaseRows } from './panel-state.js';
 
 const pub = (over: Partial<PublicationDto> = {}): PublicationDto => ({
   id: 'pub1',
@@ -67,5 +67,33 @@ describe('releaseRows', () => {
 describe('emptyLine', () => {
   it('names the room whose disclosure owner releases answers', () => {
     expect(emptyLine('Backend')).toBe("Only Backend's disclosure owner releases answers");
+  });
+});
+
+describe('releaseError', () => {
+  const conflict = (reason?: string) => ({
+    status: 409,
+    details: reason ? { reason } : undefined,
+  });
+  it('says the source changed only for source_updated', () => {
+    expect(releaseError('release', conflict('source_updated'))).toMatch(
+      /^Source changed since this answer/,
+    );
+  });
+  it('not_pending: already decided, refresh and show its current state', () => {
+    const m = releaseError('release', conflict('not_pending'));
+    expect(m).toMatch(/already decided/i);
+    expect(m).not.toMatch(/source changed/i);
+  });
+  it('body_mismatch: the answer changed, refresh', () => {
+    const m = releaseError('release', conflict('body_mismatch'));
+    expect(m).toMatch(/answer changed/i);
+    expect(m).not.toMatch(/source changed/i);
+  });
+  it('an unknown 409 or another failure never claims a cause', () => {
+    expect(releaseError('release', conflict('something_else'))).not.toMatch(/source changed/i);
+    expect(releaseError('release', conflict())).not.toMatch(/source changed/i);
+    expect(releaseError('reject', conflict('source_updated'))).not.toMatch(/source changed/i);
+    expect(releaseError('release', { status: 500 })).toBe('That did not go through. Try again.');
   });
 });

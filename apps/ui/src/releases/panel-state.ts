@@ -55,5 +55,20 @@ export function releaseRows(items: readonly PublicationDto[]): ReleaseRow[] {
 export const emptyLine = (roomName: string): string =>
   `Only ${roomName}'s disclosure owner releases answers`;
 
-export const SOURCE_CHANGED_HINT =
-  'Source changed since this answer. Reject it, or ask for a fresh answer.';
+const GENERIC = 'That did not go through. Try again.';
+
+/** The truthful line for a failed step; only a 409 whose reason is `source_updated` blames the source. */
+export function releaseError(
+  verb: ReleaseVerb,
+  error: { status?: number; details?: Record<string, unknown> | undefined },
+): string {
+  if (error.status !== 409) return GENERIC;
+  const reason = error.details?.reason;
+  if (reason === 'not_pending')
+    return 'This answer is already decided. The list is refreshing to show its current state.';
+  if (verb === 'release' && reason === 'source_updated')
+    return 'Source changed since this answer. Reject it, or ask for a fresh answer.';
+  if (verb === 'release' && reason === 'body_mismatch')
+    return 'The answer changed. The list is refreshing; read it again before releasing.';
+  return GENERIC;
+}

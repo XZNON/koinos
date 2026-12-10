@@ -167,9 +167,16 @@ test('releases: pending answer invisible, owner releases, label, clearance, sour
   const draftUrl = page.url();
   const artifactId = draftUrl.split('/').pop() ?? '';
   const pubId = psql(`SELECT id FROM publication WHERE source_room_id = '${backend}'`);
-  psql(
-    `UPDATE artifact_revision SET cites_publication_ids = ARRAY['${pubId}']::uuid[] WHERE artifact_id = '${artifactId}'`,
-  );
+  // Cite the answer through the API (a new draft revision), then reload so the Draft screen has it.
+  await post(page, `/artifacts/${artifactId}/revisions`, {
+    commandKey: key(),
+    controlGeneration: Number(psql(`SELECT control_generation FROM room WHERE id = '${frontend}'`)),
+    baseRevNo: 1,
+    body: 'Retries are limited.',
+    basedOnDecisionRevisionIds: [],
+    citesPublicationIds: [pubId],
+  });
+  await page.reload();
   await page.getByLabel('Jira issue').fill('CKO-1');
   await page.getByRole('button', { name: 'Propose send' }).click();
   const clearance = page

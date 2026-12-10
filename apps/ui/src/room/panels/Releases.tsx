@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ApiError, isNotFound } from '../../api/client.js';
 import { usePublications, usePublicationStep, useRoomName } from '../../api/releases.js';
 import type { PublicationVerb } from '../../api/releases.js';
-import { emptyLine, releaseRows, SOURCE_CHANGED_HINT } from '../../releases/panel-state.js';
+import { emptyLine, releaseError, releaseRows } from '../../releases/panel-state.js';
 
 const LABEL: Record<PublicationVerb, string> = {
   release: 'Release',
@@ -60,14 +60,7 @@ export function Releases({ roomId }: { roomId: string }) {
                         ...(verb === 'release' ? { body: row.releaseBody } : {}),
                       },
                       {
-                        onError: (e) =>
-                          setHint(
-                            e instanceof ApiError && e.status === 409
-                              ? verb === 'release'
-                                ? SOURCE_CHANGED_HINT
-                                : 'That answer changed. Reload and try again.'
-                              : 'That did not go through. Try again.',
-                          ),
+                        onError: (e) => setHint(releaseError(verb, e instanceof ApiError ? e : {})),
                       },
                     );
                   }}
