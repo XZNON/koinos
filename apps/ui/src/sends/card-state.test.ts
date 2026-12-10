@@ -44,11 +44,33 @@ const action = (over: Partial<ActionDto> = {}): ActionDto => ({
     canCancel: false,
     canSendAgain: false,
     canCheckAgain: false,
+    canPlaceHold: false,
   },
   version: 1,
   createdAt: '2026-12-10T10:00:00.000Z',
   ...over,
 });
+const staleHold: ActionDto['holds'][number] = {
+  id: id(5),
+  actionId: id(1),
+  kind: 'stale',
+  reason: 'Source moved',
+  state: 'active',
+  placedBy: { id: id(9), kind: 'system', displayName: 'Koinos', simulated: false, actsFor: null },
+  publicationId: null,
+  decisionRevision: null,
+  clearMode: null,
+  clearedBy: null,
+  clearReason: null,
+  createdAt: '2026-12-10T10:00:00.000Z',
+  clearedAt: null,
+  viewer: {
+    canMarkReady: false,
+    canBackupClear: false,
+    canOverrideStale: false,
+    canGrantClearance: false,
+  },
+};
 const labels = (a: ActionDto, forge = false) =>
   sendCardView(a, { forge }).buttons.map((b) => b.label);
 
@@ -61,6 +83,7 @@ describe('sendCardView', () => {
         canCancel: true,
         canSendAgain: false,
         canCheckAgain: false,
+        canPlaceHold: false,
       },
     });
     expect(labels(mine)).toEqual(['Approve', 'Cancel send']);
@@ -80,6 +103,7 @@ describe('sendCardView', () => {
         canCancel: true,
         canSendAgain: false,
         canCheckAgain: false,
+        canPlaceHold: false,
       },
     });
     expect(labels(a, true)).toEqual(['Confirm send', 'Cancel send']);
@@ -102,6 +126,7 @@ describe('sendCardView', () => {
           canCancel: false,
           canSendAgain: false,
           canCheckAgain: false,
+          canPlaceHold: false,
         },
       }),
       { forge: false, names: new Map([[id(20), 'Pia']]) },
@@ -111,10 +136,7 @@ describe('sendCardView', () => {
   });
 
   it('an active hold blocks and says why', () => {
-    const view = sendCardView(
-      action({ holds: [{ id: id(5), kind: 'stale', reason: 'Source moved', state: 'active' }] }),
-      { forge: false },
-    );
+    const view = sendCardView(action({ holds: [staleHold] }), { forge: false });
     expect(view.lines).toContain('Blocked by a hold: Source moved');
     expect(view.needsPublisher).toBe(false);
   });
@@ -149,6 +171,7 @@ describe('sendCardView', () => {
         canCancel: false,
         canSendAgain: true,
         canCheckAgain: true,
+        canPlaceHold: false,
       },
     });
     expect(labels(publisher, true)).toEqual(['Check again', 'Send again']);

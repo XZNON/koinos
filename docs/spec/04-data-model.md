@@ -5,6 +5,10 @@ PostgreSQL 18. SQL migrations under `packages/db/migrations/` ([02](02-stack.md)
 - IDs: `uuid DEFAULT uuidv7()` (PostgreSQL 18 built-in) everywhere. Timestamps `timestamptz`, server clock, UTC. Money: integer micro-USD (`bigint`). Bodies: Markdown `text` in the row (D09).
 - Every scoped table carries `workspace_id`. References to `room`, `principal` and `house` are composite `(workspace_id, id)` foreign keys, so no row points across workspaces. Every repository query filters by `workspace_id` (INV-02). No RLS (Q-13). State columns are `text` with `CHECK` lists; transitions are in [05](05-state-machines.md).
 
+## Lock order
+
+Every transaction that locks rows takes them in one order: task, room, decision, action, approval. `appendEvent` locks the room, so any path that writes an event locks the room before the action. Helpers in `core/sends/locks.ts`: `lockRoom`, `lockActionForWrite` and `lockActionOrThrow` (room, then action; used by claim, holds, outcome, reconcile, send again, cancel and approve). Saves, proposes and holds lock the room, then `decision FOR SHARE`, then the action. Approving a decision locks the tasks and rooms the watcher will touch, then `decision FOR UPDATE`, re-reads that scope and retries the command if it grew (`ScopeGrew`, at most 5 times, also on `40P01`).
+
 ## Identity and access
 ```sql
 -- Tenant. Standalone: created by the operator CLI. Forge: created by the first invocation of an installation.

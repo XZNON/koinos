@@ -13,6 +13,7 @@ import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { authorizeRoom } from '../places/rooms.js';
 import { assertController, lockRoomGeneration } from '../sends/guards.js';
+import { stopLiveAttemptOnClose } from './attempt-stop.js';
 import { hasLiveAttempt } from './recovery.js';
 import { escalateLimit } from './escalate.js';
 import {
@@ -417,8 +418,9 @@ function ownerCommand(route: typeof ROUTES.cancel | typeof ROUTES.fail, event: '
       },
       async (tx) => {
         const task = await lockTask(tx, actor.workspaceId, taskId);
-        // Stopping a live attempt is S7's; its run's later report is refused because the task is closed.
         const next = await setStatus(tx, task, event, whoOf(actor));
+        // 05 Task `cancel` / `fail`: a live attempt is stopped; a late report is refused (task closed).
+        await stopLiveAttemptOnClose(tx, next, whoOf(actor));
         await notifyDependencyEnded(tx, next, event === 'cancel' ? 'cancelled' : 'failed');
         return { status: 200, body: await buildTaskDto(tx, next) };
       },

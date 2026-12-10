@@ -32,12 +32,12 @@ describe('statusLabel', () => {
     expect(statusLabel('unassigned', null)).toBe('Unassigned');
     expect(statusLabel('active', null)).toBe('Active');
     expect(statusLabel('review', null)).toBe('In review');
-    expect(statusLabel('waiting', { kind: 'input', onPrincipalId: null })).toBe(
+    expect(statusLabel('waiting', { kind: 'input', onPrincipalId: null, messageId: null })).toBe(
       'Waiting for input',
     );
-    expect(statusLabel('waiting', { kind: 'dependency', onPrincipalId: null })).toBe(
-      'Waiting for a dependency',
-    );
+    expect(
+      statusLabel('waiting', { kind: 'dependency', onPrincipalId: null, messageId: null }),
+    ).toBe('Waiting for a dependency');
   });
 });
 
@@ -63,7 +63,12 @@ describe('waitingBanner', () => {
   it('shows only for waiting tasks', () => {
     expect(waitingBanner(task({ status: 'active' }))).toBeNull();
     expect(
-      waitingBanner(task({ status: 'waiting', waiting: { kind: 'input', onPrincipalId: 'p1' } })),
+      waitingBanner(
+        task({
+          status: 'waiting',
+          waiting: { kind: 'input', onPrincipalId: 'p1', messageId: null },
+        }),
+      ),
     ).toBe('Waiting for an answer');
   });
   it('counts the dependencies that are still open', () => {
@@ -72,7 +77,7 @@ describe('waitingBanner', () => {
       waitingBanner(
         task({
           status: 'waiting',
-          waiting: { kind: 'dependency', onPrincipalId: null },
+          waiting: { kind: 'dependency', onPrincipalId: null, messageId: null },
           dependencies: deps as TaskDto['dependencies'],
         }),
       ),

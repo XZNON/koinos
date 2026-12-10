@@ -37,6 +37,20 @@ export const AttemptDto = z.object({
   outcome: AttemptOutcome.nullable(),
   startedAt: IsoTimestamp,
   endedAt: IsoTimestamp.nullable(),
+  stopRequestedAt: IsoTimestamp.nullable(),
+  stopConfirmedAt: IsoTimestamp.nullable(),
+  stopEvidence: z.string().nullable(),
+  leaseExpiresAt: IsoTimestamp.nullable(),
+  checkpoint: z.record(z.string(), z.unknown()),
+  /** Output kept as evidence only (INV-18): never applied to the task. */
+  lateResults: z.array(
+    z.object({
+      at: IsoTimestamp,
+      source: z.enum(['bridge', 'supervisor']),
+      tool: z.string().nullable(),
+      text: z.string(),
+    }),
+  ),
 });
 export type AttemptDto = z.infer<typeof AttemptDto>;
 
@@ -82,7 +96,17 @@ export const TaskDto = TaskSummaryDto.extend({
   openHandoff: HandoffDto.optional(),
   currentAttemptNo: z.number().int(),
   restartCount: z.number().int(),
-  waiting: z.object({ kind: TaskWaitingKind, onPrincipalId: Uuid.nullable() }).nullable(),
+  waiting: z
+    .object({
+      kind: TaskWaitingKind,
+      onPrincipalId: Uuid.nullable(),
+      messageId: Uuid.nullable(),
+    })
+    .nullable(),
+  /** The current attempt's checkpoint `next_step`. */
+  checkpointSummary: z.string().nullable(),
+  /** Recovering after the automatic restart also failed: waits for a person's direction (Q-12). */
+  escalated: z.boolean(),
   result: z.record(z.string(), z.unknown()).nullable(),
   outcome: TaskOutcome.nullable(),
   stale: z.boolean(),
@@ -136,6 +160,21 @@ export type AssignTaskBody = z.infer<typeof AssignTaskBody>;
 
 export const TaskCommandBody = z.object({ commandKey: CommandKey });
 export type TaskCommandBody = z.infer<typeof TaskCommandBody>;
+
+/** `POST /tasks/:id/stop` (06): fenced by `attemptNo`. */
+export const StopTaskBody = z.object({
+  commandKey: CommandKey,
+  attemptNo: z.number().int().positive(),
+});
+export type StopTaskBody = z.infer<typeof StopTaskBody>;
+
+/** `POST /tasks/:id/restart` G (06): an explicit restart; `direction` goes to the checkpoint `notes`. */
+export const RestartTaskBody = z.object({
+  commandKey: CommandKey,
+  controlGeneration: Generation,
+  direction: z.string().trim().min(1).max(2_000).optional(),
+});
+export type RestartTaskBody = z.infer<typeof RestartTaskBody>;
 
 /** The result of a report (07 `report`, 06 `POST /tasks/:id/report`). */
 export const ReportBody = z.object({

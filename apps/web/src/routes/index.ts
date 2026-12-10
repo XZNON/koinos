@@ -3,6 +3,8 @@ import { accountLinkRoutes } from './account-links.js';
 import { actionRoutes } from './actions.js';
 import { artifactRoutes } from './artifacts.js';
 import { authRoutes } from './auth.js';
+import { decisionRoutes } from './decisions.js';
+import { holdRoutes } from './holds.js';
 import { eventRoutes } from './events.js';
 import { invitationRoutes } from './invitations.js';
 import { jiraRoutes } from './jira.js';
@@ -18,6 +20,7 @@ import { handoffRoutes } from './handoffs.js';
 import { notificationRoutes } from './notifications.js';
 import { principalRoutes } from './principals.js';
 import { roomRoutes } from './rooms.js';
+import { runRoutes } from './runs.js';
 import { taskRoutes } from './tasks.js';
 import type { RouteRegistrar } from './types.js';
 
@@ -39,9 +42,12 @@ export const API_ROUTES: readonly RouteRegistrar[] = [
   homeRoutes,
   artifactRoutes,
   actionRoutes,
+  decisionRoutes,
+  holdRoutes,
   taskRoutes,
   handoffRoutes,
   opsRoutes,
+  runRoutes,
 ];
 
 export type { RouteDeps, RouteRegistrar } from './types.js';

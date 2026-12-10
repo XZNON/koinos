@@ -7,7 +7,7 @@ import type {
 import type { Db, Tx } from '@koinos/db';
 import { sql } from 'kysely';
 import type { Actor } from '../authz/actor.js';
-import { runCommand, type CommandOutcome } from '../commands/receipts.js';
+import { runCommand, type CommandOutcome, type CommandResult } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { authorizeRoom } from '../places/rooms.js';
@@ -63,7 +63,15 @@ async function resolveSources(
       .selectFrom('decision_revision as r')
       .innerJoin('decision as d', 'd.id', 'r.decision_id')
       .innerJoin('room as dr', 'dr.id', 'd.room_id')
-      .select(['r.id', 'r.decision_id', 'r.rev_no', 'd.room_id', 'd.release_scope', 'dr.house_id'])
+      .select([
+        'r.id',
+        'r.decision_id',
+        'r.rev_no',
+        'r.status',
+        'd.room_id',
+        'd.release_scope',
+        'dr.house_id',
+      ])
       .where('d.workspace_id', '=', workspaceId)
       .where('r.id', 'in', all)
       .execute();
@@ -72,6 +80,7 @@ async function resolveSources(
       const r = rows.find((x) => x.id === id);
       const readable =
         r &&
+        (r.status === 'approved' || r.status === 'superseded') &&
         (r.room_id === roomId ||
           (r.release_scope === 'house' && room.house_id !== null && r.house_id === room.house_id));
       if (!readable) throw notFound();
@@ -321,92 +330,101 @@ export function saveDraftCommand(
       params: { id: artifactId },
       body,
     },
-    async (tx) => {
-      const artifact = await tx
-        .selectFrom('artifact')
-        .selectAll()
-        .where('id', '=', artifactId)
-        .where('workspace_id', '=', actor.workspaceId)
-        .forUpdate()
-        .executeTakeFirstOrThrow();
-      if (run) await assertRunGeneration(tx, run.auth, artifact.room_id);
-      else {
-        await lockRoomGeneration(tx, actor.workspaceId, artifact.room_id, body.controlGeneration);
-      }
-      if (body.baseRevNo !== artifact.head_rev_no) {
-        throw new KoinosError('head_moved', 'The draft changed since you opened it', {
-          headRevNo: artifact.head_rev_no,
-        });
-      }
-      const head = await tx
-        .selectFrom('artifact_revision')
-        .select(['based_on_decision_revision_ids', 'cites_publication_ids'])
-        .where('artifact_id', '=', artifactId)
-        .where('rev_no', '=', artifact.head_rev_no)
-        .executeTakeFirstOrThrow();
-      const revision = await insertRevision(tx, {
-        actor,
-        roomId: artifact.room_id,
-        artifactId,
-        revNo: artifact.head_rev_no + 1,
-        body: body.body,
-        declaredDecisions: body.basedOnDecisionRevisionIds,
-        declaredPublications: body.citesPublicationIds,
-        carriedDecisions: head.based_on_decision_revision_ids,
-        carriedPublications: head.cites_publication_ids,
-        ...(run ? { manifest: await loadRunManifest(tx, run.auth), runId: run.auth.runId } : {}),
-      });
-      await tx
-        .updateTable('artifact')
-        .set({ head_rev_no: revision.rev_no })
-        .where('id', '=', artifactId)
-        .execute();
-      const proposed = await tx
-        .selectFrom('action')
-        .select('id')
-        .where('artifact_id', '=', artifactId)
-        .where('state', '=', 'proposed')
-        .forUpdate()
-        .execute();
-      const by = { actorPrincipalId: actor.principalId, realPrincipalId: actor.realPrincipalId };
-      if (proposed.length > 0) {
-        const ids = proposed.map((p) => p.id);
-        await tx
-          .updateTable('action')
-          .set({ artifact_revision_id: revision.id, version: sql`version + 1` })
-          .where('id', 'in', ids)
-          .execute();
-        await retireActiveApprovals(
-          tx,
-          { workspaceId: actor.workspaceId, actionIds: ids },
-          'revision_changed',
-          by,
-        );
-        for (const id of ids) {
-          await placeSourceHolds(
-            tx,
-            { id, workspaceId: actor.workspaceId },
-            {
-              id: revision.id,
-              basedOn: revision.based_on_decision_revision_ids,
-              cites: revision.cites_publication_ids,
-            },
-          );
-        }
-      }
-      await appendEvent(tx, {
-        workspaceId: actor.workspaceId,
-        roomId: artifact.room_id,
-        kind: 'artifact.revision_saved',
-        subjectKind: 'artifact',
-        subjectId: artifactId,
-        actorPrincipalId: actor.principalId,
-        realPrincipalId: actor.realPrincipalId,
-        payload: { artifactId, revNo: revision.rev_no, stale: revision.stale },
-      });
-      return { status: 201, body: await artifactDto(tx, actor, artifactId) };
-    },
+    (tx) => saveDraftTx(tx, actor, artifactId, body, run),
   );
+}
+
+/** The save inside a transaction, for the command and for race tests. */
+export async function saveDraftTx(
+  tx: Tx,
+  actor: Actor,
+  artifactId: string,
+  body: SaveDraftBody,
+  run?: RunWrite,
+): Promise<CommandResult<ArtifactDto>> {
+  const artifact = await tx
+    .selectFrom('artifact')
+    .selectAll()
+    .where('id', '=', artifactId)
+    .where('workspace_id', '=', actor.workspaceId)
+    .forUpdate()
+    .executeTakeFirstOrThrow();
+  if (run) await assertRunGeneration(tx, run.auth, artifact.room_id);
+  else {
+    await lockRoomGeneration(tx, actor.workspaceId, artifact.room_id, body.controlGeneration);
+  }
+  if (body.baseRevNo !== artifact.head_rev_no) {
+    throw new KoinosError('head_moved', 'The draft changed since you opened it', {
+      headRevNo: artifact.head_rev_no,
+    });
+  }
+  const head = await tx
+    .selectFrom('artifact_revision')
+    .select(['based_on_decision_revision_ids', 'cites_publication_ids'])
+    .where('artifact_id', '=', artifactId)
+    .where('rev_no', '=', artifact.head_rev_no)
+    .executeTakeFirstOrThrow();
+  const revision = await insertRevision(tx, {
+    actor,
+    roomId: artifact.room_id,
+    artifactId,
+    revNo: artifact.head_rev_no + 1,
+    body: body.body,
+    declaredDecisions: body.basedOnDecisionRevisionIds,
+    declaredPublications: body.citesPublicationIds,
+    carriedDecisions: head.based_on_decision_revision_ids,
+    carriedPublications: head.cites_publication_ids,
+    ...(run ? { manifest: await loadRunManifest(tx, run.auth), runId: run.auth.runId } : {}),
+  });
+  await tx
+    .updateTable('artifact')
+    .set({ head_rev_no: revision.rev_no })
+    .where('id', '=', artifactId)
+    .execute();
+  const proposed = await tx
+    .selectFrom('action')
+    .select('id')
+    .where('artifact_id', '=', artifactId)
+    .where('state', '=', 'proposed')
+    .forUpdate()
+    .execute();
+  const by = { actorPrincipalId: actor.principalId, realPrincipalId: actor.realPrincipalId };
+  if (proposed.length > 0) {
+    const ids = proposed.map((p) => p.id);
+    await tx
+      .updateTable('action')
+      .set({ artifact_revision_id: revision.id, version: sql`version + 1` })
+      .where('id', 'in', ids)
+      .execute();
+    await retireActiveApprovals(
+      tx,
+      { workspaceId: actor.workspaceId, actionIds: ids },
+      'revision_changed',
+      by,
+    );
+    for (const id of ids) {
+      await placeSourceHolds(
+        tx,
+        { id, workspaceId: actor.workspaceId },
+        {
+          id: revision.id,
+          basedOn: revision.based_on_decision_revision_ids,
+          cites: revision.cites_publication_ids,
+        },
+      );
+    }
+  }
+  await appendEvent(tx, {
+    workspaceId: actor.workspaceId,
+    roomId: artifact.room_id,
+    kind: 'artifact.revision_saved',
+    subjectKind: 'artifact',
+    subjectId: artifactId,
+    actorPrincipalId: actor.principalId,
+    realPrincipalId: actor.realPrincipalId,
+    payload: { artifactId, revNo: revision.rev_no, stale: revision.stale },
+  });
+  return { status: 201, body: await artifactDto(tx, actor, artifactId) };
 }
 
 /** `GET /rooms/:id/artifacts`. */

@@ -55,6 +55,7 @@ export const EVENT_KINDS = [
   'task.jira_unlinked',
   'attempt.created',
   'attempt.late_result',
+  'hold.placed',
   'attempt.stopping',
   'attempt.ended',
   'attempt.unresolved',
@@ -75,6 +76,12 @@ export const EVENT_KINDS = [
   'approval.retired',
   'handoff.offered',
   'handoff.state_changed',
+  'decision_revision.proposed',
+  'decision_revision.approved',
+  'decision_revision.rejected',
+  'decision_revision.withdrawn',
+  'artifact.marked_stale',
+  'publication.source_updated',
 ] as const;
 
 export const EventKind = z.enum(EVENT_KINDS);

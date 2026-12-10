@@ -21,3 +21,5 @@ export * from './sends.js';
 export * from './mcp.js';
 export * from './tasks.js';
 export * from './handoffs.js';
+export * from './decisions.js';
+export * from './holds.js';

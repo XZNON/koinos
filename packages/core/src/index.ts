@@ -63,6 +63,7 @@ export {
 } from './runs/claim.js';
 export { cancelQueuedRuns, endRun, endRunInTx, type EndRunInput } from './runs/end.js';
 export { markRunReady } from './runs/ready.js';
+export { stopRunCommand } from './runs/stop.js';
 export { getProvenance } from './runs/provenance.js';
 export {
   createAgentFromTemplate,
@@ -184,3 +185,6 @@ export { resumeReplyRequest } from './chat/resume.js';
 export { nextUtcResume } from './runs/end.js';
 export type { GatewayRunOutcomes } from './runs/gateway-outcomes.js';
 export * from './handoffs/index.js';
+export * from './decisions/index.js';
+export { runWatcher, lockWatcherScope, type WatcherInput } from './watcher/index.js';
+export { hasRoomRole, roomRoleHolders, systemPrincipalId } from './authz/roles.js';
