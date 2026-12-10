@@ -75,12 +75,20 @@ export const TaskViewerCan = z.object({
   manage: z.boolean(),
   assign: z.boolean(),
   respond: z.boolean(),
+  /** The viewer is the person an offered external agent acts for: they may decline the offer for it. */
+  declineForAgent: z.boolean(),
   report: z.boolean(),
   review: z.boolean(),
   cancel: z.boolean(),
   fail: z.boolean(),
   /** The task owner, with no open handoff on the task. */
   offerControl: z.boolean().default(false),
+  /** Stop the current internal attempt (06 `POST /tasks/:id/stop`); never on an external one (ruling 5 on #35). */
+  stop: z.boolean(),
+  /** Restart a `recovering` task with no live attempt (06 `POST /tasks/:id/restart`, INV-19). */
+  restart: z.boolean(),
+  /** The person a `waiting(input)` task waits for: their reply in the thread wakes it (R3). */
+  answer: z.boolean(),
 });
 export type TaskViewerCan = z.infer<typeof TaskViewerCan>;
 
@@ -104,6 +112,9 @@ export const TaskDto = TaskSummaryDto.extend({
       kind: TaskWaitingKind,
       onPrincipalId: Uuid.nullable(),
       messageId: Uuid.nullable(),
+      /** Who the task waits for, and the question asked (`input` only; the question is agent-authored). */
+      onPerson: PrincipalRef.nullable(),
+      question: z.string().nullable(),
     })
     .nullable(),
   /** The current attempt's checkpoint `next_step`. */

@@ -14,6 +14,7 @@ import {
   SimpleAction,
 } from '../tasks/TaskForms.js';
 import { queuedLine, statusLabel, taskActions, waitingBanner } from '../tasks/task-view.js';
+import { AttemptsPanel } from '../tasks/AttemptsPanel.js';
 import { PageSubjectNote } from '../judgments/SubjectNote.js';
 import { NotFound } from './NotFound.js';
 
@@ -40,7 +41,9 @@ export function Task() {
   if (!task.data) return <p className="p-6 text-sm text-gray-500">Loading…</p>;
   const t = task.data;
   const actions = taskActions(t);
-  const banner = waitingBanner(t);
+  // A waiting-for-input banner is the attempts panel's (it names the person and the question).
+  const banner = t.waiting?.kind === 'input' ? null : waitingBanner(t);
+  const recovering = t.status === 'recovering';
   const result = t.result as { summary?: string; details?: string | null } | null;
 
   return (
@@ -120,12 +123,14 @@ export function Task() {
         </section>
       )}
 
+      <AttemptsPanel task={t} />
+
       {t.jiraIssueKey && <JiraIssueCard issueKey={t.jiraIssueKey} />}
 
       <DependencyList task={t} manage={actions.links} />
 
       <section aria-label="Actions" className="flex flex-col gap-3">
-        {actions.assign && <AssignForm task={t} />}
+        {actions.assign && !recovering && <AssignForm task={t} />}
         {(actions.accept || actions.decline) && (
           <div className="flex gap-2">
             {actions.accept && <SimpleAction task={t} action="accept" label="Accept" />}
@@ -135,10 +140,12 @@ export function Task() {
         {actions.report && <ReportForm task={t} />}
         {actions.acceptResult && <ReviewActions task={t} />}
         {actions.links && <JiraLinkForm task={t} />}
-        {(actions.cancel || actions.fail) && (
+        {(actions.cancel || (actions.fail && !recovering)) && (
           <div className="flex gap-2">
             {actions.cancel && <SimpleAction task={t} action="cancel" label="Cancel task" />}
-            {actions.fail && <SimpleAction task={t} action="fail" label="Mark failed" />}
+            {actions.fail && !recovering && (
+              <SimpleAction task={t} action="fail" label="Mark failed" />
+            )}
           </div>
         )}
       </section>

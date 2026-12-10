@@ -69,7 +69,7 @@ export {
 } from './runs/claim.js';
 export { cancelQueuedRuns, endRun, endRunInTx, type EndRunInput } from './runs/end.js';
 export { markRunReady } from './runs/ready.js';
-export { stopRunCommand } from './runs/stop.js';
+export { stopRunCommand, viewerCanStopRun } from './runs/stop.js';
 export { getProvenance } from './runs/provenance.js';
 export {
   createAgentFromTemplate,
@@ -209,3 +209,4 @@ export * from './demo/index.js';
 export { mintPat, hashPat, authenticatePat, PAT_PREFIX, type PatAuth } from './pat/token.js';
 export { createPat, listPats, revokePat } from './pat/commands.js';
 export { patGet, patReply } from './pat/bridge.js';
+export { patSaveDraft, patProposeSend, patProposeDecision } from './pat/bridge-writes.js';

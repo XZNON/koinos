@@ -54,6 +54,21 @@ async function assertMayStopRun(db: Db | Tx, actor: Actor, runId: string): Promi
 }
 
 /**
+ * `GET /runs/:id/viewer` `stop`: the rule `POST /runs/:id/stop` enforces, plus `false` once the run has
+ * nothing to stop. A run that is missing, in another workspace or unreadable is `not_found` (INV-02, INV-04).
+ */
+export async function viewerCanStopRun(db: Db, actor: Actor, runId: string): Promise<boolean> {
+  const run = await loadRun(db, actor.workspaceId, runId);
+  try {
+    await assertMayStopRun(db, actor, runId);
+  } catch (e) {
+    if (e instanceof KoinosError && e.code === 'forbidden') return false;
+    throw e;
+  }
+  return ['queued', ...LIVE_PROCESS].includes(run.state);
+}
+
+/**
  * `POST /runs/:id/stop` (06, Q-03). For an attempt run this is the task's stop of that attempt (ruling
  * 15 on #35): the same effect as `POST /tasks/:id/stop`. For a reply run the token is revoked now
  * and the supervisor ends the run `stopped` once the process exited; a queued run has no process and

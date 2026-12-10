@@ -26,15 +26,20 @@ export function assertTaskController(actor: Actor, task: TaskRow): void {
  * `stop`). `403 forbidden` otherwise.
  */
 export async function assertMayStop(db: Db | Tx, actor: Actor, task: TaskRow): Promise<void> {
-  if (taskController(task) === actor.principalId) return;
+  if (!(await mayStop(db, actor, task))) {
+    throw new KoinosError('forbidden', 'Only the task controller or the room master can stop');
+  }
+}
+
+/** The rule `assertMayStop` enforces, as a boolean (the viewer's `stop` flag asks the same rule). */
+export async function mayStop(db: Db | Tx, actor: Actor, task: TaskRow): Promise<boolean> {
+  if (taskController(task) === actor.principalId) return true;
   const room = await db
     .selectFrom('room')
     .select('master_agent_id')
     .where('id', '=', task.room_id)
     .executeTakeFirst();
-  if (room?.master_agent_id !== actor.principalId) {
-    throw new KoinosError('forbidden', 'Only the task controller or the room master can stop');
-  }
+  return room?.master_agent_id === actor.principalId;
 }
 
 export async function lockTask(tx: Tx, workspaceId: string, taskId: string): Promise<TaskRow> {

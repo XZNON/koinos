@@ -19,3 +19,7 @@ export type RunDto = z.infer<typeof RunDto>;
 /** `POST /runs/:id/stop` (06). */
 export const StopRunBody = z.object({ commandKey: CommandKey });
 export type StopRunBody = z.infer<typeof StopRunBody>;
+
+/** `GET /runs/:id/viewer`: what the viewer may do to this run, decided by the server (the chip's Stop). */
+export const RunViewerDto = z.object({ stop: z.boolean() });
+export type RunViewerDto = z.infer<typeof RunViewerDto>;

@@ -30,3 +30,4 @@ export * from './demo.js';
 export * from './pat.js';
 export * from './demo-seed.js';
 export * from './pat-attempts.js';
+export * from './pat-writes.js';
