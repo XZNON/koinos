@@ -1,7 +1,7 @@
 import type { Tx } from '@koinos/db';
 import { sql } from 'kysely';
 import { KoinosError } from '../errors.js';
-import { lockRoom } from '../sends/locks.js';
+import { lockRooms } from '../sends/locks.js';
 import type { PublicationRow } from './read.js';
 
 /**
@@ -24,9 +24,7 @@ export async function lockForPublication(
     .where('workspace_id', '=', workspaceId)
     .executeTakeFirst();
   if (!peek) throw new KoinosError('not_found', 'Not found');
-  for (const roomId of [...new Set([peek.source_room_id, peek.audience_room_id])].sort()) {
-    await lockRoom(tx, roomId);
-  }
+  await lockRooms(tx, [peek.source_room_id, peek.audience_room_id]);
   if (options.decisions && peek.cited_decision_revision_ids.length > 0) {
     await sql`SELECT id FROM decision WHERE id IN (SELECT decision_id FROM decision_revision WHERE id = ANY(${[...peek.cited_decision_revision_ids]}::uuid[])) ORDER BY id FOR SHARE`.execute(
       tx,

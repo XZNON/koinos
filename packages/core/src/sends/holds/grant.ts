@@ -8,7 +8,7 @@ import { KoinosError } from '../../errors.js';
 import { appendEvent } from '../../feed/append.js';
 import { authorizeRoom } from '../../places/rooms.js';
 import { loadActionRoom } from '../load.js';
-import { actionRoomId, lockRoom } from '../locks.js';
+import { actionRoomId, lockRooms } from '../locks.js';
 import { holdDtos } from './dto.js';
 
 export const GRANT_CLEARANCE_ROUTE_ID = 'POST /holds/:id/grant-clearance';
@@ -55,7 +55,7 @@ export async function grantClearanceTx(
   if (!roomId) throw notFound();
   if (!found.publication_id) throw new KoinosError('conflict', 'This hold cannot be cleared');
   const sourceRoomId = await sourceRoomOf(tx, found.publication_id);
-  for (const id of [...new Set([roomId, sourceRoomId])].sort()) await lockRoom(tx, id);
+  await lockRooms(tx, [roomId, sourceRoomId]);
   await sql`SELECT d.id FROM decision d WHERE d.id IN (SELECT r.decision_id FROM decision_revision r WHERE r.id = ANY (SELECT unnest(based_on_decision_revision_ids) FROM artifact_revision WHERE id = (SELECT artifact_revision_id FROM action WHERE id = ${found.action_id}))) ORDER BY d.id FOR SHARE`.execute(
     tx,
   );

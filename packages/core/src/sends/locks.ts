@@ -7,6 +7,11 @@ export async function lockRoom(tx: Tx, roomId: string): Promise<void> {
   await tx.selectFrom('room').select('id').where('id', '=', roomId).forUpdate().execute();
 }
 
+/** Locks several rooms in sorted ID order, the one order for any path that needs more than one room (04 Lock order). */
+export async function lockRooms(tx: Tx, roomIds: readonly string[]): Promise<void> {
+  for (const id of [...new Set(roomIds)].sort()) await lockRoom(tx, id);
+}
+
 /** The room of an action by an unlocked read, or undefined. */
 export async function actionRoomId(
   tx: Tx,
