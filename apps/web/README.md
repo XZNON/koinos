@@ -33,3 +33,4 @@ S3c: `POST /account-links` (FIT only; a cookie is 401) and `GET /jira/issues/:ke
 People (S2b): `POST|GET /invitations`, `DELETE /invitations/:id` (member and `password_reset`; `link` only in the 201), `GET /home`, `GET /notifications`, `POST /notifications/:id/open`. CLI `reset-link --workspace <id> --email <e>` prints `<KOINOS_PUBLIC_URL>/reset#<token>` (1 h) once.
 
 Spend (S4a): `/gateway/v1/chat/completions` reserves against `spend_day` and the run budget before the provider and settles after (`KOINOS_WORKSPACE_DAILY_CEILING_USD`, `KOINOS_GLOBAL_DAILY_CEILING_USD`, `KOINOS_RUN_BUDGET_USD`, `KOINOS_KILL_SWITCH`). Boot releases the current day's reservations. CLI `spend set --scope <global|ws:<id>> --usd <n>` sets today's ceiling.
+Routes of S6a: `artifacts.ts` (`/rooms/:id/artifacts`, `/artifacts/*`) and `actions.ts` (`/actions/*`: get, approve, cancel; confirm arrives with S6b).

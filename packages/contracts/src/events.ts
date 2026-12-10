@@ -52,6 +52,12 @@ export const EVENT_KINDS = [
   'room.updated',
   'room_member.set',
   'room_member.removed',
+  'artifact.created',
+  'artifact.revision_saved',
+  'action.proposed',
+  'action.state_changed',
+  'approval.created',
+  'approval.retired',
 ] as const;
 
 export const EventKind = z.enum(EVENT_KINDS);
