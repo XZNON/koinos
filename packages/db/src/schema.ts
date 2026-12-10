@@ -481,6 +481,7 @@ export interface Task {
   status: Generated<string>;
   team: string | null;
   title: string;
+  tool_grant: string[] | null;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
   waiting_kind: string | null;

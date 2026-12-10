@@ -23,13 +23,15 @@ export const SUBJECT_CHECKS: Record<string, SubjectCheck> = {
   // S6: an action or a draft is readable through its room (INV-26); an `ask_only` member gets 404.
   action: (db, actor, subject) => checkSendsSubject(db, actor, subject, 'action'),
   artifact: (db, actor, subject) => checkSendsSubject(db, actor, subject, 'artifact'),
+  // S5: a task is readable through its room (INV-26).
+  task: (db, actor, subject) => checkSendsSubject(db, actor, subject, 'task'),
 };
 
 async function checkSendsSubject(
   db: Db,
   actor: Actor,
   subject: NotificationSubject,
-  table: 'action' | 'artifact',
+  table: 'action' | 'artifact' | 'task',
 ): Promise<void> {
   const row = await db
     .selectFrom(table)

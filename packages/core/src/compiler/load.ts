@@ -1,7 +1,7 @@
 import type { Tx } from '@koinos/db';
 import { houseGrantHolders, roomReaders } from '../authz/audience.js';
 import { KoinosError } from '../errors.js';
-import { replyRunGrant } from '../tools/grant.js';
+import { attemptRunGrant, replyRunGrant } from '../tools/grant.js';
 import type { CompileSnapshot, DecisionHead, HistoryMessage } from './types.js';
 
 export const HISTORY_LIMIT = 60;
@@ -31,8 +31,9 @@ interface RunInput {
 export async function loadSnapshot(
   tx: Tx,
   run: RunInput,
-  triggerMessageId: string,
+  triggerMessageId: string | null,
   tokenBudget: number,
+  taskId?: string,
 ): Promise<LoadedContext> {
   const room = await tx
     .selectFrom('room')
@@ -49,12 +50,13 @@ export async function loadSnapshot(
     .select(['id', 'display_name'])
     .where('id', '=', run.acting_for_principal_id)
     .executeTakeFirstOrThrow();
-  const trigger = await tx
-    .selectFrom('message')
-    .selectAll()
-    .where('id', '=', triggerMessageId)
-    .executeTakeFirst();
-  if (!trigger) throw new KoinosError('internal', 'Trigger message is missing');
+  const trigger = triggerMessageId
+    ? await tx.selectFrom('message').selectAll().where('id', '=', triggerMessageId).executeTakeFirst()
+    : undefined;
+  if (triggerMessageId && !trigger) throw new KoinosError('internal', 'Trigger message is missing');
+  const task = taskId
+    ? await tx.selectFrom('task').selectAll().where('id', '=', taskId).executeTakeFirstOrThrow()
+    : undefined;
 
   const readers = (await roomReaders(tx, [room.id])).get(room.id) ?? new Set<string>();
   const audience = new Set([...readers, run.agent_principal_id, run.acting_for_principal_id]);
@@ -87,14 +89,14 @@ export async function loadSnapshot(
     .selectFrom('message')
     .select(['id', 'author_principal_id', 'body'])
     .where('room_id', '=', room.id)
-    .where('id', '<>', triggerMessageId)
+    .where('id', '<>', triggerMessageId ?? crypto.randomUUID())
     .orderBy('seq', 'desc')
     .limit(HISTORY_LIMIT)
     .execute();
   let history = await toHistory(recent.reverse(), readers);
 
   // INV-06: a Home message may be about a room its owner can read; nothing else outside the Home.
-  if (room.kind === 'home' && trigger.about_room_id) {
+  if (room.kind === 'home' && trigger?.about_room_id) {
     const aboutReaders = (await roomReaders(tx, [trigger.about_room_id])).get(
       trigger.about_room_id,
     );
@@ -152,14 +154,18 @@ export async function loadSnapshot(
     }));
 
   const isMaster = room.master_agent_id === run.agent_principal_id;
-  const toolGrant = replyRunGrant({
-    definitionGrant: definition.tool_grant,
-    readOnly: run.read_only,
-    home: room.kind === 'home',
-    roomMaster: isMaster,
-  });
-  const triggerHistory = (await toHistory([trigger], readers))[0];
-  if (!triggerHistory) throw new KoinosError('internal', 'Trigger message is missing');
+  const toolGrant = task
+    ? attemptRunGrant(definition.tool_grant, task.tool_grant, isMaster)
+    : replyRunGrant({
+        definitionGrant: definition.tool_grant,
+        readOnly: run.read_only,
+        home: room.kind === 'home',
+        roomMaster: isMaster,
+      });
+  const triggerHistory = trigger ? ((await toHistory([trigger], readers))[0] ?? null) : null;
+  if (trigger && !triggerHistory) throw new KoinosError('internal', 'Trigger message is missing');
+  // The task text is readable by the readers of the task's room (I-1 is checked per source).
+  const taskReaders = task ? ((await roomReaders(tx, [task.room_id])).get(task.room_id) ?? new Set<string>()) : null;
   return {
     snapshot: {
       audiencePrincipalIds,
@@ -174,10 +180,23 @@ export async function loadSnapshot(
       readOnly: run.read_only,
       toolGrant,
       trigger: triggerHistory,
+      ...(task && taskReaders
+        ? {
+            task: {
+              id: task.id,
+              kind: task.kind,
+              title: task.title,
+              brief: task.brief,
+              expectedResult: task.expected_result,
+              completionRequires: task.completion_requires,
+              readers: taskReaders,
+            },
+          }
+        : {}),
       decisions,
       history,
     },
     toolGrant,
-    controlGeneration: run.read_only ? null : room.control_generation,
+    controlGeneration: task ? task.control_generation : run.read_only ? null : room.control_generation,
   };
 }

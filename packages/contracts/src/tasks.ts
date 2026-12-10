@@ -1,0 +1,128 @@
+import { z } from 'zod';
+import { CommandKey, IsoTimestamp, PrincipalRef, Uuid } from './common.js';
+import {
+  AttemptExecutorKind,
+  AttemptOutcome,
+  AttemptState,
+  TaskKind,
+  TaskOutcome,
+  TaskStatus,
+  TaskWaitingKind,
+} from './states.js';
+
+const Generation = z.number().int().nonnegative();
+const Text = (max: number) => z.string().trim().min(1).max(max);
+
+/** Board row and `GET /home` `myTasks` (06 §Tasks). */
+export const TaskSummaryDto = z.object({
+  id: Uuid,
+  roomId: Uuid,
+  title: z.string(),
+  kind: TaskKind,
+  status: TaskStatus,
+  owner: PrincipalRef,
+  assignee: PrincipalRef.nullable(),
+  reviewerId: Uuid.nullable(),
+  parentTaskId: Uuid.nullable(),
+  updatedAt: IsoTimestamp,
+});
+export type TaskSummaryDto = z.infer<typeof TaskSummaryDto>;
+
+export const AttemptDto = z.object({
+  attemptNo: z.number().int().positive(),
+  executorPrincipalId: Uuid,
+  executorKind: AttemptExecutorKind,
+  state: AttemptState,
+  outcome: AttemptOutcome.nullable(),
+  startedAt: IsoTimestamp,
+  endedAt: IsoTimestamp.nullable(),
+});
+export type AttemptDto = z.infer<typeof AttemptDto>;
+
+/** Why an agent assignee did not take the task (D05); shown as "Queued for <lead>: ...". */
+export const QueuedFor = z.object({
+  principal: PrincipalRef.nullable(),
+  agent: PrincipalRef,
+  kind: TaskKind,
+  team: z.string().nullable(),
+});
+export type QueuedFor = z.infer<typeof QueuedFor>;
+
+export const TaskDto = TaskSummaryDto.extend({
+  requestedInRoomId: Uuid,
+  outputRoomId: Uuid,
+  depth: z.number().int().min(0).max(2),
+  team: z.string().nullable(),
+  brief: z.string(),
+  expectedResult: z.string(),
+  completionRequires: z.array(z.string()),
+  controlGeneration: z.number().int(),
+  currentAttemptNo: z.number().int(),
+  restartCount: z.number().int(),
+  waiting: z.object({ kind: TaskWaitingKind, onPrincipalId: Uuid.nullable() }).nullable(),
+  result: z.record(z.string(), z.unknown()).nullable(),
+  outcome: TaskOutcome.nullable(),
+  stale: z.boolean(),
+  jiraIssueKey: z.string().nullable(),
+  version: z.number().int(),
+  createdAt: IsoTimestamp,
+  attempts: z.array(AttemptDto),
+  children: z.array(TaskSummaryDto),
+  dependencies: z.array(TaskSummaryDto),
+  queuedFor: QueuedFor.nullable(),
+});
+export type TaskDto = z.infer<typeof TaskDto>;
+
+export const CreateTaskBody = z.object({
+  commandKey: CommandKey,
+  controlGeneration: Generation,
+  kind: z.enum(['work', 'verify']),
+  title: Text(200),
+  brief: Text(20_000),
+  expectedResult: Text(4_000),
+  completionRequires: z
+    .array(z.enum(['work', 'artifact_approval', 'external_receipt']))
+    .default(['work']),
+  assigneeId: Uuid.optional(),
+  reviewerId: Uuid.optional(),
+  team: Text(60).optional(),
+  dependsOn: z.array(Uuid).max(20).default([]),
+  jiraIssueKey: z.string().optional(),
+  parentTaskId: Uuid.optional(),
+});
+export type CreateTaskBody = z.infer<typeof CreateTaskBody>;
+
+export const UpdateTaskBody = z.object({
+  commandKey: CommandKey,
+  controlGeneration: Generation,
+  version: z.number().int().nonnegative(),
+  title: Text(200).optional(),
+  brief: Text(20_000).optional(),
+  expectedResult: Text(4_000).optional(),
+  reviewerId: Uuid.nullable().optional(),
+});
+export type UpdateTaskBody = z.infer<typeof UpdateTaskBody>;
+
+export const AssignTaskBody = z.object({
+  commandKey: CommandKey,
+  controlGeneration: Generation,
+  assigneeId: Uuid,
+});
+export type AssignTaskBody = z.infer<typeof AssignTaskBody>;
+
+export const TaskCommandBody = z.object({ commandKey: CommandKey });
+export type TaskCommandBody = z.infer<typeof TaskCommandBody>;
+
+/** The result of a report (07 `report`, 06 `POST /tasks/:id/report`). */
+export const ReportBody = z.object({
+  commandKey: CommandKey,
+  summary: Text(4_000),
+  outcome: z.enum(['pass', 'fail']).optional(),
+  details: z.string().max(20_000).optional(),
+  evidenceRefs: z.array(z.string().max(500)).max(20).default([]),
+  citedDecisionRevisionIds: z.array(Uuid).max(20).default([]),
+});
+export type ReportBody = z.infer<typeof ReportBody>;
+
+export const TaskListDto = z.object({ items: z.array(TaskSummaryDto) });
+export type TaskListDto = z.infer<typeof TaskListDto>;

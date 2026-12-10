@@ -1,5 +1,6 @@
 import { enqueue, type Tx } from '@koinos/db';
-import { sql } from 'kysely';
+import { sql, type Selectable } from 'kysely';
+import type { DB } from '@koinos/db';
 
 /** `KOINOS_RUN_BUDGET_USD` default (08 §3) in micro-USD. */
 export const DEFAULT_RUN_BUDGET_MICROUSD = 500_000;
@@ -74,6 +75,50 @@ export async function startNextForPair(
     lane: 'worker',
     kind: 'run.start',
     workspaceId: next.workspace_id,
+    payload: { runId: run.id },
+    dedupeKey: `run.start:${run.id}`,
+  });
+  return run.id;
+}
+
+/**
+ * Creates the `queued` run of an attempt (05 Run: acting-for = the task owner; audience =
+ * `output_room_id`, fixed here) and its `run.start` job. The definition version is pinned now.
+ * The run's tool grant is computed at claim (07). Returns the run's ID.
+ */
+export async function createAttemptRun(
+  tx: Tx,
+  task: Selectable<DB['task']>,
+  attemptNo: number,
+): Promise<string> {
+  if (!task.assignee_principal_id) throw new Error('An attempt run needs an assignee');
+  const definition = await tx
+    .selectFrom('agent_definition')
+    .select('id')
+    .where('principal_id', '=', task.assignee_principal_id)
+    .orderBy('version', 'desc')
+    .limit(1)
+    .executeTakeFirstOrThrow();
+  const run = await tx
+    .insertInto('run')
+    .values({
+      workspace_id: task.workspace_id,
+      room_id: task.room_id,
+      agent_principal_id: task.assignee_principal_id,
+      agent_definition_id: definition.id,
+      task_id: task.id,
+      attempt_no: attemptNo,
+      acting_for_principal_id: task.owner_principal_id,
+      audience_room_id: task.output_room_id,
+      read_only: false,
+      budget_microusd: String(DEFAULT_RUN_BUDGET_MICROUSD),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await enqueue(tx, {
+    lane: 'worker',
+    kind: 'run.start',
+    workspaceId: task.workspace_id,
     payload: { runId: run.id },
     dedupeKey: `run.start:${run.id}`,
   });
