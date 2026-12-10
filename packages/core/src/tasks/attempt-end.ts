@@ -168,6 +168,8 @@ export interface FinishOptions {
   report?: AttemptReport;
   /** `exit:<code|signal> token_revoked_at:<ts>`, `no_process ...` or `worker_restart` (Q-03). */
   stopEvidence?: string;
+  /** Why an external agent released the task (07 `release_task`); kept on `attempt.ended`. */
+  reason?: string;
 }
 
 /**
@@ -216,6 +218,7 @@ export async function finishAttempt(
       attemptNo: attempt.attempt_no,
       outcome,
       ...(options.stopEvidence ? { stopEvidence: options.stopEvidence } : {}),
+      ...(options.reason ? { reason: options.reason } : {}),
     },
   });
   for (const hook of ATTEMPT_END_HOOKS) {

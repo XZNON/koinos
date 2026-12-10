@@ -15,6 +15,7 @@ export type TaskEvent =
   | 'report_done'
   | 'accept_result'
   | 'request_revision'
+  | 'reoffer'
   | 'cancel'
   | 'fail'
   | 'recover'
@@ -37,6 +38,8 @@ const TRANSITIONS: Readonly<Record<string, TaskStatus>> = {
   'active:report_done': 'done',
   'review:accept_result': 'done',
   'review:request_revision': 'active',
+  // S11 (#46): a revision for an external agent is offered to it again; it claims it (D23).
+  'review:reoffer': 'offered',
   'active:fail': 'failed',
   'recovering:fail': 'failed',
   // S7a (05 Task): an attempt that ended failed or stopped, or went unresolved; a person's Stop while

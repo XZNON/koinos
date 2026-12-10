@@ -317,7 +317,10 @@ export async function releaseTask(
         now,
         { allowWaiting: true },
       );
-      await finishAttempt(tx, task, attempt, 'released', { who: agentWho(auth) });
+      await finishAttempt(tx, task, attempt, 'released', {
+        who: agentWho(auth),
+        ...(input.reason ? { reason: input.reason } : {}),
+      });
       return { status: 200, body: { task_status: 'unassigned' as const } };
     },
   );

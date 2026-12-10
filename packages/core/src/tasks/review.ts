@@ -7,7 +7,8 @@ import { appendEvent } from '../feed/append.js';
 import { recordReport } from './attempt-end.js';
 import { readableTask, reload, whoOf } from './commands.js';
 import { lockTask, type TaskRow } from './guard.js';
-import { activate, notifyTask, setStatus, wakeDependents } from './lifecycle.js';
+import { assigneeIsExternal } from './attempt-start.js';
+import { activate, notifyTask, offerTo, setStatus, wakeDependents } from './lifecycle.js';
 import { buildTaskDto } from './read.js';
 
 const ROUTES = {
@@ -150,6 +151,12 @@ export const acceptResultCommand = reviewCommand(ROUTES.accept, async (tx, task,
 
 /** `POST /tasks/:id/request-revision`: `review → active`; an internal assignee gets a new attempt (R4). */
 export const requestRevisionCommand = reviewCommand(ROUTES.revise, async (tx, task, actor) => {
+  // An external agent runs no internal attempt: the revision is offered to it again (P2 to its
+  // person, then the usual offer paths: it claims, declines, or the owner reassigns).
+  if (await assigneeIsExternal(tx, task)) {
+    const offered = await setStatus(tx, task, 'reoffer', whoOf(actor), { reason: 'revision' });
+    return offerTo(tx, offered, whoOf(actor));
+  }
   const next = await setStatus(tx, task, 'request_revision', whoOf(actor));
   await activate(tx, next, 'request_revision', whoOf(actor));
   return next;
