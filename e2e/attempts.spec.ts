@@ -1,0 +1,104 @@
+import { execFileSync } from 'node:child_process';
+import { expect, test } from '@playwright/test';
+
+// Browser acceptance of attempts (S7d): a scripted agent hangs on a verify task, a person stops it, the stop is
+// confirmed, the person restarts with a direction, attempt 2 reports and the task is Done. Needs the whole
+// compose stack with the scripted provider (MODE=script on fakeprovider, see ops/compose.fake-provider.yaml
+// and docs), KOINOS_E2E_URL, a fresh `koinos invite-admin` link and a psql target to add the agent:
+//   KOINOS_E2E_ATTEMPTS_INVITE_URL, KOINOS_E2E_PG_CONTAINER, KOINOS_E2E_PG_DB
+// Skipped when they are unset.
+const pgContainer = process.env.KOINOS_E2E_PG_CONTAINER ?? '';
+const pgDb = process.env.KOINOS_E2E_PG_DB ?? '';
+const inviteUrl = process.env.KOINOS_E2E_ATTEMPTS_INVITE_URL ?? '';
+test.skip(!inviteUrl || !pgContainer || !pgDb, 'the attempts e2e inputs are not set');
+
+const run = Date.now().toString(36);
+const password = 'e2e-password-123';
+
+/** Adds a specialist agent to a room by name; `accepts` is the task kinds its definition takes. */
+function addAgent(roomName: string, agentName: string, accepts: string) {
+  const sql = `WITH r AS (SELECT id, workspace_id, lead_principal_id FROM room WHERE name = '${roomName}'),
+p AS (INSERT INTO principal (workspace_id, kind, display_name) SELECT workspace_id, 'agent', '${agentName}' FROM r RETURNING id, workspace_id),
+d AS (INSERT INTO agent_definition (workspace_id, principal_id, version, kind, accepts, model_route, tool_grant, system_prompt)
+  SELECT workspace_id, id, 1, 'specialist', ARRAY['${accepts}'], 'turns.default', ARRAY['get','reply','report','checkpoint','request_input'], 'You are a specialist.' FROM p)
+INSERT INTO room_member (workspace_id, room_id, principal_id, access, added_by)
+  SELECT r.workspace_id, r.id, p.id, 'direct', r.lead_principal_id FROM r, p;`;
+  execFileSync('docker', [
+    'exec',
+    '-i',
+    pgContainer,
+    'psql',
+    '-U',
+    'postgres',
+    '-d',
+    pgDb,
+    '-v',
+    'ON_ERROR_STOP=1',
+    '-c',
+    sql,
+  ]);
+}
+
+test('attempts: stop is confirmed and never restarts by itself; a directed restart reports and finishes', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const houseName = `Attempts House ${run}`;
+  const roomName = `Attempts Room ${run}`;
+  const agentName = `QA Agent ${run}`;
+  const title = `Verify login [fake:hang] ${run}`;
+
+  await page.goto(inviteUrl);
+  await page.getByLabel('Display name').fill(`Admin ${run}`);
+  await page.getByLabel(/Password/).fill(password);
+  await page.getByRole('button', { name: 'Create account and join' }).click();
+  await expect(page).toHaveURL(/\/home$/);
+
+  await page.goto('/admin?tab=houses');
+  await page.getByLabel('House name').fill(houseName);
+  await page.getByRole('button', { name: 'Create House' }).click();
+  await page.getByTestId('admin-house').getByRole('link', { name: houseName }).click();
+  await page.getByLabel('Room name').fill(roomName);
+  await page.getByRole('button', { name: 'Create room' }).click();
+  const roomLink = page
+    .getByTestId('house-room')
+    .getByRole('link', { name: roomName, exact: true });
+  await expect(roomLink).toBeVisible();
+  const roomHref = (await roomLink.getAttribute('href')) ?? '';
+  addAgent(roomName, agentName, 'verify');
+
+  await page.goto(`${roomHref}?panel=tasks`);
+  const panel = page.getByRole('complementary', { name: 'Tasks' });
+  await panel.getByLabel('Title').fill(title);
+  await panel.getByLabel('Brief').fill('Check the login form [fake:hang]');
+  await panel.getByLabel('Expected result').fill('A finding');
+  await panel.getByLabel('Kind').selectOption('verify');
+  await panel.getByLabel('Assignee').selectOption({ label: `${agentName} (Agent)` });
+  await panel.getByRole('button', { name: 'Create task' }).click();
+  await panel.getByRole('link', { name: title }).click();
+
+  // Attempt 1 runs and saves its checkpoint; the controller may stop it.
+  const attempt1 = page.getByTestId('attempt-row').filter({ hasText: 'Attempt 1' });
+  await expect(attempt1.getByTestId('attempt-state')).toHaveText('Running', { timeout: 90_000 });
+  await expect(attempt1.getByText('Next: verify the form')).toBeVisible({ timeout: 90_000 });
+  await attempt1.getByRole('button', { name: 'Stop' }).click();
+  await expect(attempt1.getByTestId('attempt-state')).toHaveText('Stopped (confirmed)', {
+    timeout: 60_000,
+  });
+  await expect(attempt1).toContainText('Evidence:');
+
+  // INV-20: a person's stop waits for a person; no attempt 2 appears by itself.
+  const banner = page.getByTestId('recovering-banner');
+  await expect(banner).toContainText('Attempt 1 stopped · waiting for a restart');
+  await page.waitForTimeout(5_000);
+  await expect(page.getByTestId('attempt-row')).toHaveCount(1);
+
+  // The restart carries a direction; attempt 2 reports and the task is Done.
+  await banner.getByLabel('Direction for the next attempt (optional)').fill('[fake:report] go on');
+  await banner.getByRole('button', { name: 'Restart', exact: true }).click();
+  await expect(page.getByTestId('task-status')).toContainText('Done', { timeout: 120_000 });
+  await expect(page.getByTestId('attempt-row').filter({ hasText: 'Attempt 2' })).toContainText(
+    'Restarted by a person after attempt 1 stopped',
+  );
+  await expect(page.getByTestId('recovering-banner')).toHaveCount(0);
+});
