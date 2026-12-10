@@ -6,6 +6,7 @@ import { routeTaskLifecycle, type TaskLifecycleEvent } from '../chat/router.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { writeNotification } from '../notifications/write.js';
+import { createAttemptRun } from '../runs/create.js';
 import { startInternalAttempt } from './attempt-start.js';
 import { lockTask, type TaskRow } from './guard.js';
 import { isSuitable, nextStatus, type TaskEvent } from './rules.js';
@@ -187,7 +188,16 @@ export async function activate(
     }
     return;
   }
-  await startInternalAttempt(tx, task, who.principalId);
+  // A live current attempt (the task waited, 05 Run outcomes row 1) gets a new run; else a new attempt.
+  const live = await tx
+    .selectFrom('attempt')
+    .select('attempt_no')
+    .where('task_id', '=', task.id)
+    .where('attempt_no', '=', task.current_attempt_no)
+    .where('state', 'in', ['starting', 'running'])
+    .executeTakeFirst();
+  if (live) await createAttemptRun(tx, task, live.attempt_no);
+  else await startInternalAttempt(tx, task, who.principalId);
 }
 
 /** `offered → active`; with an open dependency it goes on to `waiting(dependency)` (ruling 7a). */

@@ -93,29 +93,22 @@ export async function parkOnOpenWork(
   const task = await lockTask(tx, run.workspaceId, run.taskId);
   if (task.status !== 'active' || task.current_attempt_no !== run.attemptNo) return;
   if ((await openDependencyCount(tx, task.id)) + (await openChildCount(tx, task.id)) === 0) return;
-  const ended = await tx
-    .updateTable('attempt')
-    .set({ state: 'ended', outcome: 'completed', ended_at: new Date() })
+  // The run's outcome does not end the attempt (05 Run outcomes, row 1): it stays live and the wake
+  // starts a new run on it.
+  const live = await tx
+    .selectFrom('attempt')
+    .select('attempt_no')
     .where('task_id', '=', task.id)
     .where('attempt_no', '=', task.current_attempt_no)
     .where('state', 'in', ['starting', 'running'])
-    .returning('attempt_no')
-    .execute();
-  if (ended.length === 0) return;
+    .executeTakeFirst();
+  if (!live) return;
   const who = { principalId: run.agentPrincipalId, realPrincipalId: run.agentPrincipalId };
   await setStatus(tx, task, 'wait', who, {
     set: { waiting_kind: 'dependency', waiting_on_principal_id: null },
     reason: 'dependency',
     payload: { attemptNo: task.current_attempt_no },
   });
-  for (const hook of ATTEMPT_END_HOOKS) {
-    await hook(tx, {
-      workspaceId: task.workspace_id,
-      taskId: task.id,
-      attemptNo: task.current_attempt_no,
-      outcome: 'completed',
-    });
-  }
 }
 
 /**

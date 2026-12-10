@@ -263,16 +263,25 @@ describe('waiting on children and lost wakeups (review fixes)', () => {
       expect(await row(parent.id)).toMatchObject({ status: 'waiting', waiting_kind: 'dependency' });
       const attempt = await t.db
         .selectFrom('attempt')
-        .select(['state', 'outcome'])
+        .select('state')
         .where('task_id', '=', parent.id)
         .executeTakeFirstOrThrow();
-      expect(attempt).toEqual({ state: 'ended', outcome: 'completed' });
+      // The attempt stays live while the task waits (05 Run outcomes, row 1).
+      expect(['starting', 'running']).toContain(attempt.state);
       await reportTaskCommand(t.db, r.assignee.actor, child.id, reportBody());
       if (viaReview) {
         expect((await row(parent.id)).status).toBe('waiting');
         await acceptResultCommand(t.db, r.reviewer.actor, child.id, { commandKey: key() });
       }
-      expect(await row(parent.id)).toMatchObject({ status: 'active', current_attempt_no: 2 });
+      expect(await row(parent.id)).toMatchObject({ status: 'active', current_attempt_no: 1 });
+      const queued = await t.db
+        .selectFrom('run')
+        .select('id')
+        .where('task_id', '=', parent.id)
+        .where('attempt_no', '=', 1)
+        .where('state', '=', 'queued')
+        .execute();
+      expect(queued).toHaveLength(1);
     }
   });
 
