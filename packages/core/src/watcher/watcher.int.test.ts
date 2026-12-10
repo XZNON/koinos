@@ -14,8 +14,8 @@ import {
   proposeDecisionCommand,
 } from '../decisions/index.js';
 import { proposeSendCommand } from '../sends/actions.js';
-import { approveCommand } from '../sends/approvals.js';
-import { applySendOutcome } from '../sends/outcome.js';
+import { approveCommand, retireActiveApprovals } from '../sends/approvals.js';
+import { applySendOutcomeTx } from '../sends/outcome.js';
 import { lockActionForWrite } from '../sends/locks.js';
 import { proposeSendTx } from '../sends/actions.js';
 import { createArtifactCommand, saveDraftCommand, saveDraftTx } from '../sends/artifacts.js';
@@ -593,7 +593,42 @@ describe('08 §7 save and propose_send vs approve, both orders', () => {
   });
 });
 
-describe('lock order: outcome paths and decision commands', () => {
+/**
+ * Deadlock-capable choreography: A takes its first lock (`step1`) and stays open, B starts and
+ * blocks, then A takes its next locks through the real path (`step2`) and commits. With a lock
+ * order inverted between A and B, step2 closes a cycle and Postgres aborts one side with 40P01.
+ */
+async function choreo<B>(
+  step1: (tx: Tx) => Promise<unknown>,
+  step2: (tx: Tx) => Promise<unknown>,
+  second: () => Promise<B>,
+) {
+  let go!: () => void;
+  const gate = new Promise<void>((res) => (go = res));
+  let started!: () => void;
+  const ready = new Promise<void>((res) => (started = res));
+  const a = withTx(t.db, async (tx) => {
+    await step1(tx);
+    started();
+    await gate;
+    await step2(tx);
+  }).then(
+    () => ({ ok: true as const }),
+    (e: unknown) => ({ ok: false as const, e }),
+  );
+  await ready;
+  const b = second().then(
+    (v) => ({ ok: true as const, v }),
+    (e: unknown) => ({ ok: false as const, e }),
+  );
+  await waitBlocked();
+  go();
+  return { a: await a, b: await b };
+}
+const deadlocked = (r: { ok: boolean; e?: unknown }) =>
+  (r.e as { code?: string } | undefined)?.code === '40P01';
+
+describe('lock order: outcome, claim, member loss and decision commands (no 40P01)', () => {
   const receipt = {
     commentId: 'c1',
     issueKey: 'CKO-1',
@@ -603,44 +638,93 @@ describe('lock order: outcome paths and decision commands', () => {
     url: 'https://example.test/c1',
   };
 
-  it('claim first, outcome second: no deadlock, the action ends posted', async () => {
-    const w = await world();
-    const approval = await approveSend(w.r, w.action as never);
-    const out = await interleave(
-      (tx) => claimDispatch(tx, w.r.publisher.actor, w.action.id, approval.id),
-      () =>
-        applySendOutcome(t.db, { actionId: w.action.id, outcome: { kind: 'confirmed', receipt } }),
-    );
-    expect(out.b.ok).toBe(true);
-    expect((await getAction(t.db, w.r.lead.actor, w.action.id)).state).toBe('posted');
-  });
-
-  it('outcome lock first, hold second: the hold is 409 (not a deadlock) and the outcome stands', async () => {
+  it('outcome path (lock, then events) vs a hold: the hold waits and is 409, the outcome lands', async () => {
     const w = await world();
     const approval = await approveSend(w.r, w.action as never);
     await withTx(t.db, (tx) => claimDispatch(tx, w.r.publisher.actor, w.action.id, approval.id));
-    const out = await interleave(
-      async (tx) => {
-        await lockActionForWrite(tx, w.action.id);
-      },
+    const out = await choreo(
+      (tx) => lockActionForWrite(tx, w.action.id),
+      (tx) =>
+        applySendOutcomeTx(tx, { actionId: w.action.id, outcome: { kind: 'confirmed', receipt } }),
       () =>
         placeHoldCommand(t.db, w.r.editor.actor, w.action.id, { commandKey: key(), reason: 'x' }),
     );
+    expect(out.a.ok).toBe(true);
     expect(out.b).toMatchObject({ ok: false, e: { code: 'conflict' } });
+    expect((await getAction(t.db, w.r.lead.actor, w.action.id)).state).toBe('posted');
   });
 
-  it('first approve vs reject and propose on the same key: no deadlock, one head', async () => {
+  it('a publisher losing the role (retireActiveApprovals) vs a claim: both orders, no deadlock', async () => {
+    const w = await world();
+    const approval = await approveSend(w.r, w.action as never);
+    const lose = (tx: Tx) =>
+      retireActiveApprovals(
+        tx,
+        {
+          workspaceId: w.r.workspaceId,
+          roomIds: [w.r.frontendId],
+          publisherId: w.r.publisher.principalId,
+        },
+        'transfer',
+        { actorPrincipalId: w.r.lead.principalId, realPrincipalId: w.r.lead.principalId },
+      );
+    // The claim holds room and action first, then takes the approval; the member change waits.
+    const one = await choreo(
+      (tx) => lockActionForWrite(tx, w.action.id),
+      (tx) => claimDispatch(tx, w.r.publisher.actor, w.action.id, approval.id),
+      () => withTx(t.db, lose),
+    );
+    expect(deadlocked(one.a)).toBe(false);
+    expect(deadlocked(one.b)).toBe(false);
+    expect(one.a.ok && one.b.ok).toBe(true);
+    expect((await getAction(t.db, w.r.lead.actor, w.action.id)).state).toBe('dispatching');
+    // Member change first (a fresh action), then a confirm: the confirm waits and is 409.
+    const w2 = await world();
+    const approval2 = await approveSend(w2.r, w2.action as never);
+    const loseTwo = (tx: Tx) =>
+      retireActiveApprovals(
+        tx,
+        {
+          workspaceId: w2.r.workspaceId,
+          roomIds: [w2.r.frontendId],
+          publisherId: w2.r.publisher.principalId,
+        },
+        'transfer',
+        { actorPrincipalId: w2.r.lead.principalId, realPrincipalId: w2.r.lead.principalId },
+      );
+    const two = await interleave(loseTwo, () =>
+      confirmClaimCommand(
+        t.db,
+        w2.r.publisher.actor,
+        w2.action.id,
+        { commandKey: key(), approvalId: approval2.id },
+        { hasForgeUserToken: true },
+      ),
+    );
+    expect(two.b).toMatchObject({ ok: false, e: { code: 'conflict' } });
+  });
+
+  it('first approve vs reject of a sibling revision of the same key: the reject waits on the room, no deadlock', async () => {
     const r = await decisionRooms(t.db);
     const v1 = await decide(r, 'api', 'v1', 0);
-    const other = await decide(r, 'other', 'x', 0);
-    const out = await interleave(
-      (tx) => approveRevisionTx(tx, r.authority.actor, v1.id, { expectedHeadRevNo: 0 }),
-      () =>
-        withTx(t.db, async (tx) => {
-          await closeRevisionTx(tx, r.authority.actor, other.id, 'rejected');
-        }),
-    );
-    expect(out.b.ok).toBe(true);
+    const sibling = await decide(r, 'api', 'v1b', 0);
+    let b: Promise<{ ok: boolean; e?: unknown }> | undefined;
+    testHooks.afterScopeLock = async () => {
+      testHooks.afterScopeLock = undefined;
+      b = withTx(t.db, (tx) => closeRevisionTx(tx, r.authority.actor, sibling.id, 'rejected')).then(
+        () => ({ ok: true }),
+        (e: unknown) => ({ ok: false, e }),
+      );
+      await waitBlocked();
+    };
+    try {
+      await withTx(t.db, (tx) =>
+        approveRevisionTx(tx, r.authority.actor, v1.id, { expectedHeadRevNo: 0 }),
+      );
+    } finally {
+      testHooks.afterScopeLock = undefined;
+    }
+    expect(await b).toEqual({ ok: true });
     const first = await decide(r, 'k2', 'a', 0);
     const out2 = await interleave(
       (tx) => approveRevisionTx(tx, r.authority.actor, first.id, { expectedHeadRevNo: 0 }),
