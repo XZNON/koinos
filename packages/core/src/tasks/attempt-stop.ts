@@ -79,6 +79,7 @@ export async function requestAttemptStop(
     .where('task_id', '=', taskId)
     .where('attempt_no', '=', attemptNo)
     .where('state', '=', 'queued')
+    .orderBy('id')
     .forUpdate()
     .execute();
   for (const r of queued) {

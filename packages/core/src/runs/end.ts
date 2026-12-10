@@ -195,6 +195,7 @@ export async function cancelQueuedRuns(
     .select('id')
     .where('workspace_id', '=', workspaceId)
     .where('state', '=', 'queued')
+    .orderBy('id')
     .forUpdate()
     .execute();
   for (const r of runs) await endRunInTx(tx, { runId: r.id, outcome: 'failed', error: reason });
