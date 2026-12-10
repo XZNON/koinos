@@ -8,6 +8,7 @@ import { holdRoutes } from './holds.js';
 import { eventRoutes } from './events.js';
 import { invitationRoutes } from './invitations.js';
 import { jiraRoutes } from './jira.js';
+import { judgmentRoutes } from './judgments.js';
 import { houseRoutes } from './houses.js';
 import { memberRoutes } from './members.js';
 import { messageRoutes } from './messages.js';
@@ -48,6 +49,7 @@ export const API_ROUTES: readonly RouteRegistrar[] = [
   handoffRoutes,
   opsRoutes,
   runRoutes,
+  judgmentRoutes,
 ];
 
 export type { RouteDeps, RouteRegistrar } from './types.js';
