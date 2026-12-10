@@ -15,6 +15,7 @@ const base = {
   waiting: null,
   queuedFor: null,
   dependencies: [],
+  openAsks: [],
   viewerCan: {
     manage: false,
     assign: false,
@@ -71,6 +72,40 @@ describe('waitingBanner', () => {
         }),
       ),
     ).toBe('Waiting for an answer');
+  });
+  it('names the room an ask waits on, and never says "pending"', () => {
+    const banner = waitingBanner(
+      task({
+        status: 'waiting',
+        waiting: { kind: 'input', onPrincipalId: null, messageId: null },
+        openAsks: [
+          { roomId: 'r1', roomName: 'Backend', state: 'waiting' },
+          { roomId: 'r2', roomName: 'Design', state: 'released' },
+        ],
+      }),
+    );
+    expect(banner).toBe('Waiting for an answer from Backend');
+    expect(banner).not.toMatch(/pending/i);
+    const two = waitingBanner(
+      task({
+        status: 'waiting',
+        openAsks: [
+          { roomId: 'r1', roomName: 'Backend', state: 'waiting' },
+          { roomId: 'r2', roomName: 'Design', state: 'waiting' },
+        ],
+      }),
+    );
+    expect(two).toBe('Waiting for an answer from Backend and Design');
+  });
+  it('a released or rejected ask is not waited on', () => {
+    expect(
+      waitingBanner(
+        task({
+          status: 'active',
+          openAsks: [{ roomId: 'r1', roomName: 'Backend', state: 'rejected' }],
+        }),
+      ),
+    ).toBeNull();
   });
   it('counts the dependencies that are still open', () => {
     const deps = [{ status: 'done' }, { status: 'active' }, { status: 'review' }];

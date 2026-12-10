@@ -1,10 +1,11 @@
 import type { ActionDto } from '@koinos/contracts';
 import { useState } from 'react';
 import { ApiError } from '../../api/client.js';
+import { useGrantClearance } from '../../api/releases.js';
 import { useHoldStep, usePlaceHold, type HoldVerb } from '../../api/holds.js';
 import { holdRows, reasonReady, type HoldButtonId } from './hold-rows.js';
 
-const VERB: Record<HoldButtonId, HoldVerb> = {
+const VERB: Record<Exclude<HoldButtonId, 'grant_clearance'>, HoldVerb> = {
   mark_ready: 'mark-ready',
   backup_clear: 'backup-clear',
   override_stale: 'override-stale',
@@ -58,6 +59,7 @@ function ReasonDialog({
 export function HoldRows({ action }: { action: ActionDto }) {
   const step = useHoldStep(action.id);
   const place = usePlaceHold(action.id);
+  const grant = useGrantClearance(action.id);
   const [open, setOpen] = useState<{ holdId: string; id: HoldButtonId } | 'place' | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const rows = holdRows(action.holds);
@@ -73,6 +75,10 @@ export function HoldRows({ action }: { action: ActionDto }) {
   };
   const run = (holdId: string, id: HoldButtonId, reason?: string) => {
     setHint(null);
+    if (id === 'grant_clearance') {
+      grant.mutate({ holdId }, done);
+      return;
+    }
     step.mutate({ holdId, verb: VERB[id], ...(reason ? { reason } : {}) }, done);
   };
 
@@ -90,7 +96,7 @@ export function HoldRows({ action }: { action: ActionDto }) {
                   key={b.id}
                   type="button"
                   className="rounded border border-gray-400 px-2 py-1 disabled:opacity-50"
-                  disabled={step.isPending}
+                  disabled={step.isPending || grant.isPending}
                   onClick={() =>
                     b.needsReason
                       ? setOpen({ holdId: row.holdId, id: b.id })

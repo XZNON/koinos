@@ -32,6 +32,9 @@ export function queuedLine(q: QueuedFor): string {
 
 /** The banner of a waiting task (10 §4.3), or null. */
 export function waitingBanner(task: TaskDto): string | null {
+  const asked = task.openAsks.filter((a) => a.state === 'waiting').map((a) => a.roomName);
+  if (asked.length > 0 && !['done', 'cancelled', 'failed'].includes(task.status))
+    return `Waiting for an answer from ${asked.join(' and ')}`;
   if (task.status !== 'waiting' || !task.waiting) return null;
   if (task.waiting.kind === 'input') return 'Waiting for an answer';
   const open = task.dependencies.filter(

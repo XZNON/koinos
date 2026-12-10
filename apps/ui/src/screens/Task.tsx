@@ -13,6 +13,7 @@ import {
   SimpleAction,
 } from '../tasks/TaskForms.js';
 import { queuedLine, statusLabel, taskActions, waitingBanner } from '../tasks/task-view.js';
+import { PageSubjectNote } from '../judgments/SubjectNote.js';
 import { NotFound } from './NotFound.js';
 
 function Person({ p }: { p: PrincipalRef }) {
@@ -93,6 +94,7 @@ export function Task() {
           </>
         )}
       </dl>
+      <PageSubjectNote roomId={t.roomId} kind="task" subjectId={t.id} />
 
       {result?.summary && (
         <section aria-label="Result" className="rounded border border-gray-200 p-3">

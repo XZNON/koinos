@@ -76,4 +76,18 @@ describe('task.reported result card', () => {
   it('returns null for kinds without a renderer', () => {
     expect(renderEvent({ ...reportedEvent(), kind: 'message.created' }, 'r1')).toBeNull();
   });
+  it('describes publication events by state only, linking to the releases panel', () => {
+    for (const kind of [
+      'publication.created',
+      'publication.released',
+      'publication.rejected',
+      'publication.withdrawn',
+      'publication.superseded',
+      'publication.clearance_granted',
+    ]) {
+      const line = renderEvent(event(kind, { body: 'SECRET TEXT' }), 'r1');
+      expect(line?.to).toBe('/rooms/r1?panel=releases');
+      expect(line?.text).not.toContain('SECRET');
+    }
+  });
 });

@@ -40,6 +40,8 @@ export const MessageDto = z.object({
     })
     .nullable()
     .default(null),
+  /** What the viewer may do with this message, computed by the server (never derived in the UI). `recordDecision`: the author or a `decision_authority` holder of a person's message; it gates the "Record?" chip (S12). */
+  viewerCan: z.object({ recordDecision: z.boolean() }).default({ recordDecision: false }),
   createdAt: IsoTimestamp,
 });
 export type MessageDto = z.infer<typeof MessageDto>;
@@ -92,6 +94,8 @@ export const ProvenanceSourceDto = z.object({
   id: Uuid,
   revision: z.number().int().nonnegative(),
   reason: z.string(),
+  /** A `publication` source: the room it was released from; null for every other kind. */
+  sourceRoomName: z.string().nullable().default(null),
 });
 export type ProvenanceSourceDto = z.infer<typeof ProvenanceSourceDto>;
 

@@ -242,7 +242,9 @@ describe('INV-05 release path', () => {
     const run = await claimFrontendRun(r);
     const reply = await bridgeReply(t.db, run.auth, { body: 'from the agent' }, 1);
     const prov = await getProvenance(t.db, r.lead.actor, reply.message_id);
-    expect(prov.sources.some((s) => s.kind === 'publication' && s.id === p.id)).toBe(true);
+    expect(prov.sources.find((s) => s.kind === 'publication' && s.id === p.id)).toMatchObject({
+      sourceRoomName: p.sourceRoom.name,
+    });
     const hidden = await getProvenance(t.db, r.askOnly.actor, reply.message_id).catch(
       (e: unknown) => e,
     );
