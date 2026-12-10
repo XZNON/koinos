@@ -210,6 +210,39 @@ describe('DN-15 a drop whose action left dispatching first is still audited', ()
   });
 });
 
+describe('DN-15 the production onSend hook audits a late drop', () => {
+  it('INV-17 any HTTP request after a late drop writes exactly one action.fault_injected naming the arming admin', async () => {
+    const d = await demoRoom(kit.tk, kit.s.t.db);
+    const x = await approvedSend(kit, d.r);
+    const by = { workspaceId: d.r.workspaceId, principalId: d.r.publisher.principalId };
+    await kit.s.t.db
+      .updateTable('action')
+      .set({ state: 'cancelled', claimed_by: by.principalId, claimed_at: new Date() })
+      .where('id', '=', x.action.id)
+      .execute();
+    kit.faults.arm(d.r.cloudId!, by);
+    const req = {
+      actionId: x.action.id,
+      target: { cloudId: d.r.cloudId!, issueKey: 'CKO-1' },
+    } as Parameters<FaultStore['filter']>[0];
+    expect(kit.faults.filter(req)).toBe('drop');
+    const events = () =>
+      kit.s.t.db
+        .selectFrom('event')
+        .select(['actor_principal_id', 'real_principal_id'])
+        .where('kind', '=', 'action.fault_injected')
+        .where('subject_id', '=', x.action.id)
+        .execute();
+    expect(await events()).toHaveLength(0);
+    const res = await kit.s.fit('GET', '/api/v1/auth/session', { fit: fitFor(d.r) });
+    expect(res.status).toBe(200);
+    await kit.s.fit('GET', '/api/v1/auth/session', { fit: fitFor(d.r) });
+    expect(await events()).toEqual([
+      { actor_principal_id: by.principalId, real_principal_id: by.principalId },
+    ]);
+  });
+});
+
 describe('DN-15 FaultStore', () => {
   it('is scoped per installation cloudId and consumes once', () => {
     const f = new FaultStore();
