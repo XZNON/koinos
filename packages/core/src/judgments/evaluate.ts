@@ -171,6 +171,7 @@ export async function evaluateJudgment(
       .set({
         state: verdict.state,
         model: result.model,
+        model_route: result.route,
         confidence: verdict.p,
         latency_ms: result.latency_ms,
         cost_microusd: result.cost_microusd,

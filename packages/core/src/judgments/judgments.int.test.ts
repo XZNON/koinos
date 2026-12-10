@@ -361,13 +361,38 @@ describe('judgments', () => {
     expect(c1.calls[0]?.questions[0]?.prompt).toContain(RETRY_VALUE);
 
     const bad = await insertMessage(withOutsider, r.masterAgentId, RETRY_TEXT);
+    // One readable candidate (a decision of this room) and one that is not (the House's).
+    const local = await t.db
+      .insertInto('decision')
+      .values({
+        workspace_id: r.workspaceId,
+        room_id: withOutsider,
+        key: 'local-rule',
+        head_rev_no: 1,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await t.db
+      .insertInto('decision_revision')
+      .values({
+        decision_id: local.id,
+        rev_no: 1,
+        value: 'Retries use jitter locally',
+        status: 'approved',
+        proposed_by: r.lead.principalId,
+        decided_by: r.lead.principalId,
+        decided_at: new Date(),
+      })
+      .execute();
     const c2 = new FakeClient();
     expect(await evaluateJudgment(t.db, c2, payloadOf('conflict_warning', 'message', bad))).toBe(
-      'no_candidates',
+      'decided',
     );
-    // The candidate's text is absent from every question for a non-readable decision.
+    // A gateway call happens, and the non-readable decision's text is absent from every question.
+    expect(c2.calls).toHaveLength(1);
+    expect(c2.calls[0]?.questions).toHaveLength(1);
+    expect(JSON.stringify(c2.calls)).toContain('jitter locally');
     expect(JSON.stringify(c2.calls)).not.toContain('30 seconds');
-    expect(c2.calls).toHaveLength(0);
   });
 
   it('INV-24 the same job twice: one row, one gateway call, one event', async () => {
@@ -494,10 +519,30 @@ describe('judgments', () => {
         subjectId: task.id,
         actorPrincipalId: r.lead.principalId,
         seq: 9999,
-        payload: undefined,
+        payload: { taskId: task.id, fields: ['brief'] },
       }),
     );
     expect(new Set((await jobsFor(task.id)).map((j) => j.dedupe_key)).size).toBe(2);
+    const before = (await jobsFor(task.id)).length;
+    for (const [seq, payload] of [
+      [10_001, { taskId: task.id, stale: true }],
+      [10_002, { taskId: task.id, stale: false }],
+      [10_003, { taskId: task.id, fields: ['expected_result'] }],
+    ] as const) {
+      await withTx(t.db, (tx) =>
+        enqueueJudgmentForEvent(tx, {
+          workspaceId: r.workspaceId,
+          roomId: r.frontendId,
+          kind: 'task.updated',
+          subjectId: task.id,
+          actorPrincipalId: r.lead.principalId,
+          seq,
+          payload,
+        }),
+      );
+    }
+    // None for subjects the watcher marked stale, for a claim's stale:false, or for non-brief edits.
+    expect((await jobsFor(task.id)).length).toBe(before);
     const agentId = crypto.randomUUID();
     await withTx(t.db, (tx) =>
       enqueueJudgmentForEvent(tx, {

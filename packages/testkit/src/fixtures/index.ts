@@ -14,3 +14,4 @@ export { forgeInstallationPair, type ForgeInstallationFixture } from './forge-in
 export { houseWith, twoWorkspaces, type HouseFixture, type TwoWorkspaces } from './places.js';
 export { taskRoom, type TaskRoom } from './task-room.js';
 export { decisionRooms, type DecisionRooms } from './decision-rooms.js';
+export { askRooms, type AskRooms } from './ask-rooms.js';

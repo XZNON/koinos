@@ -433,6 +433,7 @@ export interface Run {
   budget_microusd: Int8;
   control_generation: number | null;
   created_at: Generated<Timestamp>;
+  denied_read_count: Generated<number>;
   ended_at: Timestamp | null;
   error: string | null;
   id: Generated<string>;

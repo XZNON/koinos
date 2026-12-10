@@ -91,6 +91,12 @@ export async function enqueueJudgmentForEvent(tx: Tx, e: JudgmentTriggerInput): 
     );
     return;
   }
+  if (e.kind === 'task.updated') {
+    // Only an edit of the brief or title changes the text. The watcher's stale marks and a claim's
+    // stale:false are not edits, and the re-check on approval already covers non-stale tasks (ruling 3).
+    const fields = e.payload?.['fields'];
+    if (!Array.isArray(fields) || !(fields.includes('title') || fields.includes('brief'))) return;
+  }
   // Task events repeat on one subject, so the event seq keeps each edit's job distinct (ruling 2).
   await enqueueEvaluate(
     tx,

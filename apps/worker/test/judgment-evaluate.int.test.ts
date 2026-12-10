@@ -134,6 +134,7 @@ describe('judgment.evaluate over the real systemone route', () => {
   it('primary 503: the fallback answers and the record says so', async () => {
     const s = await scenario({ p1: { failStatus: 503 } });
     expect(s.row.state).toBe('decided');
+    expect(s.row.model_route).toBe('judgments.fallback');
     expect(s.row.output).toMatchObject({ fallbackUsed: true });
     expect(s.p2.requests.length).toBeGreaterThan(0);
   });

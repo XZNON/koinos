@@ -150,6 +150,7 @@ async function claimInTx(tx: Tx, runId: string, options: ClaimOptions): Promise<
       audience_principal_ids: loaded.snapshot.audiencePrincipalIds as string[],
       sources: JSON.stringify(compiled.sources),
       decision_revision_ids: compiled.decisionRevisionIds,
+      publication_ids: compiled.publicationIds,
       digest: compiled.digest,
       context: compiled.context,
       token_budget: compiled.tokenBudget,

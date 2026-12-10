@@ -62,6 +62,22 @@ function page(ref: string, kind: string, rows: PageRow[], limit: number): GetOut
  * indistinguishable from a random ID (INV-04).
  */
 export async function bridgeGet(db: Db, auth: RunAuth, input: GetInput): Promise<GetOutput> {
+  try {
+    return await getFromManifest(db, auth, input);
+  } catch (e) {
+    // A denied read is counted for "Why?" (ruling 11 on #45): a number only, never an ID or title.
+    if (e instanceof KoinosError && e.code === 'not_found') {
+      await db
+        .updateTable('run')
+        .set({ denied_read_count: sql`denied_read_count + 1` })
+        .where('id', '=', auth.runId)
+        .execute();
+    }
+    throw e;
+  }
+}
+
+async function getFromManifest(db: Db, auth: RunAuth, input: GetInput): Promise<GetOutput> {
   const manifest = await db
     .selectFrom('manifest')
     .select(['sources', 'context', 'decision_revision_ids'])
@@ -115,6 +131,25 @@ export async function bridgeGet(db: Db, auth: RunAuth, input: GetInput): Promise
     if (!head) throw notFound();
     const text = `${head.key} (revision ${head.rev_no}): ${head.value}${head.rationale ? `\n\nWhy: ${head.rationale}` : ''}`;
     return { ref, kind: 'decision', revision: head.rev_no, markdown: wrapUntrusted(text) };
+  }
+  // Ruling 14 on #45: a publication is served only when this run's manifest lists it and it is
+  // still `released` to the run's audience room at read time (withdrawn or source_updated: not_found).
+  if (kind === 'publication' && UUID.test(rest)) {
+    const listed = (manifest.sources as unknown as StoredSource[]).some(
+      (s) => s.kind === 'publication' && s.id === rest,
+    );
+    const p = listed
+      ? await db
+          .selectFrom('publication')
+          .select('body')
+          .where('id', '=', rest)
+          .where('workspace_id', '=', auth.workspaceId)
+          .where('audience_room_id', '=', auth.audienceRoomId)
+          .where('state', '=', 'released')
+          .executeTakeFirst()
+      : undefined;
+    if (!p) throw notFound();
+    return { ref, kind: 'publication', revision: 1, markdown: wrapUntrusted(p.body) };
   }
   if (kind === 'thread' && UUID.test(rest) && sourceIds.includes(rest)) {
     const rows = await db

@@ -4,6 +4,7 @@ import { decisionsSection } from './decisions.js';
 import { directionSection } from './direction.js';
 import { frameSection } from './frame.js';
 import { historySection } from './history.js';
+import { publicationsSection } from './publications.js';
 import { taskStateSection } from './task-state.js';
 
 export const SECTIONS: readonly Section[] = [
@@ -11,5 +12,6 @@ export const SECTIONS: readonly Section[] = [
   frameSection,
   decisionsSection,
   taskStateSection,
+  publicationsSection,
   historySection,
 ];

@@ -24,6 +24,7 @@ const hold = (over: Partial<HoldDto> = {}): HoldDto => ({
     actsFor: null,
   },
   publicationId: null,
+  publication: null,
   decisionRevision: null,
   clearMode: null,
   clearedBy: null,
