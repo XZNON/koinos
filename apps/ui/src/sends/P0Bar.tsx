@@ -2,9 +2,21 @@ import type { ActionDto } from '@koinos/contracts';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useNotifications } from '../api/places.js';
+import { useJiraIssue } from '../api/queries.js';
 import { useAction, useActionStep } from '../api/sends.js';
+import { useExternalLink } from '../lib/open-external.js';
 import { isForge } from '../lib/runtime.js';
+import { SendAgainDialog } from './SendAgainDialog.js';
 import { p0BarView, RESOLVED_GREEN_MS, unknownSendP0s, type P0Item } from './p0.js';
+
+function OpenInJira({ url, label }: { url: string; label: string }) {
+  const link = useExternalLink(url);
+  return (
+    <a className="underline" {...link}>
+      {label}
+    </a>
+  );
+}
 
 function Bar({ item }: { item: P0Item }) {
   const action = useAction(item.actionId);
@@ -14,6 +26,8 @@ function Bar({ item }: { item: P0Item }) {
 
 function BarFor({ action }: { action: ActionDto }) {
   const step = useActionStep(action);
+  const issue = useJiraIssue(action.target.issueKey);
+  const [dialog, setDialog] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const resolvedAt = useRef<number | null>(null);
   if (action.state === 'posted' && resolvedAt.current === null) resolvedAt.current = Date.now();
@@ -49,9 +63,31 @@ function BarFor({ action }: { action: ActionDto }) {
       {view.button?.id === 'check_in_jira' && (
         <span className="underline">{view.button.label}</span>
       )}
+      {view.sendAgain && (
+        <button
+          type="button"
+          className="rounded border border-white px-2 py-0.5"
+          onClick={() => setDialog(true)}
+        >
+          Send again…
+        </button>
+      )}
+      {issue.data?.url && <OpenInJira url={issue.data.url} label={view.openInJira.label} />}
       <Link className="underline" to={`/actions/${action.id}`}>
         Open the send
       </Link>
+      {dialog && (
+        <div className="w-full text-gray-900">
+          <SendAgainDialog
+            pending={step.isPending}
+            onCancel={() => setDialog(false)}
+            onConfirm={() => {
+              step.mutate('send-again');
+              setDialog(false);
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }

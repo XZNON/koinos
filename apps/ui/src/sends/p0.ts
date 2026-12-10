@@ -31,6 +31,10 @@ export interface P0BarView {
   text: string;
   /** The retry affordance: Forge can re-check, standalone sends the person to Jira. */
   button: { id: 'check_again' | 'check_in_jira'; label: string } | null;
+  /** "Send again…" opens the acknowledgement dialog; only when the server allows it. */
+  sendAgain: boolean;
+  /** "Open CKO-1 in Jira". */
+  openInJira: { label: string };
   lines: string[];
 }
 
@@ -45,6 +49,8 @@ export function p0BarView(
       tone: 'green',
       text: `Resolved: the comment on ${action.target.issueKey} was posted.`,
       button: null,
+      sendAgain: false,
+      openInJira: { label: `Open ${action.target.issueKey} in Jira` },
       lines: [],
     };
   }
@@ -57,9 +63,13 @@ export function p0BarView(
   return {
     tone: 'red',
     text: `We could not confirm whether the comment on ${action.target.issueKey} was posted. Nothing will be sent again automatically.`,
-    button: ctx.forge
-      ? { id: 'check_again', label: 'Check again' }
-      : { id: 'check_in_jira', label: 'Check in Jira' },
+    button: action.viewer.canCheckAgain
+      ? ctx.forge
+        ? { id: 'check_again', label: 'Check again' }
+        : { id: 'check_in_jira', label: 'Check in Jira' }
+      : null,
+    sendAgain: action.viewer.canSendAgain,
+    openInJira: { label: `Open ${action.target.issueKey} in Jira` },
     lines,
   };
 }

@@ -6,6 +6,7 @@ import { useRoomDetail } from '../api/places.js';
 import { useSession } from '../api/queries.js';
 import { useArtifact, useProposeSend, useSaveDraft } from '../api/sends.js';
 import { attribute } from '../lib/attribution.js';
+import { isController } from '../sends/controller.js';
 import { SendCard } from '../sends/SendCard.js';
 import { NotFound } from './NotFound.js';
 
@@ -24,9 +25,7 @@ function Editor({ artifact }: { artifact: ArtifactDto }) {
     if (dirtyOn === null) setText(artifact.revision.body);
   }, [artifact.revision.body, dirtyOn]);
 
-  const isController =
-    !!(room.data?.controller ?? room.data?.lead) &&
-    (room.data?.controller ?? room.data?.lead)?.id === session.data?.actor.id;
+  const editable = isController(room.data, session.data?.actor.id);
   const generation = room.data?.controlGeneration ?? 0;
   const author = attribute(artifact.revision.author);
   const names = new Map<string, string>();
@@ -76,14 +75,14 @@ function Editor({ artifact }: { artifact: ArtifactDto }) {
         <textarea
           className="min-h-48 rounded border border-gray-300 p-2 font-mono text-sm"
           value={text}
-          readOnly={!isController}
+          readOnly={!editable}
           onChange={(e) => {
             setText(e.target.value);
             setDirtyOn(artifact.headRevNo);
           }}
         />
       </label>
-      {isController ? (
+      {editable ? (
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -102,7 +101,7 @@ function Editor({ artifact }: { artifact: ArtifactDto }) {
       ) : (
         <p className="text-sm text-gray-600">Only the current controller edits this draft.</p>
       )}
-      {isController && (
+      {editable && (
         <form
           className="flex items-end gap-2 text-sm"
           onSubmit={(e) => {

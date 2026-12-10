@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { useAuditEvents, useRoomDetail } from '../../api/places.js';
 import { useSession } from '../../api/queries.js';
 import { useArtifacts, useCreateDraft } from '../../api/sends.js';
+import { isController } from '../../sends/controller.js';
 import { renderEvent } from '../event-renderers/index.js';
 
 /** The controller starts a draft here; everyone else only reads (10 §2). */
@@ -13,8 +14,7 @@ function NewDraft({ roomId }: { roomId: string }) {
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const controller = room.data?.controller ?? room.data?.lead;
-  if (!room.data || !controller || controller.id !== session.data?.actor.id) return null;
+  if (!room.data || !isController(room.data, session.data?.actor.id)) return null;
   const generation = room.data.controlGeneration;
   return (
     <form

@@ -38,7 +38,13 @@ const action = (over: Partial<ActionDto> = {}): ActionDto => ({
   receipt: null,
   discrepancy: null,
   retryOf: null,
-  viewer: { canApprove: false, canConfirm: false, canCancel: false, canSendAgain: false },
+  viewer: {
+    canApprove: false,
+    canConfirm: false,
+    canCancel: false,
+    canSendAgain: false,
+    canCheckAgain: false,
+  },
   version: 1,
   createdAt: '2026-12-10T10:00:00.000Z',
   ...over,
@@ -49,7 +55,13 @@ const labels = (a: ActionDto, forge = false) =>
 describe('sendCardView', () => {
   it('proposed: a publisher sees Approve; everyone else sees "Needs a publisher"', () => {
     const mine = action({
-      viewer: { canApprove: true, canConfirm: false, canCancel: true, canSendAgain: false },
+      viewer: {
+        canApprove: true,
+        canConfirm: false,
+        canCancel: true,
+        canSendAgain: false,
+        canCheckAgain: false,
+      },
     });
     expect(labels(mine)).toEqual(['Approve', 'Cancel send']);
     const view = sendCardView(action(), { forge: false });
@@ -62,7 +74,13 @@ describe('sendCardView', () => {
     const a = action({
       approval: approval(),
       approvals: [approval()],
-      viewer: { canApprove: false, canConfirm: true, canCancel: true, canSendAgain: false },
+      viewer: {
+        canApprove: false,
+        canConfirm: true,
+        canCancel: true,
+        canSendAgain: false,
+        canCheckAgain: false,
+      },
     });
     expect(labels(a, true)).toEqual(['Confirm send', 'Cancel send']);
     expect(labels(a, false)).toEqual(['Confirm in Jira', 'Cancel send']);
@@ -78,7 +96,13 @@ describe('sendCardView', () => {
     const view = sendCardView(
       action({
         approvals: [retired],
-        viewer: { canApprove: true, canConfirm: false, canCancel: false, canSendAgain: false },
+        viewer: {
+          canApprove: true,
+          canConfirm: false,
+          canCancel: false,
+          canSendAgain: false,
+          canCheckAgain: false,
+        },
       }),
       { forge: false, names: new Map([[id(20), 'Pia']]) },
     );
@@ -114,13 +138,21 @@ describe('sendCardView', () => {
 
   it('unknown: Forge offers Check again, standalone Check in Jira; Send again only when allowed', () => {
     const unknown = action({ state: 'unknown' });
-    expect(labels(unknown, true)).toEqual(['Check again']);
-    expect(labels(unknown, false)).toEqual(['Check in Jira']);
+    // The server decides: a viewer without canCheckAgain sees no check button.
+    expect(labels(unknown, true)).toEqual([]);
+    expect(labels(unknown, false)).toEqual([]);
     const publisher = action({
       state: 'unknown',
-      viewer: { canApprove: false, canConfirm: false, canCancel: false, canSendAgain: true },
+      viewer: {
+        canApprove: false,
+        canConfirm: false,
+        canCancel: false,
+        canSendAgain: true,
+        canCheckAgain: true,
+      },
     });
     expect(labels(publisher, true)).toEqual(['Check again', 'Send again']);
+    expect(labels(publisher, false)).toEqual(['Check in Jira', 'Send again']);
   });
 
   it('unknown after a check shows the discrepancy', () => {

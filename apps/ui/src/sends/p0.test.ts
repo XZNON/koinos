@@ -19,6 +19,7 @@ const n = (over: Partial<NotificationDto>): NotificationDto => ({
 const action = (over: Partial<ActionDto>): ActionDto =>
   ({
     state: 'unknown',
+    viewer: { canCheckAgain: true, canSendAgain: true },
     target: { cloudId: 'c', issueKey: 'CKO-1' },
     discrepancy: null,
     ...over,
@@ -52,6 +53,19 @@ describe('p0BarView', () => {
 
   it('standalone sends the person to Jira instead', () => {
     expect(p0BarView(action({}), { ...ctx, forge: false })?.button?.label).toBe('Check in Jira');
+  });
+
+  it('hides Check again and Send again when the server does not allow them', () => {
+    const viewer = { canCheckAgain: false, canSendAgain: false } as ActionDto['viewer'];
+    const view = p0BarView(action({ viewer }), { ...ctx, forge: true });
+    expect(view?.button).toBeNull();
+    expect(view?.sendAgain).toBe(false);
+  });
+
+  it('offers Send again and Open <key> in Jira to a publisher', () => {
+    const view = p0BarView(action({}), { ...ctx, forge: true });
+    expect(view?.sendAgain).toBe(true);
+    expect(view?.openInJira.label).toBe('Open CKO-1 in Jira');
   });
 
   it('shows the discrepancy lines for not_found and mismatch', () => {

@@ -124,11 +124,13 @@ export function sendCardView(action: ActionDto, ctx: CardContext): CardView {
     case 'unknown': {
       status = `Not sure whether the comment reached ${action.target.issueKey}`;
       lines.push(...discrepancyLines(action));
-      buttons.push(
-        ctx.forge
-          ? { id: 'check_again', label: 'Check again', disabled: false }
-          : { id: 'check_in_jira', label: 'Check in Jira', disabled: false },
-      );
+      if (v.canCheckAgain) {
+        buttons.push(
+          ctx.forge
+            ? { id: 'check_again', label: 'Check again', disabled: false }
+            : { id: 'check_in_jira', label: 'Check in Jira', disabled: false },
+        );
+      }
       if (v.canSendAgain) buttons.push({ id: 'send_again', label: 'Send again', disabled: false });
       break;
     }
