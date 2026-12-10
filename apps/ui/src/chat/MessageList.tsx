@@ -1,5 +1,6 @@
 import type { MessageDto, PrincipalRef } from '@koinos/contracts';
 import { useEffect, useRef } from 'react';
+import { useJudgmentFeed } from '../api/judgments.js';
 import { useReplyRequests } from '../api/chat-queries.js';
 import { useSession } from '../api/queries.js';
 import { TimelineEvents } from './TimelineEvents.js';
@@ -67,6 +68,7 @@ export function MessageList({
   const count = messages.length;
   const roomId = messages[0]?.roomId ?? roomIdProp ?? '';
   const requests = useReplyRequests(roomId);
+  useJudgmentFeed(roomId);
   const viewerId = useSession().data?.actor.id ?? '';
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'end' });

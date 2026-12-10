@@ -1,5 +1,7 @@
 import type { MessageDto } from '@koinos/contracts';
 import type { ComponentType } from 'react';
+import { RecordChip } from '../../judgments/RecordChip.js';
+import { MessageNote } from './MessageNote.js';
 import { RecordDecisionAction } from './RecordDecisionAction.js';
 
 /** One per-message action under a message in the chat (10 §3). */
@@ -20,5 +22,14 @@ export const MESSAGE_ACTIONS: readonly MessageAction[] = [
     // Only people's messages are recorded as decisions; an agent's reply is not a source to quote.
     appliesTo: (m) => m.author.kind === 'user',
     component: RecordDecisionAction,
+  },
+  // S12: "Record?" on a person's message; the component hides itself unless the advisory is active
+  // and the viewer is the author or holds `decision_authority`.
+  { id: 'record-chip', appliesTo: (m) => m.author.kind === 'user', component: RecordChip },
+  // S12: the conflict note under an agent's message.
+  {
+    id: 'conflict-note',
+    appliesTo: (m) => m.author.kind === 'agent' || m.author.kind === 'external_agent',
+    component: MessageNote,
   },
 ];
