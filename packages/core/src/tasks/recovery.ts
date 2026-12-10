@@ -91,28 +91,57 @@ export async function recoverAfterFailure(
     'task.recovering',
     `task:${task.id}:recovering:${attemptNo}`,
   );
-  if (
-    recoveryDecision(recovering.restart_count, 'failed') === 'restart' &&
-    recovering.assignee_principal_id &&
-    (await canStartAttempt(tx, { kind: 'task', id: task.id }))
-  ) {
-    await tx
-      .updateTable('task')
-      .set({ restart_count: sql<number>`restart_count + 1` })
-      .where('id', '=', task.id)
-      .execute();
-    await setStatus(tx, recovering, 'restart', who, {
-      reason: 'automatic',
-      payload: { attemptNo },
-    });
-    const fresh = await tx
-      .selectFrom('task')
-      .selectAll()
-      .where('id', '=', task.id)
-      .executeTakeFirstOrThrow();
-    await startInternalAttempt(tx, fresh, who.principalId);
-    return tx.selectFrom('task').selectAll().where('id', '=', task.id).executeTakeFirstOrThrow();
+  if (recoveryDecision(recovering.restart_count, 'failed') === 'restart') {
+    // A gate that says no (a pending handoff, #36 Q5) leaves the task `recovering`, not escalated;
+    // `resumeAutomaticRestart` starts the restart when the gate opens.
+    return (await resumeAutomaticRestart(tx, recovering, who)) ? fresh(tx, task.id) : recovering;
   }
+  return escalate(tx, recovering, attemptNo, who);
+}
+
+const fresh = (tx: Tx, id: string): Promise<TaskRow> =>
+  tx.selectFrom('task').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
+
+/**
+ * The automatic restart of a `recovering` task whose last attempt failed (`restart_count = 0`, no
+ * live attempt) once `canStartAttempt` allows it. Returns false when it did not start.
+ */
+export async function resumeAutomaticRestart(
+  tx: Tx,
+  recovering: TaskRow,
+  who: Who,
+): Promise<boolean> {
+  const attemptNo = recovering.current_attempt_no;
+  if (
+    recovering.status !== 'recovering' ||
+    recovering.restart_count !== 0 ||
+    !recovering.assignee_principal_id ||
+    (await hasLiveAttempt(tx, recovering.id)) ||
+    !(await canStartAttempt(tx, { kind: 'task', id: recovering.id }))
+  ) {
+    return false;
+  }
+  const task = recovering;
+  await tx
+    .updateTable('task')
+    .set({ restart_count: sql<number>`restart_count + 1` })
+    .where('id', '=', task.id)
+    .execute();
+  await setStatus(tx, recovering, 'restart', who, {
+    reason: 'automatic',
+    payload: { attemptNo },
+  });
+  await startInternalAttempt(tx, await fresh(tx, task.id), who.principalId);
+  return true;
+}
+
+async function escalate(
+  tx: Tx,
+  recovering: TaskRow,
+  attemptNo: number,
+  who: Who,
+): Promise<TaskRow> {
+  const task = recovering;
   await appendEvent(tx, {
     workspaceId: task.workspace_id,
     roomId: task.room_id,

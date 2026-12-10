@@ -1,7 +1,13 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { claimRun, createTaskCommand, markRunReady, requestAttemptStop } from '@koinos/core';
+import {
+  claimRun,
+  createTaskCommand,
+  markAttemptUnresolved,
+  markRunReady,
+  requestAttemptStop,
+} from '@koinos/core';
 import { withTx } from '@koinos/db';
 import {
   FAKE_OPENCODE_PATH,
@@ -22,7 +28,9 @@ import { buildHandlers } from '../src/handlers/index.js';
 import { runOnce } from '../src/loop.js';
 import { sweepStaleRuns } from '../src/startup-sweep.js';
 import { Slots } from '../src/supervisor/slots.js';
-import { processSpawner } from '../src/supervisor/spawner.js';
+import { processSpawner, type Spawner } from '../src/supervisor/spawner.js';
+import { runWatchdogHandler } from '../src/handlers/run-watchdog.js';
+import { Readable } from 'node:stream';
 import { RunSupervisor } from '../src/supervisor/supervisor.js';
 
 let t: TestDb;
@@ -46,7 +54,7 @@ afterAll(async () => {
 
 const key = (): string => `01900000-0000-7000-8000-${crypto.randomUUID().slice(-12)}`;
 
-function harness() {
+function harness(opts: { spawner?: Spawner; onStopUnconfirmed?: (runId: string) => void } = {}) {
   const slots = new Slots(3);
   const supervisor = new RunSupervisor({
     command: [process.execPath, FAKE_OPENCODE_PATH],
@@ -67,7 +75,8 @@ function harness() {
     startTimeoutMs: 20_000,
     pollMs: 100,
     stopTimings: { termGraceMs: 500, exitWaitMs: 3_000 },
-    spawner: processSpawner,
+    spawner: opts.spawner ?? processSpawner,
+    ...(opts.onStopUnconfirmed ? { onStopUnconfirmed: opts.onStopUnconfirmed } : {}),
     isolate: false,
     log: () => {},
   });
@@ -235,5 +244,99 @@ describe('worker restart sweep', () => {
       stop_evidence: 'worker_restart',
     });
     expect(await attempts(stopping)).toHaveLength(1);
+  });
+});
+
+type Exit = { code: number | null; signal: string | null };
+
+describe('review fixes: watchdog stop order and the unresolved path', () => {
+  async function runningRun(title: string) {
+    const id = await createTask(title);
+    const run = await t.db
+      .selectFrom('run')
+      .select('id')
+      .where('task_id', '=', id)
+      .executeTakeFirstOrThrow();
+    const claimed = await claimRun(t.db, run.id);
+    if (claimed.status !== 'claimed') throw new Error(claimed.status);
+    await markRunReady(t.db, run.id);
+    return { id, runId: run.id };
+  }
+  const watchdog = (stop: () => Promise<Exit | null>) =>
+    runWatchdogHandler({ stop, wallClockSeconds: 0 });
+  const job = (runId: string) => ({ payload: { runId } }) as never;
+
+  it('wall clock: no observed exit leaves the attempt unresolved with the token revoked, no restart', async () => {
+    const { id, runId } = await runningRun('Watchdog null');
+    await watchdog(() => Promise.resolve(null))({ db: t.db, job: job(runId) });
+    expect((await attempts(id))[0]?.state).toBe('unresolved');
+    expect(await attempts(id)).toHaveLength(1);
+    const run = await t.db
+      .selectFrom('run')
+      .select('token_revoked_at')
+      .where('id', '=', runId)
+      .executeTakeFirstOrThrow();
+    expect(run.token_revoked_at).not.toBeNull();
+    expect((await taskRow(id)).status).toBe('recovering');
+  });
+
+  it('wall clock: the run ends from the observed exit, after the stop', async () => {
+    const { id, runId } = await runningRun('Watchdog exit');
+    await watchdog(() => Promise.resolve({ code: null, signal: 'SIGTERM' }))({
+      db: t.db,
+      job: job(runId),
+    });
+    const [one] = await attempts(id);
+    expect(one).toMatchObject({ outcome: 'failed' });
+    expect(one?.stop_evidence).toMatch(/^exit:SIGTERM/);
+    expect((await taskRow(id)).current_attempt_no).toBe(2);
+  });
+
+  it('a process that never exits goes unresolved, and its late exit confirms stopped', async () => {
+    let release: (e: Exit) => void = () => {};
+    const exit = new Promise<Exit>((res) => {
+      release = res;
+    });
+    const stdout = new Readable({ read() {} });
+    const spawner: Spawner = () => ({ pid: 1, stdout, exit, signal: () => {} });
+    const unconfirmed: string[] = [];
+    const step = harness({
+      spawner,
+      onStopUnconfirmed: (runId) => {
+        unconfirmed.push(runId);
+        void withTx(t.db, (tx) => markAttemptUnresolved(tx, runId));
+      },
+    });
+    const id = await createTask('Never exits');
+    await until(step, async () => {
+      const row = await t.db
+        .selectFrom('run')
+        .select('state')
+        .where('task_id', '=', id)
+        .executeTakeFirst();
+      return row?.state === 'starting';
+    });
+    const run = await t.db
+      .selectFrom('run')
+      .select('id')
+      .where('task_id', '=', id)
+      .executeTakeFirstOrThrow();
+    await markRunReady(t.db, run.id);
+    await withTx(t.db, (tx) =>
+      requestAttemptStop(tx, r.workspaceId, id, 1, {
+        principalId: r.person.actor.principalId,
+        realPrincipalId: r.person.actor.principalId,
+      }),
+    );
+    await until(step, async () => (await attempts(id))[0]?.state === 'unresolved', 100);
+    expect(unconfirmed).toEqual([run.id]);
+    expect((await taskRow(id)).status).toBe('recovering');
+    release({ code: null, signal: 'SIGKILL' });
+    stdout.push(null);
+    await until(step, async () => (await attempts(id))[0]?.state === 'ended', 100);
+    const [one] = await attempts(id);
+    expect(one).toMatchObject({ outcome: 'stopped' });
+    expect(one?.stop_evidence).toMatch(/^exit:SIGKILL token_revoked_at:/);
+    expect(await attempts(id)).toHaveLength(1);
   });
 });

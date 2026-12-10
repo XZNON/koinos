@@ -123,9 +123,7 @@ export function runStartHandler(deps: RunStartDeps): JobHandler {
             runId,
             outcome: ending.outcome,
             ...(ending.error ? { error: ending.error } : {}),
-            ...(ending.outcome === 'failed'
-              ? { exit: { code: exit.code, signal: exit.signal } }
-              : {}),
+            exit: { code: exit.code, signal: exit.signal },
             ...(exit.tail ? { lateTail: exit.tail } : {}),
           });
         }

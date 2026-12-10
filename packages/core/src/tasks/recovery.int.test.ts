@@ -11,11 +11,11 @@ import { nextUtc0005 } from '../runs/wall-clock.js';
 import { ATTEMPT_END_HOOKS } from './attempt-end-hooks.js';
 import { endAttemptCompleted, finishAttempt } from './attempt-end.js';
 import { confirmAttemptStop, markAttemptUnresolved, requestAttemptStop } from './attempt-stop.js';
-import { startInternalAttempt } from './attempt-start.js';
+import { START_GATES, startInternalAttempt } from './attempt-start.js';
 import { bridgeCheckpoint } from './checkpoint.js';
 import { createTaskCommand } from './commands.js';
 import { lockTask } from './guard.js';
-import { hasLiveAttempt } from './recovery.js';
+import { hasLiveAttempt, resumeAutomaticRestart } from './recovery.js';
 
 let t: TestDb;
 let r: TaskRoom;
@@ -28,6 +28,7 @@ afterAll(async () => {
 });
 afterEach(() => {
   ATTEMPT_END_HOOKS.length = 0;
+  START_GATES.length = 0;
 });
 
 const key = (): string => `01900000-0000-7000-8000-${crypto.randomUUID().slice(-12)}`;
@@ -444,5 +445,63 @@ describe('one live run per attempt', () => {
     expect(await jobs()).toHaveLength(0);
     await end({ runId: a.runId, outcome: 'failed', error: 'kill_switch' });
     expect(await jobs()).toHaveLength(1);
+  });
+});
+
+describe('review fixes', () => {
+  it('exit 0 after a stop still ends the run and the attempt stopped, with exit evidence', async () => {
+    const a = await running();
+    await withTx(t.db, (tx) => requestAttemptStop(tx, r.workspaceId, a.taskId, 1, who()));
+    await end({ runId: a.runId, outcome: 'completed', exit: { code: 0, signal: null } });
+    const [one] = await attempts(a.taskId);
+    expect(one).toMatchObject({ state: 'ended', outcome: 'stopped' });
+    expect(one?.stop_evidence).toMatch(/^exit:0 token_revoked_at:/);
+    expect((await runs(a.taskId))[0]).toMatchObject({ state: 'stopped' });
+    expect((await task(a.taskId)).status).toBe('recovering');
+    expect(await attempts(a.taskId)).toHaveLength(1);
+  });
+
+  it('a closed start gate leaves the task recovering, not escalated, and the restart resumes later', async () => {
+    START_GATES.push(() => Promise.resolve(false));
+    const a = await running();
+    await end({ runId: a.runId, outcome: 'failed', error: 'nonzero_exit', exit: exit1 });
+    expect(await task(a.taskId)).toMatchObject({ status: 'recovering', restart_count: 0 });
+    expect(await attempts(a.taskId)).toHaveLength(1);
+    const escalated = await t.db
+      .selectFrom('event')
+      .select('id')
+      .where('kind', '=', 'task.escalated')
+      .where('subject_id', '=', a.taskId)
+      .execute();
+    expect(escalated).toHaveLength(0);
+    START_GATES.length = 0;
+    const started = await withTx(t.db, async (tx) =>
+      resumeAutomaticRestart(tx, await lockTask(tx, r.workspaceId, a.taskId), who()),
+    );
+    expect(started).toBe(true);
+    expect(await task(a.taskId)).toMatchObject({
+      status: 'active',
+      current_attempt_no: 2,
+      restart_count: 1,
+    });
+  });
+
+  it('two concurrent ends of one run fire the end hook exactly once', async () => {
+    const seen: number[] = [];
+    ATTEMPT_END_HOOKS.push((_tx, e) => {
+      seen.push(e.attemptNo);
+      return Promise.resolve();
+    });
+    const a = await running();
+    const input = {
+      runId: a.runId,
+      outcome: 'failed',
+      error: 'nonzero_exit',
+      exit: exit1,
+    } as const;
+    const results = await Promise.all([end(input), end(input)]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(seen).toEqual([1]);
+    expect(await attempts(a.taskId)).toHaveLength(2);
   });
 });

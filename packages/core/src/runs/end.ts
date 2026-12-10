@@ -73,6 +73,18 @@ export async function endRunInTx(tx: Tx, input: EndRunInput): Promise<boolean> {
     outcome = 'failed';
     error = 'no_result';
   }
+  // A person's stop in flight wins over whatever the exit looked like (exit 0 included): the run
+  // and its attempt end `stopped`, except a worker restart, which keeps its own run error.
+  if (
+    attempt &&
+    run.token_hash !== null &&
+    (attempt.state === 'stopping' || attempt.state === 'unresolved') &&
+    outcome !== 'stopped' &&
+    !(outcome === 'failed' && error === 'worker_restart')
+  ) {
+    outcome = 'stopped';
+    error = undefined;
+  }
   await tx
     .updateTable('run')
     .set({

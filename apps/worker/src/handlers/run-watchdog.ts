@@ -84,7 +84,20 @@ export function runWatchdogHandler(deps: RunWatchdogDeps): JobHandler {
       await again(remaining);
       return;
     }
-    await endRun(db, { runId, outcome: 'failed', error: 'wall_clock' });
-    await deps.stop(runId);
+    // INV-19/20: stop the process first; the run ends from the observed exit. With no exit observed
+    // an attempt run goes `unresolved` (token revoked, restart blocked), never restarted under a live
+    // process; a reply run has no attempt and just ends.
+    const exit = await deps.stop(runId);
+    if (exit || !run.task_id) {
+      await endRun(db, {
+        runId,
+        outcome: 'failed',
+        error: 'wall_clock',
+        ...(exit ? { exit: { code: exit.code, signal: exit.signal } } : {}),
+      });
+      return;
+    }
+    await withTx(db, (tx) => markAttemptUnresolved(tx, runId));
+    await again(STOP_RETRY_MS);
   };
 }

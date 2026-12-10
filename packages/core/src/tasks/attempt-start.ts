@@ -60,9 +60,15 @@ export async function startInternalAttempt(
  * new reply runs in the target do not start; runs on an already-live attempt continue. S7 asks it
  * before an automatic restart; S8 fills it in. True until then.
  */
-export function canStartAttempt(
-  _tx: Tx,
-  _target: { kind: 'task' | 'room'; id: string },
+export async function canStartAttempt(
+  tx: Tx,
+  target: { kind: 'task' | 'room'; id: string },
 ): Promise<boolean> {
-  return Promise.resolve(true);
+  for (const gate of START_GATES) if (!(await gate(tx, target))) return false;
+  return true;
 }
+
+export type StartGate = (tx: Tx, target: { kind: 'task' | 'room'; id: string }) => Promise<boolean>;
+
+/** Append-only registry (11, shared-file rules): S8 registers its pending-handoff gate here. */
+export const START_GATES: StartGate[] = [];

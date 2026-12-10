@@ -127,10 +127,17 @@ export async function markAttemptUnresolved(tx: Tx, runId: string): Promise<bool
     .set({ state: 'unresolved' })
     .where('task_id', '=', task.id)
     .where('attempt_no', '=', run.attempt_no)
-    .where('state', '=', 'stopping')
+    .where('state', 'in', ['starting', 'running', 'stopping'])
     .returning('attempt_no')
     .executeTakeFirst();
   if (!changed) return false;
+  // A run whose process cannot be confirmed gone must not keep a usable token (INV-30).
+  await tx
+    .updateTable('run')
+    .set({ token_revoked_at: new Date() })
+    .where('id', '=', runId)
+    .where('token_revoked_at', 'is', null)
+    .execute();
   const who = { principalId: run.agent_principal_id, realPrincipalId: run.agent_principal_id };
   await appendEvent(tx, {
     workspaceId: task.workspace_id,
