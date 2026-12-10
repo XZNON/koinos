@@ -1,3 +1,4 @@
+import { writeNotification } from '../notifications/write.js';
 import { registerAccessLossHook } from '../places/access-loss-hooks.js';
 import { stateAfterAccessLoss } from './rules.js';
 import { closeHandoff, hasDirectAccess, lockHandoff } from './shared.js';
@@ -47,6 +48,19 @@ export function registerHandoffAccessLossHook(): void {
       if (!to) continue;
       const by = { actorPrincipalId: event.principalId, realPrincipalId: event.principalId };
       await closeHandoff(tx, handoff, target, to, by);
+      // A transfer that was waiting on its checkpoint ends with no control change: tell the offerer (Q10).
+      if (handoff.state === 'pending_checkpoint') {
+        await writeNotification(tx, {
+          workspaceId: event.workspaceId,
+          principalId: handoff.from_principal_id,
+          priority: 1,
+          kind: 'handoff.cancelled',
+          roomId: target.roomId,
+          subjectKind: 'handoff',
+          subjectId: handoff.id,
+          dedupeKey: `handoff.cancelled:${handoff.id}`,
+        });
+      }
       if (handoff.state === 'active') await setController(tx, target, null);
     }
   });

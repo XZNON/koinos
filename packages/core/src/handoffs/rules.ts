@@ -4,7 +4,15 @@ import type { HandoffKind, HandoffState } from '@koinos/contracts';
 export const OPEN_STATES: readonly HandoffState[] = ['offered', 'active', 'pending_checkpoint'];
 
 export type HandoffEvent =
-  'accept' | 'decline' | 'cancel' | 'return' | 'revoke' | 'expire_offer' | 'expire_lease';
+  | 'accept'
+  | 'accept_transfer'
+  | 'settle'
+  | 'decline'
+  | 'cancel'
+  | 'return'
+  | 'revoke'
+  | 'expire_offer'
+  | 'expire_lease';
 
 export type HandoffActorRole = 'recipient' | 'grantor' | 'system';
 
@@ -19,11 +27,20 @@ interface Rule {
 /** 05 Handoff: control lease (all rows), plus the offer rows a transfer shares. */
 export const RULES = {
   accept: { from: ['offered'], to: 'active', by: 'recipient', kind: 'lease' },
-  decline: { from: ['offered'], to: 'declined', by: 'recipient' },
-  cancel: { from: ['offered'], to: 'cancelled', by: 'grantor' },
+  // A transfer waits in `pending_checkpoint` until its target is quiet (05, 08 §1); the recipient or
+  // the grantor can still end it there, and so can the offer's expiry (#36 S8b).
+  accept_transfer: {
+    from: ['offered'],
+    to: 'pending_checkpoint',
+    by: 'recipient',
+    kind: 'transfer',
+  },
+  settle: { from: ['pending_checkpoint'], to: 'accepted', by: 'system', kind: 'transfer' },
+  decline: { from: ['offered', 'pending_checkpoint'], to: 'declined', by: 'recipient' },
+  cancel: { from: ['offered', 'pending_checkpoint'], to: 'cancelled', by: 'grantor' },
   return: { from: ['active'], to: 'returned', by: 'recipient', kind: 'lease' },
   revoke: { from: ['active'], to: 'revoked', by: 'grantor', kind: 'lease' },
-  expire_offer: { from: ['offered'], to: 'expired', by: 'system' },
+  expire_offer: { from: ['offered', 'pending_checkpoint'], to: 'expired', by: 'system' },
   expire_lease: { from: ['active'], to: 'expired', by: 'system', kind: 'lease' },
 } as const satisfies Record<HandoffEvent, Rule>;
 
