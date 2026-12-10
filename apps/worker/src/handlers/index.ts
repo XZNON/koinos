@@ -1,6 +1,8 @@
 import type { JobKind } from '@koinos/contracts';
 import type { Db, JobRow } from '@koinos/db';
 import { noop } from './noop.js';
+import { runStartHandler, type RunStartDeps } from './run-start.js';
+import { runWatchdogHandler, type RunWatchdogDeps } from './run-watchdog.js';
 
 export interface JobContext {
   db: Db;
@@ -14,3 +16,15 @@ export type JobHandler = (ctx: JobContext) => Promise<void>;
 export const handlers: Partial<Record<JobKind, JobHandler>> = {
   noop,
 };
+
+/** What the run handlers need; `main.ts` and the tests build it. */
+export type RunHandlerDeps = RunStartDeps & RunWatchdogDeps;
+
+/** The default registry plus the handlers that need a supervisor (run.start, run.watchdog). */
+export function buildHandlers(deps: RunHandlerDeps): Partial<Record<JobKind, JobHandler>> {
+  return {
+    ...handlers,
+    'run.start': runStartHandler(deps),
+    'run.watchdog': runWatchdogHandler(deps),
+  };
+}

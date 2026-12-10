@@ -8,6 +8,9 @@
       "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./web-app": {
+      "source": "./src/web-app.ts"
     }
   },
   "scripts": {

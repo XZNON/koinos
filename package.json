@@ -9,7 +9,7 @@
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "eslint .",
+    "lint": "node --max-old-space-size=6144 ./node_modules/eslint/bin/eslint.js .",
     "typecheck": "pnpm -r --parallel typecheck",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",

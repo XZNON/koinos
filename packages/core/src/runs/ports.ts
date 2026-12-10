@@ -15,6 +15,8 @@ export interface SupervisorExit {
   /** Process exit code, or null when killed by a signal. */
   code: number | null;
   signal: string | null;
+  /** Why the supervisor stopped the process itself; absent when the process ended on its own. */
+  reason?: 'start_timeout' | 'wall_clock' | 'revoked' | 'stopped';
 }
 
 export interface Supervisor {

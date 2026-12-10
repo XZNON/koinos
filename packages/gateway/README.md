@@ -1,0 +1,10 @@
+# @koinos/gateway
+
+Model gateway pieces (08 §5, INV-28, D20). The only package (with `config/`) that may name a provider or model.
+
+- `src/config.ts`: zod for `config/models.yaml`; boot fails naming a missing key variable, never its value. Prices are required.
+- `src/routes.ts`: a run token may use only its pinned `model_route`; anything else is `forbidden` before a provider is contacted.
+- `src/openai-compatible.ts`: drops `drop_params`, forces `stream_options.include_usage`, rewrites `model`.
+- `src/chat-completions.ts`: streaming pass-through; a failure before the first byte is `provider_unavailable`. Logs route, provider, model, request ID, latency; never bodies or keys.
+
+Pause, circuit breaker, spend reservation and the kill switch are S4. `apps/web/src/routes/gateway.ts` authenticates and mounts it.
