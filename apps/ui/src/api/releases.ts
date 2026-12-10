@@ -4,7 +4,8 @@ import { useApiClient } from './context.js';
 import { actionKey, useSendCommand } from './sends.js';
 
 const enc = encodeURIComponent;
-const POLL_MS = 2_000;
+// The room feed invalidates these on each event (10 section 5); the poll is only a safety net.
+const POLL_MS = 10_000;
 
 export const publicationsKey = (roomId: string, direction: 'incoming' | 'outgoing') =>
   ['publications', roomId, direction] as const;

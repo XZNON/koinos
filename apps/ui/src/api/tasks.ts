@@ -7,7 +7,8 @@ import { useApiClient } from './context.js';
 import { homeKey } from './places.js';
 
 const enc = encodeURIComponent;
-const TASKS_POLL_MS = 3_000;
+// The room feed invalidates tasks on each event (10 section 5); the poll is only a safety net.
+const TASKS_POLL_MS = 10_000;
 
 export const taskBoardKey = (roomId: string) => ['tasks', 'board', roomId] as const;
 export const taskKey = (taskId: string) => ['tasks', 'task', taskId] as const;
