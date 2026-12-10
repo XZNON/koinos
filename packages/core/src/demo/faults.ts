@@ -1,5 +1,5 @@
 import type { SendRequest } from '@koinos/contracts';
-import type { Tx } from '@koinos/db';
+import { withTx, type Db, type Tx } from '@koinos/db';
 import { appendEvent } from '../feed/append.js';
 import { registerDispatchEndHook } from '../sends/dispatch-end-hooks.js';
 
@@ -36,11 +36,48 @@ export class FaultStore {
     return 'drop';
   };
 
+  /** Actions whose reply a fault dropped and that no event has accounted for yet. */
+  droppedActionIds(): string[] {
+    return [...this.dropped.keys()];
+  }
+
   /** Removes and returns who armed the fault that dropped this action's reply, if one did. */
   takeDropped(actionId: string): FaultArmer | undefined {
     const by = this.dropped.get(actionId);
     this.dropped.delete(actionId);
     return by;
+  }
+}
+
+/**
+ * Writes `action.fault_injected` for a dropped reply whose action left `dispatching` before the
+ * reply came back (timeout or sweep): the dispatch-end hook had already run, so it never saw the
+ * drop, and the late outcome is applied without hooks (INV-17). The fault was consumed, so the
+ * audit must say so. Call it before a response is sent; an action still `dispatching` is left to
+ * its dispatch-end hook, and each drop is written once.
+ */
+export async function settleLateFaults(db: Db, faults: FaultStore): Promise<void> {
+  for (const actionId of faults.droppedActionIds()) {
+    await withTx(db, async (tx) => {
+      const row = await tx
+        .selectFrom('action')
+        .select(['workspace_id', 'room_id', 'state'])
+        .where('id', '=', actionId)
+        .executeTakeFirst();
+      if (row?.state === 'dispatching') return;
+      const by = faults.takeDropped(actionId);
+      if (!by || !row || by.workspaceId !== row.workspace_id) return;
+      await appendEvent(tx, {
+        workspaceId: row.workspace_id,
+        roomId: row.room_id,
+        kind: 'action.fault_injected',
+        subjectKind: 'action',
+        subjectId: actionId,
+        actorPrincipalId: by.principalId,
+        realPrincipalId: by.principalId,
+        payload: { fault: 'drop_next_jira_reply', to: row.state },
+      });
+    });
   }
 }
 

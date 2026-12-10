@@ -5,6 +5,7 @@ import { resetLinkCommand } from './reset-link.js';
 import { opsJobsCommand, opsStatusCommand } from './ops.js';
 import { migrateCommand } from './migrate.js';
 import { spendSetCommand } from './spend-set.js';
+import { seedDemoCommand } from './seed-demo.js';
 import type { CliCommand, CliIo } from './util.js';
 
 export type { CliCommand, CliIo } from './util.js';
@@ -15,6 +16,7 @@ const USAGE = `Usage: koinos <command>
   create-workspace --name <name>
   invite-admin --workspace <id> --email <email>
   reset-link --workspace <id> --email <email>
+  seed-demo --workspace <id> --issue <KEY> --admin-email <email>
   spend set --scope <global|ws:<id>> --usd <amount>
   ops status
   ops jobs [--retry <job id>]`;
@@ -24,6 +26,7 @@ const COMMANDS: Record<string, CliCommand> = {
   'create-workspace': createWorkspaceCommand,
   'invite-admin': inviteAdminCommand,
   'reset-link': resetLinkCommand,
+  'seed-demo': seedDemoCommand,
   'spend set': spendSetCommand,
   'ops status': opsStatusCommand,
   'ops jobs': opsJobsCommand,
@@ -48,6 +51,8 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
         name: { type: 'string' },
         workspace: { type: 'string' },
         email: { type: 'string' },
+        issue: { type: 'string' },
+        'admin-email': { type: 'string' },
         scope: { type: 'string' },
         usd: { type: 'string' },
         retry: { type: 'string' },

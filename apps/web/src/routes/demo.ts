@@ -1,11 +1,14 @@
-import { ActAsBody, DemoFaultBody } from '@koinos/contracts';
+import { ActAsBody, DemoFaultBody, DemoSetupBody } from '@koinos/contracts';
 import {
   KoinosError,
   assertPersonaSwitch,
   assertPersonaTarget,
+  assertSetupCaller,
   listPersonas,
   loadActor,
+  readJiraIssue,
   runCommand,
+  setupDemo,
   type Actor,
 } from '@koinos/core';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
@@ -15,7 +18,10 @@ import { requireAuth, requireSession } from '../plugins/auth.js';
 import type { RouteRegistrar } from './types.js';
 
 /** Demo mode (V1-49, INV-29): both flags and the real person's admin right, else 404 on every route. */
-export const demoRoutes: RouteRegistrar = (zodApp, { db, demoAllowed, faults }) => {
+export const demoRoutes: RouteRegistrar = (
+  zodApp,
+  { db, demoAllowed, faults, connectors, tokenCache },
+) => {
   const app = zodApp.withTypeProvider<ZodTypeProvider>();
   const access = (actor: Actor) => ({
     workspaceId: actor.workspaceId,
@@ -54,6 +60,54 @@ export const demoRoutes: RouteRegistrar = (zodApp, { db, demoAllowed, faults }) 
       }
       await setActingPrincipal(db, session.tokenHash, next.principalId);
       return buildSessionDto(db, session.userAccountId, next, demoAllowed);
+    },
+  );
+
+  // Setup is the one demo route reachable before demo mode: its purpose is enabling it (S13b).
+  app.post(
+    '/demo/setup',
+    { config: { auth: 'either' }, schema: { body: DemoSetupBody } },
+    async (req, reply) => {
+      const auth = requireAuth(req);
+      const { actor } = auth;
+      await assertSetupCaller(db, actor, demoAllowed);
+      // The API needs a live Forge installation; the CLI is the path for standalone workspaces (ruling 5).
+      const installation = await db
+        .selectFrom('forge_installation')
+        .select('installation_id')
+        .where('workspace_id', '=', actor.workspaceId)
+        .where('revoked_at', 'is', null)
+        .executeTakeFirst();
+      if (!installation || !connectors.get('jira')) {
+        throw new KoinosError('connector_unavailable', 'Jira is not connected to this workspace');
+      }
+      // Under FIT the viewer's own token must read the issue; a cookie request checks the format only.
+      const credential = auth.forge?.user;
+      if (credential) {
+        try {
+          await readJiraIssue(db, actor, {
+            registry: connectors,
+            key: req.body.issueKey,
+            credential,
+            onAuthExpired: (c) => {
+              if (c.kind === 'forge_user') tokenCache.evictUser(c.installationId, c.accountId);
+            },
+          });
+        } catch (err) {
+          if (err instanceof KoinosError && err.code === 'not_found') {
+            throw new KoinosError('validation_failed', 'That Jira issue cannot be read', {
+              issues: ['issueKey'],
+            });
+          }
+          throw err;
+        }
+      }
+      const out = await setupDemo(db, actor, {
+        commandKey: req.body.commandKey,
+        issueKey: req.body.issueKey,
+        envAllowed: demoAllowed,
+      });
+      return reply.code(out.status).send(out.body);
     },
   );
 

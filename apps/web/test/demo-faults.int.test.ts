@@ -1,4 +1,4 @@
-import { FaultStore } from '@koinos/core';
+import { FaultStore, settleLateFaults } from '@koinos/core';
 import * as tk from '@koinos/testkit';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { WEB_HANDLERS } from '../src/jobs/handlers/index.js';
@@ -160,6 +160,86 @@ describe('DN-15 drop the next Jira reply', () => {
         .where('workspace_id', '=', d.r.workspaceId)
         .execute(),
     ).toHaveLength(1);
+  });
+});
+
+describe('DN-15 a drop whose action left dispatching first is still audited', () => {
+  it('INV-17 the fault event is written for a late drop, once, naming the arming admin', async () => {
+    const d = await demoRoom(kit.tk, kit.s.t.db);
+    const x = await approvedSend(kit, d.r);
+    const y = await approvedSend(kit, d.r);
+    const req = (actionId: string) =>
+      ({ actionId, target: { cloudId: d.r.cloudId!, issueKey: 'CKO-1' } }) as Parameters<
+        FaultStore['filter']
+      >[0];
+    const by = { workspaceId: d.r.workspaceId, principalId: d.r.publisher.principalId };
+    const eventsOf = (id: string) =>
+      kit.s.t.db
+        .selectFrom('event')
+        .select(['actor_principal_id', 'real_principal_id', 'room_id'])
+        .where('kind', '=', 'action.fault_injected')
+        .where('subject_id', '=', id)
+        .execute();
+    const setState = (id: string, state: 'cancelled' | 'dispatching') =>
+      kit.s.t.db
+        .updateTable('action')
+        .set({ state, claimed_by: d.r.publisher.principalId, claimed_at: new Date() })
+        .where('id', '=', id)
+        .execute();
+    // The action left `dispatching` (here: cancelled) before the dropped reply returned.
+    await setState(x.action.id, 'cancelled');
+    kit.faults.arm(d.r.cloudId!, by);
+    expect(kit.faults.filter(req(x.action.id))).toBe('drop');
+    await settleLateFaults(kit.s.t.db, kit.faults);
+    expect(await eventsOf(x.action.id)).toEqual([
+      {
+        ...{ actor_principal_id: by.principalId, real_principal_id: by.principalId },
+        room_id: d.r.roomId,
+      },
+    ]);
+    await settleLateFaults(kit.s.t.db, kit.faults);
+    expect(await eventsOf(x.action.id)).toHaveLength(1);
+
+    // An action still dispatching is left to its dispatch-end hook.
+    await setState(y.action.id, 'dispatching');
+    kit.faults.arm(d.r.cloudId!, by);
+    expect(kit.faults.filter(req(y.action.id))).toBe('drop');
+    await settleLateFaults(kit.s.t.db, kit.faults);
+    expect(await eventsOf(y.action.id)).toHaveLength(0);
+    expect(kit.faults.takeDropped(y.action.id)).toBeDefined();
+  });
+});
+
+describe('DN-15 the production onSend hook audits a late drop', () => {
+  it('INV-17 any HTTP request after a late drop writes exactly one action.fault_injected naming the arming admin', async () => {
+    const d = await demoRoom(kit.tk, kit.s.t.db);
+    const x = await approvedSend(kit, d.r);
+    const by = { workspaceId: d.r.workspaceId, principalId: d.r.publisher.principalId };
+    await kit.s.t.db
+      .updateTable('action')
+      .set({ state: 'cancelled', claimed_by: by.principalId, claimed_at: new Date() })
+      .where('id', '=', x.action.id)
+      .execute();
+    kit.faults.arm(d.r.cloudId!, by);
+    const req = {
+      actionId: x.action.id,
+      target: { cloudId: d.r.cloudId!, issueKey: 'CKO-1' },
+    } as Parameters<FaultStore['filter']>[0];
+    expect(kit.faults.filter(req)).toBe('drop');
+    const events = () =>
+      kit.s.t.db
+        .selectFrom('event')
+        .select(['actor_principal_id', 'real_principal_id'])
+        .where('kind', '=', 'action.fault_injected')
+        .where('subject_id', '=', x.action.id)
+        .execute();
+    expect(await events()).toHaveLength(0);
+    const res = await kit.s.fit('GET', '/api/v1/auth/session', { fit: fitFor(d.r) });
+    expect(res.status).toBe(200);
+    await kit.s.fit('GET', '/api/v1/auth/session', { fit: fitFor(d.r) });
+    expect(await events()).toEqual([
+      { actor_principal_id: by.principalId, real_principal_id: by.principalId },
+    ]);
   });
 });
 

@@ -61,6 +61,11 @@ export async function resolveSession(
   const row = await db
     .selectFrom('auth_session as s')
     .innerJoin('user_account as a', 'a.id', 's.user_account_id')
+    // The signed-in person must be active. The acting principal may be a deactivated persona:
+    // the persona re-check answers that with 404 and a reset (S13 ruling 3), not 401.
+    .innerJoin('principal as r', (j) =>
+      j.onRef('r.id', '=', 's.principal_id').onRef('r.workspace_id', '=', 's.workspace_id'),
+    )
     .innerJoin('principal as p', (j) =>
       j.onRef('p.id', '=', 's.acting_principal_id').onRef('p.workspace_id', '=', 's.workspace_id'),
     )
@@ -76,7 +81,7 @@ export async function resolveSession(
     .where('s.token_hash', '=', tokenHash)
     .where('s.expires_at', '>', now)
     .where('a.disabled_at', 'is', null)
-    .where('p.status', '=', 'active')
+    .where('r.status', '=', 'active')
     .executeTakeFirst();
   if (!row) return null;
   const newExpiry = new Date(now.getTime() + SESSION_TTL_MS);
