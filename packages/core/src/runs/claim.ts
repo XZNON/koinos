@@ -5,6 +5,7 @@ import { compile } from '../compiler/compile.js';
 import { loadSnapshot } from '../compiler/load.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
+import { controllerOf } from '../sends/guards.js';
 import { emitReplyRequestEvent, refreshQueuedPositions } from '../chat/reply-requests.js';
 import { endRunInTx } from './end.js';
 import { mintRunToken } from './token.js';
@@ -96,9 +97,28 @@ async function claimInTx(tx: Tx, runId: string, options: ClaimOptions): Promise<
     return { status: 'superseded' };
   }
 
+  // Q3 on #36: read-only is fixed when the request is posted, but control can change while it waits.
+  // A reply run whose requester is no longer the effective controller is read-only from here on
+  // (the run, its request and so its tool grant), whatever the router decided at mention time.
+  let runRow = run;
+  if (!run.read_only && !run.task_id && request) {
+    // Lock the room first: a lease accept then cannot commit between this controller read and the
+    // generation `loadSnapshot` reads below (READ COMMITTED), so the run is read-only or stale-free.
+    await tx.selectFrom('room').select('id').where('id', '=', run.room_id).forUpdate().execute();
+    const controller = await controllerOf(tx, run.room_id);
+    if (controller !== run.acting_for_principal_id) {
+      runRow = { ...run, read_only: true };
+      await tx.updateTable('run').set({ read_only: true }).where('id', '=', runId).execute();
+      await tx
+        .updateTable('reply_request')
+        .set({ read_only: true })
+        .where('id', '=', request.id)
+        .execute();
+    }
+  }
   const loaded = await loadSnapshot(
     tx,
-    run,
+    runRow,
     request?.message_id ?? null,
     options.tokenBudget ?? DEFAULT_CONTEXT_TOKENS,
     run.task_id ?? undefined,

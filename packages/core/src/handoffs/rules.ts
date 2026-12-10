@@ -1,0 +1,63 @@
+import type { HandoffKind, HandoffState } from '@koinos/contracts';
+
+/** The states in which a handoff is open: at most one per target (`handoff_one_open_per_target_uq`). */
+export const OPEN_STATES: readonly HandoffState[] = ['offered', 'active', 'pending_checkpoint'];
+
+export type HandoffEvent =
+  'accept' | 'decline' | 'cancel' | 'return' | 'revoke' | 'expire_offer' | 'expire_lease';
+
+export type HandoffActorRole = 'recipient' | 'grantor' | 'system';
+
+interface Rule {
+  from: readonly HandoffState[];
+  to: HandoffState;
+  by: HandoffActorRole;
+  /** The 05 lease table applies to this kind only. */
+  kind?: HandoffKind;
+}
+
+/** 05 Handoff: control lease (all rows), plus the offer rows a transfer shares. */
+export const RULES = {
+  accept: { from: ['offered'], to: 'active', by: 'recipient', kind: 'lease' },
+  decline: { from: ['offered'], to: 'declined', by: 'recipient' },
+  cancel: { from: ['offered'], to: 'cancelled', by: 'grantor' },
+  return: { from: ['active'], to: 'returned', by: 'recipient', kind: 'lease' },
+  revoke: { from: ['active'], to: 'revoked', by: 'grantor', kind: 'lease' },
+  expire_offer: { from: ['offered'], to: 'expired', by: 'system' },
+  expire_lease: { from: ['active'], to: 'expired', by: 'system', kind: 'lease' },
+} as const satisfies Record<HandoffEvent, Rule>;
+
+/** The state an event leads to, or null when it does not apply to `from` (a `409 conflict`). */
+export function nextState(
+  event: HandoffEvent,
+  kind: HandoffKind,
+  from: HandoffState,
+): HandoffState | null {
+  const rule: Rule = RULES[event];
+  if (rule.kind && rule.kind !== kind) return null;
+  return rule.from.includes(from) ? rule.to : null;
+}
+
+/** An access loss ends an open handoff: an offer is cancelled, an active lease revoked (Q10). */
+export function stateAfterAccessLoss(from: HandoffState): HandoffState | null {
+  if (from === 'offered' || from === 'pending_checkpoint') return 'cancelled';
+  if (from === 'active') return 'revoked';
+  return null;
+}
+
+/**
+ * Lease length (Q2): the offer stores `lease_expires_at = created_at + length`; accepting restarts
+ * that length from the accept time. No duration column is needed.
+ */
+export function leaseExpiryOnAccept(
+  createdAt: Date,
+  storedLeaseExpiresAt: Date,
+  acceptedAt: Date,
+): Date {
+  return new Date(acceptedAt.getTime() + (storedLeaseExpiresAt.getTime() - createdAt.getTime()));
+}
+
+/** Who may receive control or ownership (Q9): an active person; an agent never. */
+export function mayReceive(principal: { kind: string; status: string }): boolean {
+  return principal.kind === 'user' && principal.status === 'active';
+}

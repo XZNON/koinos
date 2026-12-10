@@ -127,7 +127,7 @@ describe('INV-22 attempt runs compare the task generation', () => {
     if (!auth) throw new Error('auth');
     return { task, auth };
   }
-  it('a room bump does not stale an attempt run, a task bump does', async () => {
+  it('a room bump does not stale an attempt run; a task bump does not stop reply (Q4)', async () => {
     const { task, auth } = await claimed();
     await t.db
       .updateTable('room')
@@ -140,9 +140,7 @@ describe('INV-22 attempt runs compare the task generation', () => {
       .set({ control_generation: 1 })
       .where('id', '=', task.id)
       .execute();
-    await expect(bridgeReply(t.db, auth, { body: 'again' }, 2)).rejects.toMatchObject({
-      code: 'stale_generation',
-    });
+    await expect(bridgeReply(t.db, auth, { body: 'again' }, 2)).resolves.toBeDefined();
   });
 });
 

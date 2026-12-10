@@ -34,6 +34,20 @@ async function toDtos(
     workspaceId,
     rows.map((r) => r.author_principal_id),
   );
+  // INV-10: a message written by a read-only run carries the flag for the `Read-only` label.
+  const runIds = rows.flatMap((r) => (r.run_id ? [r.run_id] : []));
+  const readOnlyRuns = new Set(
+    runIds.length
+      ? (
+          await db
+            .selectFrom('run')
+            .select('id')
+            .where('id', 'in', runIds)
+            .where('read_only', '=', true)
+            .execute()
+        ).map((r) => r.id)
+      : [],
+  );
   return rows.map((r) => {
     const author = refs.get(r.author_principal_id);
     if (!author) throw new KoinosError('internal', 'Message author is missing');
@@ -48,6 +62,7 @@ async function toDtos(
       body: r.body,
       addressedIds: r.addressed_ids,
       runId: r.run_id,
+      readOnly: r.run_id !== null && readOnlyRuns.has(r.run_id),
       aboutRoomId: r.about_room_id,
       publicationId: r.publication_id,
       createdAt: r.created_at.toISOString(),
