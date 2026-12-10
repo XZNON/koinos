@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { SystemOneRequest } from '@koinos/contracts';
 import { authenticateRunToken, gatewayRunOutcomes, KoinosError, runModelRoute } from '@koinos/core';
 import type { Db } from '@koinos/db';
 import {
@@ -6,6 +7,8 @@ import {
   GatewayError,
   type GatewayPauseOptions,
   runChatCall,
+  runSystemOneCall,
+  verifyServiceToken,
   type Ceilings,
   type ModelsConfig,
   type UpstreamResponse,
@@ -27,6 +30,8 @@ export function gatewayRoutes(
     models: ModelsConfig;
     ceilings: Ceilings;
     killSwitch: boolean;
+    /** `KOINOS_SERVICE_TOKEN`: authenticates the worker's System One calls. */
+    serviceToken?: string;
     fetchImpl?: typeof fetch;
     pause?: GatewayPauseOptions;
     now?: () => Date;
@@ -35,6 +40,45 @@ export function gatewayRoutes(
   const outcomes = gatewayRunOutcomes(deps.db, deps.now);
   // One breaker set per process (02): a provider that failed five times in a row fails fast for 30 s.
   const breakers = new Breakers();
+  // System One (08 §5): service token only, never a run token; shares the chat path's breakers.
+  app.post('/gateway/v1/systemone', async (req, reply) => {
+    if (!verifyServiceToken(req.headers.authorization, deps.serviceToken)) {
+      return reply
+        .code(401)
+        .header('www-authenticate', 'Bearer')
+        .send(envelope('unauthenticated', 'Invalid or expired token'));
+    }
+    const body = SystemOneRequest.parse(req.body);
+    const abort = new AbortController();
+    reply.raw.on('close', () => {
+      if (!reply.raw.writableEnded) abort.abort();
+    });
+    try {
+      return await runSystemOneCall(
+        {
+          db: deps.db,
+          models: deps.models,
+          killSwitch: deps.killSwitch,
+          ceilings: deps.ceilings,
+          breakers,
+          fetchImpl: deps.fetchImpl,
+          ...(deps.now ? { now: deps.now } : {}),
+          log: (entry, message) => {
+            req.log.info(entry, message);
+          },
+        },
+        {
+          workspaceId: body.workspace_id,
+          route: body.route,
+          questions: body.questions,
+          signal: abort.signal,
+        },
+      );
+    } catch (err) {
+      if (err instanceof GatewayError) throw new KoinosError(err.code, err.message, err.details);
+      throw err;
+    }
+  });
   app.post('/gateway/v1/chat/completions', async (req, reply) => {
     const header = /^Bearer (\S+)$/.exec(req.headers.authorization ?? '');
     const auth = header?.[1] ? await authenticateRunToken(deps.db, header[1]) : null;

@@ -1,4 +1,5 @@
 import type { RunError } from '@koinos/contracts';
+import { sql } from 'kysely';
 import { complete, enqueue, withTx, type Db, type JobClaim, type Tx } from '@koinos/db';
 import { DEFAULT_CONTEXT_TOKENS } from '../compiler/budget.js';
 import { compile } from '../compiler/compile.js';
@@ -154,6 +155,15 @@ async function claimInTx(tx: Tx, runId: string, options: ClaimOptions): Promise<
       token_budget: compiled.tokenBudget,
     })
     .execute();
+  if (run.task_id) {
+    await clearTaskStale(tx, {
+      workspaceId: run.workspace_id,
+      roomId: run.room_id,
+      taskId: run.task_id,
+      agentPrincipalId: run.agent_principal_id,
+      decisionRevisionIds: compiled.decisionRevisionIds,
+    });
+  }
   if (request) {
     const running = await tx
       .updateTable('reply_request')
@@ -199,4 +209,42 @@ async function claimInTx(tx: Tx, runId: string, options: ClaimOptions): Promise<
     agentPrincipalId: run.agent_principal_id,
     toolGrant: loaded.toolGrant,
   };
+}
+
+/**
+ * 05 Task, ruling 8 on #37: `task.stale` clears when a new run manifest for the task holds only
+ * approved heads. The task row is already locked; a manifest with any other revision leaves it set.
+ */
+async function clearTaskStale(
+  tx: Tx,
+  input: {
+    workspaceId: string;
+    roomId: string;
+    taskId: string;
+    agentPrincipalId: string;
+    decisionRevisionIds: readonly string[];
+  },
+): Promise<void> {
+  const ids = [...input.decisionRevisionIds];
+  const cleared = await tx
+    .updateTable('task')
+    .set({ stale: false, version: sql`version + 1`, updated_at: sql`now()` })
+    .where('id', '=', input.taskId)
+    .where('stale', '=', true)
+    .where(
+      sql<boolean>`NOT EXISTS (SELECT 1 FROM decision_revision dr WHERE dr.id = ANY(${ids}::uuid[]) AND dr.status <> 'approved')`,
+    )
+    .returning('id')
+    .executeTakeFirst();
+  if (!cleared) return;
+  await appendEvent(tx, {
+    workspaceId: input.workspaceId,
+    roomId: input.roomId,
+    kind: 'task.updated',
+    subjectKind: 'task',
+    subjectId: input.taskId,
+    actorPrincipalId: input.agentPrincipalId,
+    realPrincipalId: input.agentPrincipalId,
+    payload: { taskId: input.taskId, stale: false },
+  });
 }

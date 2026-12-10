@@ -59,7 +59,7 @@ export function useAction(id: string) {
 }
 
 /** A command whose key is reused while the same payload is retried (INV-24). */
-function useSendCommand<V, R>(
+export function useSendCommand<V, R>(
   run: (vars: V, commandKey: string) => Promise<R>,
   invalidate: readonly (readonly unknown[])[],
 ) {

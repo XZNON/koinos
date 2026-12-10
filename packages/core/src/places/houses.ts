@@ -10,6 +10,7 @@ import {
 import type { Db } from '@koinos/db';
 import { sql } from 'kysely';
 import type { Actor } from '../authz/actor.js';
+import { listHouseDecisionHeads } from '../decisions/read.js';
 import { check } from '../authz/check.js';
 import { authorizeHouse } from '../authz/load.js';
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
@@ -83,6 +84,7 @@ export async function getHouse(db: Db, actor: Actor, houseId: string): Promise<H
     // Rooms only through the actor's own access, never because they administer the workspace.
     rooms: await listRooms(db, actor, { houseId }),
     agents,
+    decisionHeads: await listHouseDecisionHeads(db, actor, houseId),
   };
 }
 

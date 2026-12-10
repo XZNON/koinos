@@ -8,6 +8,14 @@ export function assertProposed(status: DecisionRevisionStatus): void {
   }
 }
 
+/** What a person may do with a revision (06 Decisions): the one rule the commands and the DTO share. */
+export function mayDecide(
+  kind: 'approve' | 'reject' | 'withdraw',
+  who: { authority: boolean; own: boolean },
+): boolean {
+  return who.authority || (kind === 'withdraw' && who.own);
+}
+
 /**
  * Approval guard (INV-25, orchestrator ruling 1): the decider saw the current head
  * (`head_moved` otherwise), and the revision was proposed on that same head (`conflict`

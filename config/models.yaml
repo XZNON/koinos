@@ -42,7 +42,7 @@ routes:
     context_tokens: 32000
     drop_params: [temperature]
     price_usd_per_mtok: { input: 0.10, output: 0.50, cached_input: 0.01 }
-  judgments.snap:
+  judgments.default:
     kind: systemone
     provider: subq
     # Snap 1.2 was shut down on 2026-12-07; 1.3 replaces it by configuration.
@@ -50,14 +50,21 @@ routes:
     # The higher figure is used.
     model: subq-snap-1.3
     timeout_ms: 2000
+    # Snap has its own Decisions API (POST /v1/systemone), not chat completions; it bills input tokens only
+    # (output_tokens is always 0): https://docs.subq.ai/markdown/endpoints/decisions-api.md
+    systemone_adapter: subq
+    # A Koinos bound for the estimate (five short answers), not a price.
+    max_output_tokens: 512
     price_usd_per_mtok: { input: 0.04, output: 0 }
-    fallback: judgments.openrouter
-  judgments.openrouter:
+    fallback: judgments.fallback
+  judgments.fallback:
     kind: systemone
     provider: openrouter
     # Same pinned model and price as turns.default: https://openrouter.ai/anthropic/claude-haiku-5.5 (read 2026-12-10).
     model: anthropic/claude-haiku-5.5
     timeout_ms: 5000
+    systemone_adapter: chat_json
+    max_output_tokens: 512
     price_usd_per_mtok: { input: 0.10, output: 0.50 }
     request_extra:
       provider: { order: [Anthropic], allow_fallbacks: false }

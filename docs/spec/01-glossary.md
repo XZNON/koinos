@@ -52,7 +52,7 @@ Use these names verbatim in code, schemas, UI copy keys and tests. `code` is the
 | Tool bridge | `packages/mcp` | The Koinos MCP server; the only tool source of internal runs and the entry for external agents. |
 | Tool grant | `tool_grant` | The tools a run may call, computed from definition, roles, control state and read-only flag. |
 | Model gateway | `packages/gateway` | The only holder of provider keys; routes by `model_route`, reserves spend against daily ceilings (`spend_day`), pauses on outages. |
-| Model route | `model_route` | A named configuration entry (e.g. `turns.default`, `judgments.snap`) mapping to a provider and model. |
+| Model route | `model_route` | A named configuration entry (e.g. `turns.default`, `judgments.default`) mapping to a provider and model. |
 | Decision | `decision` | A keyed, scoped, versioned statement; its approved revision is the head; approved by role `decision_authority`. |
 | Watcher | `core/watcher` | Deterministic rule run inside decision approval: marks dependents stale, places stale holds, flags releases. |
 | Stale | `stale` | Based on a decision revision that is not the approved head (superseded, or declared before approval is refused). |

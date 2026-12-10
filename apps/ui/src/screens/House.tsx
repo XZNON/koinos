@@ -75,6 +75,22 @@ export function House() {
     <section className="flex flex-col gap-5 p-4">
       <h1 className="text-lg font-semibold">{data.name}</h1>
 
+      {data.decisionHeads.length > 0 && (
+        <div>
+          <h2 className="mb-2 font-medium">Decisions</h2>
+          <ul className="flex flex-col gap-1 text-sm">
+            {data.decisionHeads.map((d) => (
+              <li key={d.decisionId} data-testid="house-decision">
+                <Link to={`/rooms/${d.roomId}?panel=decisions`} className="underline">
+                  {d.key}
+                </Link>{' '}
+                v{d.revNo}: {d.value}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div>
         <h2 className="mb-2 font-medium">Rooms</h2>
         {data.rooms.length === 0 ? (

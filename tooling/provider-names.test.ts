@@ -1,10 +1,12 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ESLint, type Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { providerNameConfigs } from './provider-names.mjs';
+import { PROVIDER_NAMES, providerNameConfigs } from './provider-names.mjs';
+
+const repoRoot = path.resolve(import.meta.dirname, '..');
 
 let root: string;
 let eslint: ESLint;
@@ -62,5 +64,21 @@ describe('INV-28 provider names', () => {
 
   it('words that merely contain a name are not matched', async () => {
     expect(await lint('packages/core/src/x.ts', "export const p = 'snapshot';\n")).toEqual([]);
+  });
+});
+
+describe('INV-28 route names in config are provider-neutral', () => {
+  it('INV-28 route names used outside the gateway contain no provider name', () => {
+    const outside = ['turns.default', 'judgments.default', 'judgments.fallback'];
+    for (const file of ['config/models.yaml', 'config/models.fake.yaml']) {
+      const text = readFileSync(path.join(repoRoot, file), 'utf8');
+      const routes = [...text.matchAll(/^ {2}([\w.]+):/gm)].map((m) => m[1] ?? '');
+      for (const name of outside) expect(routes).toContain(name);
+      for (const name of routes.filter((n) => outside.includes(n))) {
+        for (const word of PROVIDER_NAMES) {
+          expect(name.toLowerCase()).not.toMatch(new RegExp(`\\b${word}\\b`));
+        }
+      }
+    }
   });
 });

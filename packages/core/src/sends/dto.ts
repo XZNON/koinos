@@ -12,6 +12,7 @@ import type { Db, DB, Tx } from '@koinos/db';
 import type { Selectable } from 'kysely';
 import type { Actor } from '../authz/actor.js';
 import { KoinosError } from '../errors.js';
+import { staleBasisOf } from '../decisions/read.js';
 import { principalRefs } from '../places/principals.js';
 import { hasRoomRole } from '../authz/roles.js';
 import { holdsPublisher, isRealPerson } from './guards.js';
@@ -46,6 +47,10 @@ export async function revisionDtos(
     workspaceId,
     rows.map((r) => r.author_principal_id),
   );
+  const basis = await staleBasisOf(
+    db,
+    rows.flatMap((r) => r.based_on_decision_revision_ids),
+  );
   return rows.map((r) => {
     const author = refs.get(r.author_principal_id);
     if (!author) throw new KoinosError('internal', 'Revision author is missing');
@@ -57,6 +62,7 @@ export async function revisionDtos(
       runId: r.run_id,
       stale: r.stale,
       basedOn: r.based_on_decision_revision_ids,
+      staleBasis: r.based_on_decision_revision_ids.flatMap((id) => basis.get(id) ?? []),
       cites: r.cites_publication_ids,
       createdAt: r.created_at.toISOString(),
     };

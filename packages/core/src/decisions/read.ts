@@ -1,10 +1,17 @@
-import type { DecisionDto, DecisionRevisionDto } from '@koinos/contracts';
+import type {
+  DecisionDto,
+  DecisionRevisionDto,
+  HouseDecisionHeadDto,
+  StaleBasisDto,
+} from '@koinos/contracts';
 import type { Db, DB, Tx } from '@koinos/db';
 import type { Selectable } from 'kysely';
 import type { Actor } from '../authz/actor.js';
 import { hasRoomRole } from '../authz/roles.js';
 import { KoinosError } from '../errors.js';
+import { principalRefs } from '../places/principals.js';
 import { authorizeRoom } from '../places/rooms.js';
+import { mayDecide } from './rules.js';
 
 type DecisionRow = Selectable<DB['decision']>;
 type RevisionRow = Selectable<DB['decision_revision']>;
@@ -35,7 +42,35 @@ async function dto(
   d: DecisionRow,
   revisions: readonly RevisionRow[],
 ): Promise<DecisionDto> {
-  const mapped = revisions.map(revisionDto);
+  const authority = await hasRoomRole(
+    db,
+    actor.workspaceId,
+    d.room_id,
+    actor.principalId,
+    'decision_authority',
+  );
+  const refs = await principalRefs(db, actor.workspaceId, [
+    ...revisions.map((r) => r.proposed_by),
+    ...revisions.flatMap((r) => (r.decided_by ? [r.decided_by] : [])),
+  ]);
+  const mapped = revisions.map((r) => {
+    const base = {
+      ...revisionDto(r),
+      ...(refs.get(r.proposed_by) ? { proposer: refs.get(r.proposed_by) } : {}),
+      decider: r.decided_by ? (refs.get(r.decided_by) ?? null) : null,
+    };
+    const open = r.status === 'proposed';
+    const who = { authority, own: r.proposed_by === actor.principalId };
+    return {
+      ...base,
+      // Only proposals of this decision's own room move; the same rule as the commands.
+      viewerCan: {
+        approve: open && mayDecide('approve', who),
+        reject: open && mayDecide('reject', who),
+        withdraw: open && mayDecide('withdraw', who),
+      },
+    };
+  });
   return {
     id: d.id,
     roomId: d.room_id,
@@ -45,13 +80,7 @@ async function dto(
     head: mapped.find((r) => r.status === 'approved') ?? null,
     revisions: mapped,
     viewer: {
-      canApprove: await hasRoomRole(
-        db,
-        actor.workspaceId,
-        d.room_id,
-        actor.principalId,
-        'decision_authority',
-      ),
+      canApprove: authority,
       canPropose: true,
     },
   };
@@ -169,6 +198,67 @@ export async function listDecisionHeads(
     decisionId: r.decision_id,
     key: r.key,
     revisionId: r.revision_id,
+    revNo: r.rev_no,
+    value: r.value,
+  }));
+}
+
+/** The cited decision revisions that are not the approved head, by revision id (Stale badge). */
+export async function staleBasisOf(
+  db: Db | Tx,
+  ids: readonly string[],
+): Promise<Map<string, StaleBasisDto>> {
+  const out = new Map<string, StaleBasisDto>();
+  if (ids.length === 0) return out;
+  const rows = await db
+    .selectFrom('decision_revision as r')
+    .innerJoin('decision as d', 'd.id', 'r.decision_id')
+    .select(['r.id', 'r.status', 'r.rev_no', 'd.id as decision_id', 'd.key', 'd.head_rev_no'])
+    .where('r.id', 'in', [...new Set(ids)])
+    .execute();
+  for (const r of rows) {
+    if (r.status === 'approved') continue;
+    out.set(r.id, {
+      decisionId: r.decision_id,
+      key: r.key,
+      revNo: r.rev_no,
+      headRevNo: r.head_rev_no,
+    });
+  }
+  return out;
+}
+
+/** The approved heads of a House's house-scope decisions, for a House grant holder only. */
+export async function listHouseDecisionHeads(
+  db: Db,
+  actor: Actor,
+  houseId: string,
+): Promise<HouseDecisionHeadDto[]> {
+  // I-1 and the #8 reader rule: only a House grant holder reads house-scope values; a workspace
+  // admin who may see the House without a grant gets none.
+  const granted = await db
+    .selectFrom('house_grant')
+    .select('principal_id')
+    .where('house_id', '=', houseId)
+    .where('principal_id', '=', actor.principalId)
+    .executeTakeFirst();
+  if (!granted) return [];
+  const workspaceId = actor.workspaceId;
+  const rows = await db
+    .selectFrom('decision as d')
+    .innerJoin('room as ro', 'ro.id', 'd.room_id')
+    .innerJoin('decision_revision as r', 'r.decision_id', 'd.id')
+    .select(['d.id as decision_id', 'd.room_id', 'd.key', 'r.rev_no', 'r.value'])
+    .where('d.workspace_id', '=', workspaceId)
+    .where('ro.house_id', '=', houseId)
+    .where('d.release_scope', '=', 'house')
+    .where('r.status', '=', 'approved')
+    .orderBy('d.key')
+    .execute();
+  return rows.map((r) => ({
+    decisionId: r.decision_id,
+    roomId: r.room_id,
+    key: r.key,
     revNo: r.rev_no,
     value: r.value,
   }));

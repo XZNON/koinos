@@ -40,6 +40,7 @@ async function main(): Promise<void> {
   const app = await buildServer({
     handle,
     models,
+    serviceToken: env.serviceToken,
     spend: {
       workspaceCeilingMicrousd: env.workspaceCeilingMicrousd,
       globalCeilingMicrousd: env.globalCeilingMicrousd,
