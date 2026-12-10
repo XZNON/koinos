@@ -1,6 +1,7 @@
 import type { JobKind } from '@koinos/contracts';
 import type { Db, JobRow } from '@koinos/db';
 import { handoffExpiryHandler } from './handoff-expiry.js';
+import { handoffResumeHandler } from './handoff-resume.js';
 import { noop } from './noop.js';
 import { replyRequestResumeHandler } from './reply-request-resume.js';
 import { runStartHandler, type RunStartDeps } from './run-start.js';
@@ -19,6 +20,7 @@ export const handlers: Partial<Record<JobKind, JobHandler>> = {
   noop,
   'reply_request.resume': replyRequestResumeHandler,
   'handoff.expiry': handoffExpiryHandler,
+  'handoff.resume': handoffResumeHandler,
 };
 
 /** What the run handlers need; `main.ts` and the tests build it. */

@@ -16,7 +16,13 @@ import { createTaskCommand } from '../tasks/commands.js';
 import { lockTask } from '../tasks/guard.js';
 import { restartTaskCommand } from '../tasks/stop-restart.js';
 
-import { acceptHandoffCommand, cancelHandoffCommand, declineHandoffCommand } from './index.js';
+import {
+  acceptHandoffCommand,
+  cancelHandoffCommand,
+  declineHandoffCommand,
+  resumeSkippedTask,
+  sweepPendingTransfers,
+} from './index.js';
 import { offerHandoffCommand } from './offer.js';
 
 let t: TestDb;
@@ -226,6 +232,77 @@ describe('freeze: a restart blocked by the pending transfer resumes once at sett
     const { r, h } = await pendingRoomWithLiveX();
     const out = await declineHandoffCommand(t.db, r.assignee.actor, h.id, { commandKey: key() });
     expect(out.body.state).toBe('declined');
+  });
+});
+
+describe('a resume the settle could not do is retried by a job, exactly once', () => {
+  it('another transaction holds the recovering task during settle; the handoff.resume job restarts it once', async () => {
+    const r = await taskRoom(t.db);
+    const x = await newTask(r, 'X');
+    const b = await newTask(r, 'B');
+    const h = await offer(r.person.actor, { roomId: r.roomId }, r.assignee.principalId);
+    expect((await accept(r.assignee.actor, h.id, 0)).status).toBe(202);
+    await endWith(r, b, 'failed');
+    let release!: () => void;
+    const gate = new Promise<void>((res) => (release = res));
+    let locked!: () => void;
+    const ready = new Promise<void>((res) => (locked = res));
+    const holder = withTx(t.db, async (tx) => {
+      await lockTask(tx, r.workspaceId, b);
+      locked();
+      await gate;
+    });
+    await ready;
+    await endWith(r, x, 'completed');
+    expect((await handoffRow(h.id)).state).toBe('accepted');
+    expect(await attemptsOf(b)).toHaveLength(1);
+    const jobs = await t.db
+      .selectFrom('job')
+      .select('id')
+      .where('kind', '=', 'handoff.resume')
+      .where('dedupe_key', '=', `handoff.resume:${h.id}:${b}`)
+      .execute();
+    expect(jobs).toHaveLength(1);
+    release();
+    await holder;
+    await resumeSkippedTask(t.db, b);
+    await resumeSkippedTask(t.db, b);
+    const after = await taskRow(b);
+    expect(after.restart_count).toBe(1);
+    expect(after.status).toBe('active');
+    expect(await attemptsOf(b)).toHaveLength(2);
+  });
+});
+
+describe('boot sweep: a pending transfer whose target is already quiet settles', () => {
+  it('settles once; a second sweep is a no-op', async () => {
+    const r = await taskRoom(t.db);
+    const taskId = await newTask(r);
+    const h = await offer(r.person.actor, { taskId }, r.assignee.principalId);
+    expect((await accept(r.assignee.actor, h.id, 0)).status).toBe(202);
+    // The attempt ended while no hook ran (a crash between the two steps).
+    await t.db
+      .updateTable('attempt')
+      .set({ state: 'ended', outcome: 'completed', ended_at: new Date() })
+      .where('task_id', '=', taskId)
+      .execute();
+    expect(await sweepPendingTransfers(t.db)).toBe(0);
+    expect((await handoffRow(h.id)).state).toBe('accepted');
+    const first = await taskRow(taskId);
+    expect(first.owner_principal_id).toBe(r.assignee.principalId);
+    expect(await sweepPendingTransfers(t.db)).toBe(0);
+    const second = await taskRow(taskId);
+    expect(second.ownership_generation).toBe(first.ownership_generation);
+    expect(second.control_generation).toBe(first.control_generation);
+  });
+
+  it('leaves a transfer whose attempt is still live', async () => {
+    const r = await taskRoom(t.db);
+    const taskId = await newTask(r);
+    const h = await offer(r.person.actor, { taskId }, r.assignee.principalId);
+    await accept(r.assignee.actor, h.id, 0);
+    await sweepPendingTransfers(t.db);
+    expect((await handoffRow(h.id)).state).toBe('pending_checkpoint');
   });
 });
 

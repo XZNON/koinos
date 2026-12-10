@@ -7,6 +7,7 @@ import {
   DEFAULT_AGENTS_DIR,
   setRunBudgetMicrousd,
   sweepDispatching,
+  sweepPendingTransfers,
 } from '@koinos/core';
 import { createDb } from '@koinos/db';
 import { clearStaleReservations, loadModelsConfig, routesInUse } from '@koinos/gateway';
@@ -56,6 +57,8 @@ async function main(): Promise<void> {
 
   // A send still `dispatching` from before this process lost its request (INV-17): unknown + P0.
   await sweepDispatching(handle.db, processStartedAt);
+  // A transfer waiting on a target that is already quiet settles now (S8b).
+  await sweepPendingTransfers(handle.db);
 
   let stopping = false;
   const running: { loop?: JobLoop } = {};

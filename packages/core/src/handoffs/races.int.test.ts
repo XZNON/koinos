@@ -10,7 +10,7 @@ import { proposeSendCommand } from '../sends/actions.js';
 import { approveCommand } from '../sends/approvals.js';
 import { createArtifactCommand } from '../sends/artifacts.js';
 import { claimDispatch, confirmClaimCommand } from '../sends/claim.js';
-import { lockActionForWrite } from '../sends/locks.js';
+import { lockRoom } from '../sends/locks.js';
 import { applySendOutcomeTx } from '../sends/outcome.js';
 import { endAttemptCompleted } from '../tasks/attempt-end.js';
 import { createTaskCommand } from '../tasks/commands.js';
@@ -235,12 +235,12 @@ describe('INV-22 race: transfer accept vs attempt end (room target)', () => {
 });
 
 describe('INV-15/INV-22 race: transfer accept vs confirm (room target)', () => {
-  it('the claim holds the action first; the accept waits on the room, then sees dispatching: 202, accepted after the outcome', async () => {
+  it('the claim holds the room first; the accept waits on the room before any approval, then sees dispatching: 202, accepted after the outcome', async () => {
     const r = await sendRoom(t.db, { installation: true });
     const { action, approval } = await approvedAction(r);
     const id = await offerRoom(r.lead.actor, r.roomId, r.member.principalId);
     const out = await choreo(
-      (tx) => lockActionForWrite(tx, action.id),
+      (tx) => lockRoom(tx, r.roomId),
       (tx) => claimDispatch(tx, r.publisher.actor, action.id, approval.id),
       () => acceptRoom(r.member.actor, id),
     );

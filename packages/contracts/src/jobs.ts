@@ -11,6 +11,7 @@ export const JOB_LANE_OF_KIND = {
   'reply_request.resume': 'worker',
   'attempt.lease_expiry': 'worker',
   'handoff.expiry': 'worker',
+  'handoff.resume': 'worker',
   'judgment.evaluate': 'worker',
   'notification.expire': 'worker',
   noop: 'worker',
