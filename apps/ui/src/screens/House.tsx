@@ -9,13 +9,16 @@ import { useSession } from '../api/queries.js';
 import { attribute } from '../lib/attribution.js';
 import { NotFound } from './NotFound.js';
 
-function CreateRoomForm({ houseId }: { houseId: string }) {
+function CreateRoomForm({ houseId, canShared }: { houseId: string; canShared: boolean }) {
   const create = useCreateRoom(houseId);
   const [name, setName] = useState('');
-  const [isPrivate, setIsPrivate] = useState(false);
+  const [isPrivate, setIsPrivate] = useState(!canShared);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    create.mutate({ name, kind: isPrivate ? 'private' : 'room' }, { onSuccess: () => setName('') });
+    create.mutate(
+      { name, kind: isPrivate || !canShared ? 'private' : 'room' },
+      { onSuccess: () => setName('') },
+    );
   };
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-2 text-sm">
@@ -31,7 +34,8 @@ function CreateRoomForm({ houseId }: { houseId: string }) {
       <label className="flex items-center gap-1">
         <input
           type="checkbox"
-          checked={isPrivate}
+          checked={isPrivate || !canShared}
+          disabled={!canShared}
           onChange={(e) => setIsPrivate(e.target.checked)}
         />
         Private room
@@ -95,7 +99,10 @@ export function House() {
         )}
         {canCreate && (
           <div className="mt-3">
-            <CreateRoomForm houseId={data.id} />
+            <CreateRoomForm
+              houseId={data.id}
+              canShared={data.myGrant?.level === 'full' || isHouseAdmin}
+            />
           </div>
         )}
       </div>

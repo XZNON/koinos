@@ -34,14 +34,15 @@ describe('memberRows', () => {
     ]);
   });
 
-  it('gives the lead edit and remove on explicit members, the lead only roles, and nothing on a House row', () => {
+  it('gives the lead edit and remove on explicit members, the lead only roles, and roles on a House row with access fixed', () => {
     const view = memberRows(room, { id: lead.id, isHouseAdmin: false });
     expect(view.canAdd).toBe(true);
     expect(view.rows.map((r) => [r.canEdit, r.canRemove])).toEqual([
       [true, false],
       [true, true],
-      [false, false],
+      [true, false],
     ]);
+    expect(view.rows[2]?.accessFixed).toBe(true);
   });
 
   it('hides lead-only actions from other members', () => {
@@ -59,5 +60,16 @@ describe('memberRows', () => {
       canEdit: false,
       canRemove: true,
     });
+  });
+
+  it('lets a House admin manage a leadless shared room, not a private one', () => {
+    const shared = { ...room, lead: null };
+    const view = memberRows(shared, { id: cy.id, isHouseAdmin: true });
+    expect(view.canAdd).toBe(true);
+    expect(view.rows.find((r) => r.name === 'Ben')?.canEdit).toBe(true);
+    expect(
+      memberRows({ ...shared, kind: 'private' }, { id: cy.id, isHouseAdmin: true }).canAdd,
+    ).toBe(false);
+    expect(memberRows(shared, { id: ben.id, isHouseAdmin: false }).canAdd).toBe(false);
   });
 });

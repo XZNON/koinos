@@ -70,21 +70,23 @@ export function Members({ roomId }: { roomId: string }) {
               </div>
               {row.canEdit && member && (
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <select
-                    aria-label={`Access for ${row.name}`}
-                    className="rounded border border-gray-300 p-0.5"
-                    value={member.access}
-                    onChange={(e) =>
-                      setMember.mutate({
-                        principalId: row.principalId,
-                        access: e.target.value as RoomAccess,
-                        roles: row.roles,
-                      })
-                    }
-                  >
-                    <option value="direct">Direct</option>
-                    <option value="ask_only">Ask only</option>
-                  </select>
+                  {!row.accessFixed && (
+                    <select
+                      aria-label={`Access for ${row.name}`}
+                      className="rounded border border-gray-300 p-0.5"
+                      value={member.access}
+                      onChange={(e) =>
+                        setMember.mutate({
+                          principalId: row.principalId,
+                          access: e.target.value as RoomAccess,
+                          roles: row.roles,
+                        })
+                      }
+                    >
+                      <option value="direct">Direct</option>
+                      <option value="ask_only">Ask only</option>
+                    </select>
+                  )}
                   {ROLES.map((role) => (
                     <label key={role} className="flex items-center gap-1 text-xs">
                       <input
