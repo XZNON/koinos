@@ -71,4 +71,38 @@ routes:
       parseModelsConfig(two, env, { inUse: (f) => routesInUse(f, ['turns.other']) }),
     ).toThrow(/P2_KEY/);
   });
+
+  const so = (extra = '', timeout = 'timeout_ms: 500', fb = 'fallback: judgments.fallback') => `
+providers:
+  p1: { kind: openai_compatible, base_url_env: P1_URL, base_url_default: 'https://a.test/v1', api_key_env: P1_KEY }
+routes:
+  turns.default: { kind: chat, provider: p1, model: m1, price_usd_per_mtok: { input: 1, output: 2 } }
+  judgments.default: { kind: systemone, provider: p1, model: m2, ${timeout ? timeout + ', ' : ''}${fb}, max_output_tokens: 512, price_usd_per_mtok: { input: 1, output: 0 }${extra} }
+  judgments.fallback: { kind: systemone, provider: p1, model: m3, timeout_ms: 500, price_usd_per_mtok: { input: 1, output: 2 } }
+`;
+
+  it('a systemone route without timeout_ms fails', () => {
+    expect(() => parseModelsConfig(so('', ''), { P1_KEY: 'k' })).toThrow(/timeout_ms/);
+  });
+
+  it('a systemone fallback naming a chat route fails', () => {
+    expect(() =>
+      parseModelsConfig(so('', 'timeout_ms: 500', 'fallback: turns.default'), { P1_KEY: 'k' }),
+    ).toThrow(/not a systemone route/);
+  });
+
+  it('an unknown systemone_adapter fails and a known one is accepted', () => {
+    expect(() => parseModelsConfig(so(', systemone_adapter: nope'), { P1_KEY: 'k' })).toThrow(
+      /systemone_adapter/,
+    );
+    const ok = parseModelsConfig(so(', systemone_adapter: subq'), { P1_KEY: 'k' });
+    expect(ok.file.routes['judgments.default']?.systemone_adapter).toBe('subq');
+  });
+
+  it('routesInUse lists judgments.default and not judgments.fallback', () => {
+    const { file } = parseModelsConfig(so(), { P1_KEY: 'k' });
+    const used = routesInUse(file, []);
+    expect(used).toContain('judgments.default');
+    expect(used).not.toContain('judgments.fallback');
+  });
 });

@@ -13,6 +13,10 @@ export interface GatewayLogEntry {
   status: number;
   ms: number;
   runId?: string;
+  /** System One only: the calling workspace, whether the fallback answered, and the question count. */
+  workspaceId?: string;
+  fallbackUsed?: boolean;
+  questions?: number;
   promptTokens?: number;
   completionTokens?: number;
   /** Settled cost in micro-USD (08 §5 step 7). */

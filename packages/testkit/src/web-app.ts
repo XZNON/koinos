@@ -24,10 +24,15 @@ export interface WebApp {
 const FAKE_MODELS = fileURLToPath(new URL('../../../config/models.fake.yaml', import.meta.url));
 
 /** The fake-provider routes of `config/models.fake.yaml` pointed at a running fake provider. */
-export function fakeModels(provider: { url: string; apiKey: string }): ModelsConfig {
+export function fakeModels(
+  provider: { url: string; apiKey: string },
+  provider2: { url: string; apiKey: string } = { url: 'http://127.0.0.1:1/v1', apiKey: 'unused' },
+): ModelsConfig {
   return loadModelsConfig(FAKE_MODELS, {
     KOINOS_FAKE_PROVIDER_URL: provider.url,
     KOINOS_FAKE_PROVIDER_KEY: provider.apiKey,
+    KOINOS_FAKE_PROVIDER2_URL: provider2.url,
+    KOINOS_FAKE_PROVIDER2_KEY: provider2.apiKey,
   });
 }
 
@@ -36,6 +41,7 @@ export async function startWebApp(
   handle: DbHandle,
   options: {
     models?: ModelsConfig;
+    serviceToken?: string;
     connectors?: ConnectorRegistry;
     logStream?: NodeJS.WritableStream;
     /** Pause settings of the gateway; tests inject a fast sleep. */
@@ -55,6 +61,7 @@ export async function startWebApp(
       ? { logLevel: 'info', logStream: options.logStream }
       : { logLevel: 'silent' }),
     ...(options.models ? { models: options.models } : {}),
+    ...(options.serviceToken ? { serviceToken: options.serviceToken } : {}),
     ...(options.connectors ? { connectors: options.connectors } : {}),
     ...(options.spend ? { spend: options.spend } : {}),
     ...(options.gateway ? { gateway: options.gateway } : {}),

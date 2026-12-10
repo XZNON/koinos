@@ -20,6 +20,8 @@ import { API_ROUTES } from './routes/index.js';
 import { registerStatic } from './static.js';
 
 export interface ServerOptions {
+  /** `KOINOS_SERVICE_TOKEN`; without it `/gateway/v1/systemone` refuses every call. */
+  serviceToken?: string;
   handle: DbHandle;
   /** Origin the browser uses (`KOINOS_PUBLIC_URL`); the CSRF `Origin` check compares against it. */
   publicOrigin: string;
@@ -144,6 +146,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
         globalMicrousd: opts.spend?.globalCeilingMicrousd ?? 25_000_000,
       },
       killSwitch: opts.spend?.killSwitch ?? false,
+      ...(opts.serviceToken ? { serviceToken: opts.serviceToken } : {}),
       ...(opts.gatewayFetch ? { fetchImpl: opts.gatewayFetch } : {}),
       ...(opts.gateway ? { pause: opts.gateway } : {}),
     });

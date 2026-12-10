@@ -29,3 +29,20 @@ export function estimateMicrousd(
     completionTokens: maxTokens,
   });
 }
+
+/**
+ * Upper-bound cost of a System One call (08 §5 step 4): `ceil(chars / 4)` input tokens, where
+ * chars is `JSON.stringify(questions).length`, plus the route's `max_output_tokens`; a per-call
+ * price is flat.
+ */
+export function estimateSystemOneMicrousd(
+  route: Pick<RouteConfig, 'max_output_tokens' | 'price_usd_per_mtok' | 'price_usd_per_call'>,
+  questions: unknown,
+): number {
+  return callCostMicrousd({
+    price: route.price_usd_per_mtok,
+    perCall: route.price_usd_per_call,
+    promptTokens: Math.ceil(JSON.stringify(questions).length / 4),
+    completionTokens: route.max_output_tokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
+  });
+}
