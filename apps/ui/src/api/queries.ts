@@ -7,6 +7,7 @@ import { type PollStatus, createPoller } from '../lib/poll.js';
 import { roomView } from '../lib/room-view.js';
 import { isNotFound } from './client.js';
 import { useApiClient } from './context.js';
+import { invalidateControl } from './handoffs.js';
 
 export const sessionKey = ['session'] as const;
 const roomKey = (roomId: string) => ['room', roomId] as const;
@@ -61,6 +62,10 @@ export function useRoomChat(roomId: string) {
             queryClient.setQueryData<MessageDto[]>(messagesKey(roomId), (old) =>
               mergeBySeq(old ?? [], list.items),
             );
+          }
+          // 10 §5: a `handoff` event refreshes the header (control bar, composer hint, task page).
+          if (page.items.some((event) => event.subjectKind === 'handoff')) {
+            void invalidateControl(queryClient);
           }
           cursor = nextCursor(cursor, page.items);
           if (!page.hasMore) return;

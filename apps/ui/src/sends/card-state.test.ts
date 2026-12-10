@@ -136,6 +136,26 @@ describe('sendCardView', () => {
     expect(view.buttons.map((b) => b.id)).toEqual(['approve']);
   });
 
+  it('D15: a transfer retires the approval, says a fresh one is needed and never offers Confirm', () => {
+    const retired = approval({ state: 'retired', retiredReason: 'transfer' });
+    const none = {
+      canApprove: false,
+      canConfirm: false,
+      canCancel: false,
+      canSendAgain: false,
+      canCheckAgain: false,
+      canPlaceHold: false,
+    };
+    const view = sendCardView(action({ approvals: [retired], viewer: none }), { forge: false });
+    expect(view.lines).toContain('Approval retired · transfer · needs fresh approval');
+    expect(view.buttons).toEqual([]);
+    const publisher = sendCardView(
+      action({ approvals: [retired], viewer: { ...none, canApprove: true } }),
+      { forge: false },
+    );
+    expect(publisher.buttons.map((b) => b.id)).toEqual(['approve']);
+  });
+
   it('an active hold blocks and says why', () => {
     const view = sendCardView(action({ holds: [staleHold] }), { forge: false });
     expect(view.lines).toContain('Blocked by a hold: Source moved');

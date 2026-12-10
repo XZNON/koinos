@@ -1,6 +1,35 @@
-import { OfferHandoffBody } from '@koinos/contracts';
+import { NO_HANDOFF_VIEWER_CAN, OfferHandoffBody } from '@koinos/contracts';
 import { describe, expect, it } from 'vitest';
-import { leaseExpiryOnAccept, mayReceive, nextState, stateAfterAccessLoss } from './rules.js';
+import {
+  leaseExpiryOnAccept,
+  mayReceive,
+  nextState,
+  stateAfterAccessLoss,
+  viewerCanOf,
+} from './rules.js';
+
+describe('viewerCanOf', () => {
+  const parties = { fromId: 'asha', toId: 'casey' };
+  const lease = (state: 'offered' | 'active' | 'returned') => ({
+    kind: 'lease' as const,
+    state,
+    ...parties,
+  });
+  it('gives the recipient accept, decline and return, and the grantor cancel and revoke', () => {
+    expect(viewerCanOf(lease('offered'), 'casey')).toMatchObject({ accept: true, decline: true });
+    expect(viewerCanOf(lease('offered'), 'asha')).toMatchObject({ cancel: true, accept: false });
+    expect(viewerCanOf(lease('active'), 'casey')).toMatchObject({ return: true, accept: false });
+    expect(viewerCanOf(lease('active'), 'asha')).toMatchObject({ revoke: true, cancel: false });
+    expect(viewerCanOf(lease('returned'), 'asha')).toEqual(NO_HANDOFF_VIEWER_CAN);
+    expect(viewerCanOf(lease('offered'), 'ben')).toEqual(NO_HANDOFF_VIEWER_CAN);
+    expect(viewerCanOf(lease('offered'), undefined)).toEqual(NO_HANDOFF_VIEWER_CAN);
+  });
+  it('lets a transfer in pending_checkpoint be declined or cancelled, never accepted again', () => {
+    const t = { kind: 'transfer' as const, state: 'pending_checkpoint' as const, ...parties };
+    expect(viewerCanOf(t, 'casey')).toMatchObject({ accept: false, decline: true });
+    expect(viewerCanOf(t, 'asha')).toMatchObject({ cancel: true, revoke: false });
+  });
+});
 
 describe('lease transitions (05)', () => {
   it('follows the lease table', () => {

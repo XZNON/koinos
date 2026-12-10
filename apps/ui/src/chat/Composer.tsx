@@ -89,6 +89,16 @@ export function Composer({ roomId }: { roomId: string }) {
           </select>
         </label>
       )}
+      {detail.data && !detail.data.viewerCan.control && (
+        <p data-testid="read-only-hint" className="text-xs text-gray-600">
+          Agents answer you read-only
+        </p>
+      )}
+      {detail.data?.openHandoff?.state === 'pending_checkpoint' && (
+        <p data-testid="paused-hint" className="text-xs text-amber-800">
+          New agent work is paused during the transfer
+        </p>
+      )}
       <textarea
         ref={area}
         aria-label="Message"

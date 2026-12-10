@@ -113,6 +113,22 @@ export const EVENT_RENDERERS: Readonly<Record<string, EventRenderer>> = {
     text: 'Clearance was granted',
     to: `/rooms/${roomId}?panel=releases`,
   }),
+  // Ids and states only: no names in the payload, so the line says what happened, not to whom.
+  'handoff.offered': () => ({ text: 'Control was offered', to: '/home' }),
+  'handoff.state_changed': (event) => {
+    const to = text(event, 'to');
+    const lines: Record<string, string> = {
+      active: 'A control lease started',
+      accepted: 'Ownership was transferred; pending sends need a fresh approval',
+      pending_checkpoint: 'A transfer waits for running work',
+      returned: 'Control was returned',
+      revoked: 'Control was taken back',
+      expired: 'A control offer or lease expired',
+      declined: 'A control offer was declined',
+      cancelled: 'A control offer was cancelled',
+    };
+    return to && lines[to] ? { text: lines[to] } : null;
+  },
   'approval.created': (event) => ({
     text: 'A publisher approved a send',
     to: `/actions/${text(event, 'actionId') ?? event.subjectId}`,

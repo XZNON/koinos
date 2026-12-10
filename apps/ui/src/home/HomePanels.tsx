@@ -75,7 +75,11 @@ export function HomePanels() {
           <ul>
             {data.openHandoffs.map((h) => (
               <li key={h.id}>
-                {h.kind} · {h.state}
+                <Link className="underline" to={`/handoffs/${h.id}`}>
+                  {h.kind === 'lease' ? 'Control lease' : 'Transfer'} · {h.target.name} ·{' '}
+                  {h.viewerCan.accept ? `from ${h.from.displayName}` : `to ${h.to.displayName}`}
+                </Link>{' '}
+                · {h.state}
               </li>
             ))}
           </ul>
