@@ -30,7 +30,7 @@ export {
   type SpendScope,
 } from './spend.js';
 export { usdToMicrousd, callCostMicrousd } from './money.js';
-export { estimateMicrousd, promptChars } from './estimate.js';
+export { estimateMicrousd, estimateSystemOneMicrousd, promptChars } from './estimate.js';
 export { Breakers, BREAKER_OPEN_MS, BREAKER_THRESHOLD } from './breaker.js';
 export {
   BACKOFF_SECONDS,
@@ -39,3 +39,9 @@ export {
   type GatewayPauseOptions,
   type PauseOptions,
 } from './pause.js';
+export { verifyServiceToken } from './systemone/auth.js';
+export {
+  runSystemOneCall,
+  type SystemOneCallDeps,
+  type SystemOneCallInput,
+} from './systemone/call.js';

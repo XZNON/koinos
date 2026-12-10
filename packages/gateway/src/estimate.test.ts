@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimateMicrousd, promptChars } from './estimate.js';
+import { estimateMicrousd, estimateSystemOneMicrousd, promptChars } from './estimate.js';
 
 const route = {
   max_output_tokens: 1000,
@@ -31,5 +31,13 @@ describe('estimate', () => {
   });
   it('a per-call price is the estimate', () => {
     expect(estimateMicrousd({ price_usd_per_call: 0.002 }, {})).toBe(2_000);
+  });
+  it('a systemone estimate is ceil(len(JSON(questions))/4) x input + max_output_tokens x output', () => {
+    const questions = [{ id: 'a', prompt: 'p', options: ['x', 'y'] }];
+    const r = { max_output_tokens: 512, price_usd_per_mtok: { input: 1, output: 5 } };
+    expect(estimateSystemOneMicrousd(r, questions)).toBe(
+      Math.ceil(JSON.stringify(questions).length / 4) + 512 * 5,
+    );
+    expect(estimateSystemOneMicrousd({ price_usd_per_call: 0.002 }, questions)).toBe(2_000);
   });
 });
