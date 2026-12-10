@@ -1,0 +1,57 @@
+# Demo seed: the House "Checkout" (V1-50, DN-14). Fixture data only. Personas are simulated
+# principals with a name and nothing else: no email, no account, no Atlassian ID. The signed-in
+# admin who runs setup plays "asha". Append-only registry: add a file, never reuse a key.
+# Never invented activity: setup posts one system message and nothing is injected on a timer.
+key: checkout
+house: Checkout
+caller:
+  key: asha
+  grant: { level: full, is_admin: true }
+personas:
+  - key: ben
+    display_name: Ben
+    grant: { level: explicit }
+  - key: casey
+    display_name: Casey
+    grant: { level: explicit }
+rooms:
+  - key: frontend
+    name: Frontend
+    kind: room
+    lead: asha
+    judgments_enabled: true
+    master: Frontend master
+    specialist: { team: frontend, display_name: Frontend specialist }
+    members:
+      - { who: asha, roles: [publisher] }
+      - { who: ben, roles: [editor] }
+      - { who: casey, roles: [backup_reviewer] }
+  - key: backend
+    name: Backend
+    kind: private
+    lead: ben
+    judgments_enabled: true
+    master: Backend master
+    specialist: { team: backend, display_name: Backend specialist }
+    members:
+      - { who: ben, roles: [disclosure_owner, decision_authority] }
+  - key: qa
+    name: QA
+    kind: room
+    judgments_enabled: true
+    master: QA master
+    # The QA agent accepts only `verify` tasks: the unsuitable assignee of demo step 2.
+    specialist: { team: qa, display_name: QA agent }
+    members:
+      - { who: asha, roles: [] }
+decisions:
+  - room: backend
+    key: retry-rule
+    by: ben
+    revisions:
+      - value: Retry a failed payment call at most 3 times, with exponential backoff.
+        rationale: Keeps checkout responsive without hammering the payment provider.
+        approve: true
+      - value: Retry a failed payment call at most 5 times, with exponential backoff.
+        rationale: Proposed after a slow provider day; waits for a decision authority.
+        approve: false

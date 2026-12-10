@@ -26,3 +26,4 @@ export * from './holds.js';
 export * from './releases.js';
 export * from './systemone.js';
 export * from './demo.js';
+export * from './demo-seed.js';

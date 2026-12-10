@@ -58,6 +58,25 @@ export async function assertPersonaSwitch(db: Db | Tx, input: DemoAccessInput): 
   if (!real?.demoMode) throw new KoinosError('not_found', 'Not found');
 }
 
+/**
+ * Who may run demo setup (INV-29): env on, the signed-in person (never a persona) an active
+ * non-simulated admin user of the workspace. Anything else is `not_found`. An already-demo or
+ * non-empty workspace is a `conflict`, decided inside the setup transaction.
+ */
+export async function assertSetupCaller(
+  db: Db | Tx,
+  actor: { principalId: string; realPrincipalId: string; workspaceId: string },
+  envAllowed: boolean,
+): Promise<void> {
+  if (actor.principalId !== actor.realPrincipalId) throw new KoinosError('not_found', 'Not found');
+  const real = await realAdminAndWorkspace(db, {
+    workspaceId: actor.workspaceId,
+    realPrincipalId: actor.realPrincipalId,
+    envAllowed,
+  });
+  if (!real) throw new KoinosError('not_found', 'Not found');
+}
+
 export interface PersonaTarget {
   principalId: string;
   kind: 'user';
