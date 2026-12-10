@@ -1,0 +1,22 @@
+# Fake model provider for local acceptance (orchestrator ruling 2 on #7). Never used on the VM.
+#   docker compose -f ops/compose.yaml -f ops/compose.local.yaml -f ops/compose.fake-provider.yaml up -d --build
+# The provider joins `edge` only, so `worker` (internal only) can never reach it directly: model calls
+# go worker -> web /gateway -> fakeprovider. Its probe log is published on loopback for smoke:egress.
+services:
+  fakeprovider:
+    build: { context: .., dockerfile: ops/web.Dockerfile }
+    working_dir: /app
+    command:
+      ['node_modules/.bin/tsx', '--conditions=source', 'packages/testkit/src/fake-provider-bin.ts']
+    environment: { PORT: '4010', KOINOS_FAKE_PROVIDER_KEY: fake-provider-key }
+    ports: ['127.0.0.1:4010:4010']
+    networks: [edge]
+  web:
+    environment:
+      KOINOS_MODELS_CONFIG: /app/config/models.fake.yaml
+      KOINOS_FAKE_PROVIDER_URL: http://fakeprovider:4010/v1
+      KOINOS_FAKE_PROVIDER_KEY: fake-provider-key
+    depends_on: { fakeprovider: { condition: service_started } }
+  worker:
+    environment:
+      KOINOS_MODELS_CONFIG: /app/config/models.fake.yaml

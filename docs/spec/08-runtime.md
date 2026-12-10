@@ -99,14 +99,14 @@ providers:
   subq:       { kind: openai_compatible, base_url_env: SUBQ_BASE_URL, api_key_env: SUBQ_API_KEY, systemone: true }
   openrouter: { kind: openai_compatible, base_url_env: OPENROUTER_BASE_URL, api_key_env: OPENROUTER_API_KEY, systemone: true }
 routes:
-  turns.default:   { kind: chat, provider: subq, model: subq-savant-1.4, context_window: 128000, max_output_tokens: 16000,
-                     context_tokens: 32000, drop_params: [temperature], price_usd_per_mtok: { input: <n>, output: <n> } }
-  turns.openrouter:{ kind: chat, provider: openrouter, model: <configured>, … }
+  turns.default:  { kind: chat, provider: openrouter, model: anthropic/claude-haiku-5.5, context_window: 128000, max_output_tokens: 16000,
+                    context_tokens: 32000, price_usd_per_mtok: { input: <n>, output: <n> }, request_extra: { provider: { order: [Anthropic], allow_fallbacks: false } } }
+  turns.savant:   { kind: chat, provider: subq, model: subq-savant-1.4, …, drop_params: [temperature] }  # defined, not used for turns
   judgments.snap:  { kind: systemone, provider: subq, model: subq-snap-1.3, timeout_ms: 2000, fallback: judgments.openrouter, price_usd_per_mtok: { input: <n>, output: <n> } }  # a route has price_usd_per_mtok or price_usd_per_call
   judgments.openrouter: { kind: systemone, provider: openrouter, model: <configured>, timeout_ms: 2000 }
 ```
 
-Switching agent turns to OpenRouter (Q-10 fallback) is a configuration change of `turns.default` or of an agent's `model_route`, not code.
+`turns.default` is the OpenRouter route: the Q-10 fallback applied after S1c, where Savant answered through OpenCode in plain text (finish_reason `stop`, no `tool_calls`) and never called `get` or `reply`, while Haiku 5.5 did. Switching a route is configuration, not code. Boot requires `OPENROUTER_API_KEY` (route in use) and `SUBQ_API_KEY` (the Snap judgment route).
 
 **Per call.** 1 authenticate (run token live, INV-30). 2 `KOINOS_KILL_SWITCH=true` → `503 kill_switch`. 3 resolve route; drop `drop_params`; force `stream_options.include_usage`; remove the caller's `models`, `provider`, `route` and `transforms` fields and set `model` and any provider pin (`request_extra`) from the route only, so a body cannot reach another model. 4 estimate = prompt chars (`JSON.stringify({messages, tools}).length`) / 4 × input price + `max_tokens` (or route max) × output price, or the flat `price_usd_per_call`. 5 reserve in one transaction: upsert `spend_day` rows `global` and `ws:<workspace_id>` for the UTC day (ceilings from `KOINOS_GLOBAL_DAILY_CEILING_USD`, `KOINOS_WORKSPACE_DAILY_CEILING_USD`), then one conditional `UPDATE … SET reserved_microusd = reserved_microusd + estimate WHERE reserved + spent + estimate ≤ ceiling` per scope in the order global, workspace, run (the run row uses `run.reserved_microusd` and `spent + reserved + estimate ≤ budget_microusd`); a scope that does not fit rolls everything back → `429 spend_ceiling_reached` (`details.scope` = `workspace`, `global` or `run`), the run ends `failed` with its token revoked before the response, no provider call. 6 call the provider outside the transaction. 7 settle on the reservation's UTC day: actual cost from usage (missing usage → the estimate); `reserved -= estimate`, `spent += actual`, `run.spent_microusd += actual`, `run.reserved_microusd -= estimate`. An actual above the estimate is recorded even if it passes the ceiling; the next reservation is then refused. At boot `web` sets `reserved_microusd = 0` on the current UTC day's rows and on runs (it is the only gateway process). Logs: route, provider, model, provider request ID, tokens, cost, latency, run ID; never prompt or completion bodies (V1-53).
 
