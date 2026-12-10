@@ -5,6 +5,7 @@ export { approveCommand, retireActiveApprovals } from './approvals.js';
 export {
   createArtifactCommand,
   saveDraftCommand,
+  saveDraftTx,
   listArtifacts,
   getArtifact,
 } from './artifacts.js';

@@ -7,13 +7,35 @@ import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { authorizeRoom } from '../places/rooms.js';
-import { lockWatcherScope, runWatcher } from '../watcher/index.js';
+import {
+  lockWatcherScope,
+  runWatcher,
+  ScopeGrew,
+  scopeCovered,
+  watcherScope,
+} from '../watcher/index.js';
 import { revisionDto } from './read.js';
 import { assertApprovable, assertProposed } from './rules.js';
 
 export const APPROVE_ROUTE_ID = 'POST /decision-revisions/:id/approve';
 export const REJECT_ROUTE_ID = 'POST /decision-revisions/:id/reject';
 export const WITHDRAW_ROUTE_ID = 'POST /decision-revisions/:id/withdraw';
+
+/** Test seam: runs after the watcher scope is locked and before `decision FOR UPDATE`. */
+export const testHooks: { afterScopeLock?: (() => Promise<void>) | undefined } = {};
+
+/** Runs `fn` again when the scope grew or Postgres chose it as a deadlock victim (bounded). */
+async function retrying<T>(fn: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn();
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (attempt < 5 && (e instanceof ScopeGrew || code === '40P01')) continue;
+      throw e;
+    }
+  }
+}
 
 type Kind = 'approve' | 'reject' | 'withdraw';
 
@@ -67,7 +89,10 @@ export async function approveRevisionTx(
     .where('decision_id', '=', found.decision_id)
     .where('status', '=', 'approved')
     .executeTakeFirst();
-  if (peek) await lockWatcherScope(tx, actor.workspaceId, found.decision_id, peek.id);
+  const locked = peek
+    ? await lockWatcherScope(tx, actor.workspaceId, found.decision_id, peek.id)
+    : { taskIds: [], roomIds: [] };
+  await testHooks.afterScopeLock?.();
   const decision = await tx
     .selectFrom('decision')
     .selectAll()
@@ -86,6 +111,10 @@ export async function approveRevisionTx(
     .where('decision_id', '=', decision.id)
     .where('status', '=', 'approved')
     .executeTakeFirst();
+  if (head) {
+    const now = await watcherScope(tx, actor.workspaceId, decision.id, head.id);
+    if (!scopeCovered(now, locked)) throw new ScopeGrew();
+  }
   assertApprovable({
     expectedHeadRevNo: body.expectedHeadRevNo,
     headRevNo: decision.head_rev_no,
@@ -188,20 +217,22 @@ function command(
     revisionId: string,
     body: DecideBody | RevisionCommandBody,
   ): Promise<CommandOutcome<DecisionRevisionDto>> =>
-    runCommand<DecisionRevisionDto>(
-      db,
-      {
-        principalId: actor.principalId,
-        commandKey: body.commandKey,
-        routeId,
-        authorize: (d) => authorizeDecide(d, actor, revisionId, kind),
-        params: { id: revisionId },
-        body,
-      },
-      async (tx) => ({
-        status: 200,
-        body: await run(tx, actor, revisionId, body as DecideBody),
-      }),
+    retrying(() =>
+      runCommand<DecisionRevisionDto>(
+        db,
+        {
+          principalId: actor.principalId,
+          commandKey: body.commandKey,
+          routeId,
+          authorize: (d) => authorizeDecide(d, actor, revisionId, kind),
+          params: { id: revisionId },
+          body,
+        },
+        async (tx) => ({
+          status: 200,
+          body: await run(tx, actor, revisionId, body as DecideBody),
+        }),
+      ),
     );
 }
 

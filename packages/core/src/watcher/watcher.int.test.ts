@@ -14,7 +14,10 @@ import {
 } from '../decisions/index.js';
 import { proposeSendCommand } from '../sends/actions.js';
 import { approveCommand } from '../sends/approvals.js';
-import { createArtifactCommand, saveDraftCommand } from '../sends/artifacts.js';
+import { createArtifactCommand, saveDraftCommand, saveDraftTx } from '../sends/artifacts.js';
+import { postMessageCommand } from '../chat/messages.js';
+import { claimRun } from '../runs/claim.js';
+import { testHooks } from '../decisions/decide.js';
 import { claimDispatch, confirmClaimCommand } from '../sends/claim.js';
 import { getAction } from '../sends/actions.js';
 import {
@@ -516,11 +519,22 @@ describe('08 §7 save and propose_send vs approve, both orders', () => {
     await expectStaleOnce(w);
   });
 
-  it('save first, approve second', async () => {
+  it('save first, approve second (interleaved: the save holds its locks, the approval waits)', async () => {
     const w = await world();
-    await save(w);
     const v2 = await decide(w.r, 'api', 'v2', 1);
-    await approve(w.r, v2.id, 1);
+    const out = await interleave(
+      (tx) =>
+        saveDraftTx(tx, w.r.lead.actor, w.artifact.id, {
+          commandKey: key(),
+          controlGeneration: 0,
+          baseRevNo: 1,
+          body: 'edited',
+          basedOnDecisionRevisionIds: [],
+          citesPublicationIds: [],
+        }),
+      () => approve(w.r, v2.id, 1),
+    );
+    expect(out.b.ok).toBe(true);
     await expectStaleOnce(w);
   });
 
@@ -681,6 +695,199 @@ describe('INV-14 holds', () => {
       citesPublicationIds: [],
     });
     expect(await activeHolds(w.action.id)).toHaveLength(0);
+  });
+});
+
+describe('INV-25 no deadlock when a dependent appears after the scope read', () => {
+  it('the approval retries from the top and holds the late dependent too', async () => {
+    const w = await world();
+    const room3 = await t.db
+      .insertInto('room')
+      .values({
+        workspace_id: w.r.workspaceId,
+        house_id: w.r.houseId,
+        kind: 'room',
+        name: 'Docs',
+        lead_principal_id: w.r.lead.principalId,
+        controller_principal_id: w.r.lead.principalId,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await t.db
+      .insertInto('room_member')
+      .values({
+        workspace_id: w.r.workspaceId,
+        room_id: room3.id,
+        principal_id: w.r.lead.principalId,
+        access: 'direct',
+        roles: [],
+        added_by: w.r.lead.principalId,
+      })
+      .execute();
+    let late: string | undefined;
+    let calls = 0;
+    testHooks.afterScopeLock = async () => {
+      if (calls++ > 0) return;
+      const artifact = (
+        await createArtifactCommand(t.db, w.r.lead.actor, room3.id, {
+          commandKey: key(),
+          controlGeneration: 0,
+          title: 'Late',
+          body: 'x',
+          basedOnDecisionRevisionIds: [w.v1.id],
+          citesPublicationIds: [],
+        })
+      ).body;
+      late = (
+        await proposeSendCommand(t.db, w.r.lead.actor, connectors, artifact.id, {
+          commandKey: key(),
+          controlGeneration: 0,
+          connector: 'jira',
+          operation: 'comment.create',
+          target: { issueKey: 'CKO-3' },
+          audience: { issue: true },
+        })
+      ).body.id;
+    };
+    try {
+      const v2 = await decide(w.r, 'api', 'v2', 1);
+      await approve(w.r, v2.id, 1);
+    } finally {
+      testHooks.afterScopeLock = undefined;
+    }
+    expect(calls).toBe(2);
+    expect(await activeHolds(w.action.id)).toHaveLength(1);
+    expect(await activeHolds(late ?? '')).toHaveLength(1);
+  });
+});
+
+describe('INV-25 manifests', () => {
+  async function mentionMaster(r: DecisionRooms) {
+    const out = await postMessageCommand(t.db, r.lead.actor, r.frontendId, {
+      commandKey: key(),
+      body: 'status?',
+      addressedIds: [r.masterAgentId],
+    });
+    const run = await t.db
+      .selectFrom('run')
+      .select('id')
+      .where('reply_request_id', '=', out.body.replyRequests[0]?.id ?? '')
+      .executeTakeFirstOrThrow();
+    const claimed = await claimRun(t.db, run.id);
+    if (claimed.status !== 'claimed') throw new Error(claimed.status);
+    const m = await t.db
+      .selectFrom('manifest')
+      .select('decision_revision_ids')
+      .where('run_id', '=', run.id)
+      .executeTakeFirstOrThrow();
+    return { manifest: m.decision_revision_ids, context: claimed.context };
+  }
+
+  it('after approving v2 the next run manifest has v2 and not v1', async () => {
+    const r = await decisionRooms(t.db);
+    const v1 = await decide(r, 'api', 'ALPHA-ONE', 0);
+    await approve(r, v1.id, 0);
+    const before = await mentionMaster(r);
+    expect(before.manifest).toEqual([v1.id]);
+    const v2 = await decide(r, 'api', 'ALPHA-TWO', 1);
+    await approve(r, v2.id, 1);
+    // The earlier run is still live for the master; end it so the next request starts.
+    await t.db
+      .updateTable('run')
+      .set({ state: 'failed', token_revoked_at: new Date() })
+      .where('agent_principal_id', '=', r.masterAgentId)
+      .execute();
+    await t.db
+      .updateTable('reply_request')
+      .set({ state: 'failed' })
+      .where('state', 'in', ['running'])
+      .execute();
+    const after = await mentionMaster(r);
+    expect(after.manifest).toEqual([v2.id]);
+    expect(after.context).toContain('ALPHA-TWO');
+    expect(after.context).not.toContain('ALPHA-ONE');
+  });
+
+  it('an open task whose latest run manifest holds v1 is stale; a done task with the same manifest is not', async () => {
+    const r = await decisionRooms(t.db);
+    const v1 = await decide(r, 'api', 'v1', 0);
+    await approve(r, v1.id, 0);
+    const def = await t.db
+      .selectFrom('agent_definition')
+      .select('id')
+      .where('principal_id', '=', r.masterAgentId)
+      .executeTakeFirstOrThrow();
+    const mk = async (status: 'active' | 'done') => {
+      const task = await t.db
+        .insertInto('task')
+        .values({
+          workspace_id: r.workspaceId,
+          room_id: r.frontendId,
+          requested_in_room_id: r.frontendId,
+          output_room_id: r.frontendId,
+          kind: 'work',
+          title: 'T',
+          brief: 'b',
+          expected_result: 'e',
+          created_by: r.lead.principalId,
+          owner_principal_id: r.lead.principalId,
+          status,
+          current_attempt_no: 1,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await t.db
+        .insertInto('attempt')
+        .values({
+          task_id: task.id,
+          attempt_no: 1,
+          workspace_id: r.workspaceId,
+          executor_principal_id: r.masterAgentId,
+          executor_kind: 'internal',
+          state: 'ended',
+          outcome: 'completed',
+        })
+        .execute();
+      const run = await t.db
+        .insertInto('run')
+        .values({
+          workspace_id: r.workspaceId,
+          room_id: r.frontendId,
+          agent_principal_id: r.masterAgentId,
+          agent_definition_id: def.id,
+          task_id: task.id,
+          attempt_no: 1,
+          acting_for_principal_id: r.lead.principalId,
+          audience_room_id: r.frontendId,
+          budget_microusd: '1000',
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await t.db
+        .insertInto('manifest')
+        .values({
+          run_id: run.id,
+          workspace_id: r.workspaceId,
+          audience_principal_ids: [r.lead.principalId],
+          sources: JSON.stringify([]),
+          decision_revision_ids: [v1.id],
+          digest: Buffer.from('d'),
+          token_budget: 1000,
+        })
+        .execute();
+      return task.id;
+    };
+    const open = await mk('active');
+    const done = await mk('done');
+    const v2 = await decide(r, 'api', 'v2', 1);
+    await approve(r, v2.id, 1);
+    const rows = await t.db
+      .selectFrom('task')
+      .select(['id', 'stale'])
+      .where('id', 'in', [open, done])
+      .execute();
+    expect(rows.find((x) => x.id === open)?.stale).toBe(true);
+    expect(rows.find((x) => x.id === done)?.stale).toBe(false);
   });
 });
 

@@ -24,46 +24,84 @@ async function rows<T>(tx: Tx, query: ReturnType<typeof sql<T>>): Promise<T[]> {
   return (await query.execute(tx)).rows;
 }
 
+export interface WatcherScope {
+  taskIds: string[];
+  roomIds: string[];
+}
+
+/** Thrown when the scope grew after `decision FOR UPDATE`; the command retries from the top. */
+export class ScopeGrew extends Error {
+  constructor() {
+    super('The watcher scope grew; retry');
+  }
+}
+
+/** Unlocked read of the tasks and rooms the watcher will touch for `superseded`. */
+export async function watcherScope(
+  tx: Tx,
+  workspaceId: string,
+  decisionId: string,
+  superseded: string,
+): Promise<WatcherScope> {
+  const revs = await rows<{ artifact_id: string }>(
+    tx,
+    sql`SELECT artifact_id FROM artifact_revision WHERE based_on_decision_revision_ids @> ARRAY[${superseded}]::uuid[]`,
+  );
+  const artifactIds = [...new Set(revs.map((r) => r.artifact_id))];
+  const tasks = await rows<{ id: string }>(
+    tx,
+    sql`SELECT t.id FROM task t WHERE t.workspace_id = ${workspaceId} AND ${OPEN_TASK} AND (
+      t.id IN (SELECT a.task_id FROM artifact a WHERE a.id = ANY(${artifactIds}::uuid[]))
+      OR (SELECT m.decision_revision_ids FROM run r JOIN manifest m ON m.run_id = r.id
+          WHERE r.task_id = t.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) @> ARRAY[${superseded}]::uuid[]) ORDER BY t.id`,
+  );
+  const taskIds = tasks.map((t) => t.id);
+  const rooms = await rows<{ id: string }>(
+    tx,
+    sql`SELECT id FROM room WHERE id IN (
+      SELECT room_id FROM decision WHERE id = ${decisionId}
+      UNION SELECT room_id FROM artifact WHERE id = ANY(${artifactIds}::uuid[])
+      UNION SELECT room_id FROM task WHERE id = ANY(${taskIds}::uuid[])
+      UNION SELECT source_room_id FROM publication WHERE cited_decision_revision_ids @> ARRAY[${superseded}]::uuid[]
+      UNION SELECT audience_room_id FROM publication WHERE cited_decision_revision_ids @> ARRAY[${superseded}]::uuid[]
+    ) ORDER BY id`,
+  );
+  return { taskIds, roomIds: rooms.map((r) => r.id) };
+}
+
+/** Whether every task and room of `scope` is already in `locked`. */
+export const scopeCovered = (scope: WatcherScope, locked: WatcherScope): boolean =>
+  scope.taskIds.every((id) => locked.taskIds.includes(id)) &&
+  scope.roomIds.every((id) => locked.roomIds.includes(id));
+
 /**
- * Takes, before `decision FOR UPDATE`, the task and room locks the watcher will need, from an
- * unlocked read: tasks first, then rooms, each in ID order (#36 Q7: task, room, action, approval).
- * A dependent that appears after the read is locked later, when it is found; the deadlock detector
- * resolves the rare cycle and the command retries.
+ * Takes, before `decision FOR UPDATE`, the task and room locks the watcher needs, in the order
+ * task, room (each by ID; #36 Q7), and repeats until a fresh read finds nothing new. The caller
+ * then locks the decision and reads the scope once more: a dependent that committed in between
+ * makes it throw `ScopeGrew` and the command retries, so no lock is ever taken out of order.
  */
 export async function lockWatcherScope(
   tx: Tx,
   workspaceId: string,
   decisionId: string,
   superseded: string,
-): Promise<void> {
-  const revs = await rows<{ artifact_id: string }>(
-    tx,
-    sql`SELECT artifact_id FROM artifact_revision WHERE based_on_decision_revision_ids @> ARRAY[${superseded}]::uuid[]`,
-  );
-  const artifactIds = [...new Set(revs.map((r) => r.artifact_id))];
-  const tasks = await rows<{ id: string; room_id: string }>(
-    tx,
-    sql`SELECT t.id, t.room_id FROM task t WHERE t.workspace_id = ${workspaceId} AND ${OPEN_TASK} AND (
-      t.id IN (SELECT a.task_id FROM artifact a WHERE a.id = ANY(${artifactIds}::uuid[]))
-      OR (SELECT m.decision_revision_ids FROM run r JOIN manifest m ON m.run_id = r.id
-          WHERE r.task_id = t.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) @> ARRAY[${superseded}]::uuid[]) ORDER BY t.id`,
-  );
-  if (tasks.length > 0) {
-    await sql`SELECT id FROM task WHERE id = ANY(${tasks.map((t) => t.id)}::uuid[]) ORDER BY id FOR UPDATE`.execute(
+): Promise<WatcherScope> {
+  const locked: WatcherScope = { taskIds: [], roomIds: [] };
+  for (let i = 0; i < 5; i++) {
+    const scope = await watcherScope(tx, workspaceId, decisionId, superseded);
+    if (scopeCovered(scope, locked)) return locked;
+    if (scope.taskIds.length > 0) {
+      await sql`SELECT id FROM task WHERE id = ANY(${scope.taskIds}::uuid[]) ORDER BY id FOR UPDATE`.execute(
+        tx,
+      );
+    }
+    await sql`SELECT id FROM room WHERE id = ANY(${scope.roomIds}::uuid[]) ORDER BY id FOR UPDATE`.execute(
       tx,
     );
+    locked.taskIds = [...new Set([...locked.taskIds, ...scope.taskIds])];
+    locked.roomIds = [...new Set([...locked.roomIds, ...scope.roomIds])];
   }
-  const roomIds = await rows<{ id: string }>(
-    tx,
-    sql`SELECT id FROM room WHERE id IN (
-      SELECT room_id FROM decision WHERE id = ${decisionId}
-      UNION SELECT room_id FROM artifact WHERE id = ANY(${artifactIds}::uuid[])
-      UNION SELECT room_id FROM task WHERE id = ANY(${tasks.map((t) => t.id)}::uuid[])
-      UNION SELECT source_room_id FROM publication WHERE cited_decision_revision_ids @> ARRAY[${superseded}]::uuid[]
-      UNION SELECT audience_room_id FROM publication WHERE cited_decision_revision_ids @> ARRAY[${superseded}]::uuid[]
-    ) ORDER BY id FOR UPDATE`,
-  );
-  void roomIds;
+  throw new ScopeGrew();
 }
 
 /**
