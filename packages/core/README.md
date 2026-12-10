@@ -19,7 +19,7 @@ S2b: `places/invitation-admin.ts` (create, list, revoke; reset-link helper), `in
 
 ## sends (S6a)
 
-`src/sends/`: drafts with guarded revisions, effective sources, actions, approvals bound to revision, target and audience, and the atomic dispatch claim (no connector calls; S6b adds them). Seams: `placeSourceHolds` (S9, S10), `registerDispatchEndHook` (S8), `retireActiveApprovals` (S8, S9).
+`src/sends/`: drafts with guarded revisions, effective sources, actions, approvals bound to revision, target and audience, and the atomic dispatch claim (no connector calls in `claim.ts`). S6b adds the rest. `confirm.ts` claims, commits, makes one connector call outside any transaction, then `outcome.ts` applies the result (C-3) with its P0/P1/P2 notification, reconcile job, event and dispatch-end hooks in one transaction, and refreshes the stored receipt body; a result that arrives after the action left `dispatching` counts only as `unknown -> posted`. `reconcile.ts` records read-only reconcile results and implements Check again; `send-again.ts` retries an `unknown` action as a new proposal on the original revision; `sweep.ts` holds the `dispatch_timeout` handler and the boot sweep. Core asks the connector for the body fingerprint, so it never builds ADF. Seams: `placeSourceHolds` (S9, S10), `registerDispatchEndHook` (S8), `retireActiveApprovals` (S8, S9).
 
 ## tasks (S5a)
 

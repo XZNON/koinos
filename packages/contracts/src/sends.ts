@@ -162,3 +162,13 @@ export type ConfirmBody = z.infer<typeof ConfirmBody>;
 
 export const CancelActionBody = z.object({ commandKey: CommandKey });
 export type CancelActionBody = z.infer<typeof CancelActionBody>;
+
+export const CheckAgainBody = z.object({ commandKey: CommandKey });
+export type CheckAgainBody = z.infer<typeof CheckAgainBody>;
+
+/** The person has read that a second comment may appear (D19). */
+export const SendAgainBody = z.object({
+  commandKey: CommandKey,
+  acknowledgeDuplicate: z.literal(true),
+});
+export type SendAgainBody = z.infer<typeof SendAgainBody>;

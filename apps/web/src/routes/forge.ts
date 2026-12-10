@@ -58,6 +58,7 @@ export function forgeRoutes(app: FastifyInstance, deps: ForgeRouteDeps): void {
     const installation = await getInstallation(db, claims.app.installationId);
     if (installation && !installation.revokedAt && systemToken) {
       cache.putSystem(installation.installationId, systemToken);
+      cache.putApiBaseUrl(installation.installationId, claims.app.apiBaseUrl);
     }
     return reply.code(204).send();
   });

@@ -42,6 +42,7 @@ export type ReadResult =
 export interface Connector {
   readonly id: ConnectorId; readonly contractVersion: 1;
   capabilities(): ConnectorCapabilities;
+  fingerprint(markdown: string): string;   // §3.3; core asks the connector so it never builds ADF
   send(req: SendRequest, auth: ConnectorAuth, signal: AbortSignal): Promise<SendOutcome>;
   reconcile(req: ReconcileRequest, auth: ConnectorAuth, signal: AbortSignal): Promise<ReconcileOutcome>;   // read-only, always
   read(req: ReadRequest, auth: ConnectorAuth, signal: AbortSignal): Promise<ReadResult>;

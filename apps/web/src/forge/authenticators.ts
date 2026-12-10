@@ -72,6 +72,7 @@ export function forgeAuthenticators(
         installationId: installation.installationId,
         apiBaseUrl: claims.app.apiBaseUrl,
       };
+      deps.cache.putApiBaseUrl(base.installationId, base.apiBaseUrl);
       if (call.userToken) deps.cache.putUser(base.installationId, accountId, call.userToken);
       if (call.systemToken) deps.cache.putSystem(base.installationId, call.systemToken);
       return {
