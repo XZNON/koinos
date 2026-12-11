@@ -6,8 +6,8 @@ Each transition is one database transaction that also writes its `event` row, no
 
 | From | Event | Guard | To | Side effects |
 | --- | --- | --- | --- | --- |
-| — | `create` / `delegate` | Actor may delegate in the room; depth ≤ 2; child grant ⊆ parent (INV-07); no dependency cycle | offered, or unassigned without an assignee | Notify assignee (P2) or enqueue its acceptance check |
-| offered | `accept` | Actor is assignee; agent assignee: `kind ∈ accepts` and team matches (D05) | active | Attempt 1 created for an internal agent (`run.start` job); a person assignee works without attempts and reports over HTTP |
+| — | `create` / `delegate` | Actor may delegate in the room; depth ≤ 2; child grant ⊆ parent (INV-07); no dependency cycle; with a helper (S16): kind `work` or `verify`, not in a Home, ≤ 3 open helper tasks under the same parent task or reply request (INV-08) | offered, or unassigned without an assignee | Notify assignee (P2) or enqueue its acceptance check; a helper is created first (Agent definition) and accepts at once |
+| offered | `accept` | Actor is assignee; agent assignee: suitable ([01](01-glossary.md) Suitability: `kind ∈ accepts`, `direct` access to the task's room, teams match when both are set; D05, D24) | active | Attempt 1 created for an internal agent (`run.start` job); a person assignee works without attempts and reports over HTTP |
 | offered | `decline` or suitability fails | — | unassigned | Notify owner and the room lead (P1) |
 | unassigned | `assign` | Actor is owner or lead | offered | As `create` |
 | active | `request_input` / dependency open | Current attempt (INV-18) | waiting | `waiting_kind`, `waiting_on_principal_id`, `waiting_message_id` set; notify (P1) |
@@ -25,6 +25,8 @@ Each transition is one database transaction that also writes its `event` row, no
 | any non-terminal | `cancel` | Actor is owner | **cancelled** | Stop requested on live attempt; open children stay visible until they report |
 | active, recovering | `fail` | Actor is owner | **failed** | Stop requested on live attempt |
 | active | decision cited by its last manifest superseded | — | active (`stale = true`) | Reevaluation run for the master; notify owner (P1) |
+
+**Helper end (S16, INV-31).** The transaction that moves a task whose assignee is a helper to **done**, **cancelled** or **failed**, or that assigns it to another principal, deletes the helper's `room_member` row, cancels its `queued` reply requests and retires its definition (Agent definition below), with an `agent.retired` event in the task's room.
 
 ## Attempt
 
@@ -81,6 +83,24 @@ Reply request: `queued → running → answered | declined | failed`; `queued �
 | Reply-request run (incl. Home) | `reply_request.requested_by` (the person whose message activated it; for an R4 ask wake, the original requester) | What that person may read; a Home run only its Home plus the referenced room (INV-06) |
 | Attempt run, task kind `work`/`verify` | `task.owner_principal_id` (the accountable person) | What the owner may read; audience `task.output_room_id` |
 | Attempt run, task kind `ask` | The answering room's controller at run creation (`room.controller_principal_id`, else its owner) | Only what is compilable for the answering room `task.room_id`; the asker and its person gain no read. The question text is the only input from the asking room |
+
+## Agent definition
+
+States `ready`, `suspended` (not used by D24), `retired` (`agent_definition.status`; versions are rows, D24). Events `agent.created`, `agent.updated`, `agent.rooms_changed` and `agent.retired` are written in every room where the agent has or had a `direct` row in that transaction.
+
+| From | Event | Guard | To | Side effects |
+| --- | --- | --- | --- | --- |
+| — | room created (`POST /rooms`: room, private room or workroom) | — | ready | Room master from `room-master`: name "<room name> master", scope `room`, `created_by` NULL, `direct` row, `room.master_agent_id` (S15) |
+| — | first Home message | — | ready | Personal agent from `personal`, scope `room` (the Home), `created_by` NULL, `direct` row in the Home; never a room master and never a member of another room (INV-31) |
+| — | `create` (`POST /rooms/:id/agents`, `POST /houses/:id/agents`) | Actor is the room's lead, a House admin of the House, or a workspace admin; template `worker` or `reviewer`; tool grant and `accepts` ⊆ the template's; route `selectable`; not a Home | ready (version 1) | `agent` principal named `name`; scope `room` (that room) or `house` (that House); `created_by` = actor; `direct` rows, no roles, in the room or in each listed room of the House (S15) |
+| ready | `edit` (`PATCH /agents/:id`) | Actor as for `create`, for the agent's room or House; the expected `version` is the latest; scope not `task`; template not `personal` | ready (version + 1) | Fields not given are copied; `name` updates `principal.display_name`; runs keep their pinned version (S15) |
+| ready | `set_rooms` (`PUT /agents/:id/rooms`) | Scope `house`; actor is a House admin of its House or a workspace admin; rooms of that House; no listed removal from a room where it is the assignee of a non-terminal task | ready | Its `direct` rows become exactly the listed rooms; `ask_only` rows untouched (S15) |
+| ready | boot template sync | The template's `system_prompt` changed, or the tool grant or `accepts` is not ⊆ the template's | ready (version + 1) | [08](08-runtime.md) §9 (S15) |
+| ready | `retire` (`POST /agents/:id/retire`) | Actor as for `edit`; not the `room.master_agent_id` of a room; not the assignee of a non-terminal task (else `conflict`) | **retired** | Every version `retired`; every `room_member` row of the agent deleted; its `queued` reply requests `cancelled`; live runs are not stopped and finish on their pinned version (S15) |
+| — | `delegate`, or task `create` with `helper` | As the Task `create` row with a helper | ready | Principal, scope `task` definition from `worker` (kind `work`) or `reviewer` (kind `verify`) and one `direct` row in the task's room ([07](07-mcp-tools.md) `delegate`) (S16) |
+| ready (helper) | its task → done, cancelled or failed, or assigned to another principal | — | **retired** | Its `room_member` row deleted and its `queued` reply requests cancelled in the same transaction (INV-31) (S16) |
+
+A retired agent has no `direct` row, so it is never suitable. Retiring is refused while it is the assignee of a non-terminal task: the owner cancels or reassigns that task first.
 
 ## Hold
 

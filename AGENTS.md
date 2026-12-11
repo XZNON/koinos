@@ -6,7 +6,7 @@ Koinos is a multiplayer workspace where people and agents work together in share
 
 - Read your brief, the issue, and only the `docs/spec/` files they point to. [docs/spec/README.md](docs/spec/README.md) maps topics to files. Read the README of each package you change.
 - [docs/STATUS.md](docs/STATUS.md) is coordination state. Handoffs live in the issue or PR: branch and commit, what was verified, next action.
-- Decisions live in [research/DECISIONS.md](research/DECISIONS.md) (D01–D23, Q-01–Q-16, W1–W4). Cite the ID when a change depends on one.
+- Decisions live in [research/DECISIONS.md](research/DECISIONS.md) (D01–D24, Q-01–Q-16, W1–W4). Cite the ID when a change depends on one.
 - `research/` is an archive. Never read a whole research document; open one section only when a spec line links to it.
 
 ## Product invariants
