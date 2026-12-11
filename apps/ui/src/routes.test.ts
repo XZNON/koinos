@@ -16,6 +16,12 @@ describe('route tables', () => {
     expect(forge).toContain('/handoffs/:handoffId');
   });
 
+  it('both tables serve the Help center', () => {
+    for (const target of ['standalone', 'forge'] as const) {
+      expect(paths(target)).toEqual(expect.arrayContaining(['/help', '/help/:topic']));
+    }
+  });
+
   it('the standalone table keeps the sign-in screens', () => {
     const standalone = paths('standalone');
     expect(standalone).toContain('/login');

@@ -1,4 +1,4 @@
-import { Building2, Hash, House, Inbox, Lock, Settings, Shield } from 'lucide-react';
+import { Building2, CircleHelp, Hash, House, Inbox, Lock, Settings, Shield } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { useHome } from '../api/places.js';
@@ -42,13 +42,13 @@ export function Nav() {
       aria-label="Main"
       className="flex w-56 shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain bg-sunken p-3 text-sm"
     >
-      <NavLink to="/home" className={link}>
+      <NavLink to="/home" className={link} data-tour="nav-home">
         <Icon>
           <House {...ICON} />
         </Icon>
         Home
       </NavLink>
-      <NavLink to="/inbox" className={link}>
+      <NavLink to="/inbox" className={link} data-tour="inbox">
         <Icon>
           <Inbox {...ICON} />
         </Icon>
@@ -59,8 +59,13 @@ export function Nav() {
           Houses
         </p>
       )}
-      {houses.map(({ house, rooms }) => (
-        <div key={house.id} className="mb-1.5 flex flex-col gap-0.5" data-testid="nav-house">
+      {houses.map(({ house, rooms }, index) => (
+        <div
+          key={house.id}
+          className="mb-1.5 flex flex-col gap-0.5"
+          data-testid="nav-house"
+          data-tour={index === 0 ? 'nav-houses' : undefined}
+        >
           <NavLink to={`/houses/${house.id}`} className={link}>
             <Icon>
               <Building2 {...ICON} />
@@ -94,6 +99,12 @@ export function Nav() {
         </div>
       ))}
       <div className="mt-auto flex flex-col gap-0.5 border-t border-line pt-3">
+        <NavLink to="/help" className={link} data-tour="help">
+          <Icon>
+            <CircleHelp {...ICON} />
+          </Icon>
+          Help
+        </NavLink>
         <NavLink to="/settings" className={link}>
           <Icon>
             <Settings {...ICON} />
