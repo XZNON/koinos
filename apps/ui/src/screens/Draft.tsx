@@ -11,6 +11,7 @@ import { attribute } from '../lib/attribution.js';
 import { isController } from '../sends/controller.js';
 import { SendCard } from '../sends/SendCard.js';
 import { PageSubjectNote } from '../judgments/SubjectNote.js';
+import { InfoTip } from '../help/index.js';
 import { Avatar, Button, Field, Input, Panel, Textarea } from '../ui/index.js';
 import { NotFound } from './NotFound.js';
 
@@ -59,7 +60,7 @@ function Editor({ artifact }: { artifact: ArtifactDto }) {
   };
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4 text-sm text-ink">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6 text-sm text-ink">
       <header className="flex flex-col gap-2">
         <Link
           className="inline-flex w-fit items-center gap-1 text-xs text-ink-muted transition-[color] duration-150 ease-out hover:text-ink-strong"
@@ -68,7 +69,14 @@ function Editor({ artifact }: { artifact: ArtifactDto }) {
           <ArrowLeft aria-hidden size={16} strokeWidth={1.5} absoluteStrokeWidth />
           Drafts
         </Link>
-        <h1 className="text-xl font-semibold text-ink-strong">{artifact.title}</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-semibold text-ink-strong">{artifact.title}</h1>
+          <InfoTip screen="this draft" topic="drafts">
+            A draft is a Markdown document with revisions; a save names the revision it is based on,
+            so nobody overwrites newer work. Nothing goes to Jira until a publisher approves the
+            exact revision on the send card.
+          </InfoTip>
+        </div>
         <p className="flex items-center gap-2 text-xs text-ink-muted" data-testid="draft-meta">
           <Avatar
             name={author.name}

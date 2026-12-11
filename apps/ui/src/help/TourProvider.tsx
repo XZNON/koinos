@@ -5,6 +5,7 @@ import { useHome } from '../api/places.js';
 import { Button, Card, cx } from '../ui/index.js';
 import './help.css';
 import { usePresence } from './presence.js';
+import { cardSide, type CardSide } from './tour-placement.js';
 import {
   stepPath,
   tourIdle,
@@ -60,11 +61,11 @@ export function TourProvider({ children }: { children: ReactNode }) {
 }
 
 /** Marks the step's `data-tour` element with `data-tour-active` (CSS outline) while the step shows. */
-function useTourTarget(target: string | undefined): boolean {
-  const [found, setFound] = useState(false);
+function useTourTarget(target: string | undefined): Element | null {
+  const [found, setFound] = useState<Element | null>(null);
   useEffect(() => {
     if (!target) {
-      setFound(false);
+      setFound(null);
       return;
     }
     let marked: Element | null = null;
@@ -77,7 +78,7 @@ function useTourTarget(target: string | undefined): boolean {
         el.setAttribute('data-tour-active', '');
         el.scrollIntoView?.({ block: 'nearest' });
       }
-      setFound(el !== null);
+      setFound(el);
     };
     apply();
     const observer = new MutationObserver(apply);
@@ -85,7 +86,7 @@ function useTourTarget(target: string | undefined): boolean {
     return () => {
       observer.disconnect();
       marked?.removeAttribute('data-tour-active');
-      setFound(false);
+      setFound(null);
     };
   }, [target]);
   return found;
@@ -124,15 +125,46 @@ function TourCard({ state, api }: { state: TourState; api: TourApi }) {
     if (`${now.pathname}${now.search}` !== path) void navigate(path);
   }, [state.active, step, firstRoomId, navigate]);
 
-  const found = useTourTarget(state.active ? step?.target : undefined);
+  const targetEl = useTourTarget(state.active ? step?.target : undefined);
+  const found = targetEl !== null;
+  const card = useRef<HTMLElement>(null);
+  const [side, setSide] = useState<CardSide>('right');
+  useEffect(() => {
+    if (!targetEl) {
+      setSide('right');
+      return;
+    }
+    const place = () => {
+      const r = targetEl.getBoundingClientRect();
+      setSide(
+        cardSide(
+          { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
+          { width: window.innerWidth, height: window.innerHeight },
+          card.current?.offsetHeight ?? 200,
+        ),
+      );
+    };
+    place();
+    window.addEventListener('resize', place);
+    document.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      document.removeEventListener('scroll', place, true);
+    };
+  }, [targetEl, state.index]);
 
   if (!mounted || !step) return null;
   const last = state.index >= tourSteps.length - 1 && state.active;
   return (
     <aside
+      ref={card}
       aria-label="Guided tour"
       data-state={leaving ? 'closed' : 'open'}
-      className={cx('fixed right-4 bottom-4 z-40 w-80 max-w-[calc(100vw-2rem)]', 'help-card')}
+      className={cx(
+        'fixed bottom-4 z-40 w-80 max-w-[calc(100vw-2rem)]',
+        side === 'right' ? 'right-4' : 'left-4',
+        'help-card',
+      )}
     >
       <Card className="p-4 shadow-raised">
         <p className="text-xs font-medium text-ink-muted">

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useRoomDetail, useRoomPresence } from '../api/places.js';
 import { avatarKind } from '../chat/avatar-kind.js';
+import { InfoTip } from '../help/index.js';
 import { attribute } from '../lib/attribution.js';
 import { Avatar, Badge, tabClass } from '../ui/index.js';
 import { ROOM_PANELS } from './panels/index.js';
@@ -70,10 +71,16 @@ export function RoomFrame({ roomId, children }: { roomId: string; children: Reac
               </h1>
               {kindBadge && <Badge>{kindBadge}</Badge>}
               {detail.data.myAccess === 'ask_only' && <Badge tone="warning">Ask only</Badge>}
+              <InfoTip screen="this room" topic="rooms">
+                A room is a multiplayer conversation with a room master agent that coordinates it.
+                Address an agent with @ to get an answer; a message that addresses nobody activates
+                none. The tabs open the room&apos;s tasks, drafts, decisions, releases, members and
+                audit trail.
+              </InfoTip>
             </div>
             <PresenceStack roomId={roomId} />
           </div>
-          <div role="tablist" className="mt-2 flex gap-1">
+          <div role="tablist" data-tour="room-tabs" className="mt-2 flex gap-1">
             {ROOM_PANELS.map((p) => {
               const on = active?.id === p.id;
               return (
@@ -99,12 +106,16 @@ export function RoomFrame({ roomId, children }: { roomId: string; children: Reac
             aria-label={active.title}
             className="flex w-96 shrink-0 flex-col overflow-hidden border-l border-line bg-app"
           >
-            <div
-              aria-hidden
-              className="flex items-center gap-2 border-b border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-strong"
-            >
-              <active.icon size={16} strokeWidth={2} absoluteStrokeWidth />
-              {active.title}
+            <div className="flex items-center gap-2 border-b border-line bg-surface px-4 py-1.5 text-sm font-semibold text-ink-strong">
+              <span aria-hidden className="flex items-center gap-2">
+                <active.icon size={16} strokeWidth={2} absoluteStrokeWidth />
+                {active.title}
+              </span>
+              {active.info && (
+                <InfoTip screen={active.info.screen} topic={active.info.topic}>
+                  {active.info.text}
+                </InfoTip>
+              )}
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
               <Panel roomId={roomId} />

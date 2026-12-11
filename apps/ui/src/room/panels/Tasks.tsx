@@ -15,7 +15,7 @@ export function Tasks({ roomId }: { roomId: string }) {
   const columns = boardColumns(board.data.items);
 
   return (
-    <div>
+    <div data-tour="task-board">
       {board.data.canCreate && (
         <NewTaskForm roomId={roomId} controlGeneration={board.data.controlGeneration} />
       )}

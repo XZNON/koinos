@@ -110,6 +110,7 @@ export function SendCard({ action, names }: { action: ActionDto; names?: Map<str
       role="region"
       aria-label="Send"
       data-testid="send-card"
+      data-tour="send-card"
       data-state={action.state}
       className="flex flex-col gap-3 text-sm"
     >

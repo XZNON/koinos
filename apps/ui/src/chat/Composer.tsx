@@ -123,11 +123,15 @@ export function Composer({ roomId }: { roomId: string }) {
           ))}
         </ul>
       )}
-      <div className="flex items-end gap-2 rounded-container border border-field-line bg-surface p-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
+      <div
+        data-tour="composer"
+        className="flex items-end gap-2 rounded-container border border-field-line bg-surface p-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent"
+      >
         <textarea
           ref={area}
           rows={1}
           aria-label="Message"
+          placeholder="Write to the room. Use @ to ask an agent."
           className="max-h-[200px] min-h-9 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-ink-strong outline-none placeholder:text-ink-muted"
           value={text}
           onChange={(e) => {
