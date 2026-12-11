@@ -81,6 +81,14 @@ describe('journey script', () => {
     expect(code(body(['no markers']))).toContain('koinos.reply');
   });
 
+  it('a plain reply is slow enough for its Queued and Answering chips to be seen between two polls', () => {
+    const step = journeyStep(body(['no markers']));
+    expect(step.kind === 'tool' ? step.delayMs : 0).toBeGreaterThanOrEqual(4000);
+    // The scripted steps (ask, draft, report) are not slowed.
+    const ask = journeyStep(body([`j-ask=${ROOM}`]));
+    expect(ask.kind === 'tool' ? ask.delayMs : undefined).toBeUndefined();
+  });
+
   it('markers never appear in the demo seed', () => {
     const dir = join(dirname(fileURLToPath(import.meta.url)), '../../../../config/demo');
     for (const f of readdirSync(dir)) {

@@ -97,6 +97,8 @@ createServer((req, res) => {
       res.write(chunk({ content: 'Working on it. ' }));
       return;
     }
+    const delayMs = scripted && 'delayMs' in scripted ? Number(scripted.delayMs) : 0;
+    if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
     const step = scripted ?? next?.step ?? { kind: 'text' as const, text: 'Here is the answer.' };
     if (step.kind === 'tool') {
       if ('say' in step && step.say) res.write(chunk({ content: step.say }));

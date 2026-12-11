@@ -43,11 +43,24 @@ test.afterAll(async () => {
   await page.close();
 });
 
-// Every full page load costs about a dozen requests, and one person (with the personas they act as) is limited
-// to 300 a minute: the script paces itself like a person would.
+// Every full page load costs about a dozen requests plus the polling that follows, and one person (with the
+// personas they act as) is limited to 300 a minute: the script paces itself like a person would, at most
+// LOADS_PER_MINUTE full page loads in any minute (a persona switch refetches too, so it counts as one).
+const LOADS_PER_MINUTE = 10;
+const loads: number[] = [];
+const pace = async (): Promise<void> => {
+  const now = Date.now();
+  while (loads.length > 0 && now - (loads[0] ?? 0) > 60_000) loads.shift();
+  if (loads.length >= LOADS_PER_MINUTE) {
+    await page.waitForTimeout(60_000 - (now - (loads[0] ?? now)) + 250);
+    return pace();
+  }
+  loads.push(Date.now());
+};
 const go = async (url: string): Promise<void> => {
+  await pace();
   await page.goto(url);
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(2000);
 };
 
 /**
@@ -84,7 +97,8 @@ const asPersona = async (label: string): Promise<void> => {
   if (label === ME) await expect(page.getByTestId('amber-bar')).toHaveCount(0);
   else await expect(page.getByTestId('amber-bar')).toBeVisible();
   // Pace the script: a switch refetches every screen, and one person is limited to 300 requests a minute.
-  await page.waitForTimeout(2000);
+  await pace();
+  await page.waitForTimeout(1000);
 };
 
 const say = async (text: string): Promise<void> => {
