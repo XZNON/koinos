@@ -13,17 +13,23 @@
  * - `[fake:j-qa]` (in the verify task): `report` outcome fail with a finding.
  * - `[fake:j-work]` (in a work task): `report` outcome pass.
  * - `[fake:j-draft=<artifact id>]` (a message to the room master): `save_draft` revision 2, then `reply`.
+ * - `[fake:j-redraft=<artifact id>:<base rev>]` (a message to the room master, step 8): `save_draft` on that
+ *   base revision, then `reply`. It outranks `j-draft`, which the context still carries.
+ * - `[fake:j-hang]` (in a verify task, step 9): `checkpoint` with a progress text (kept as the late result
+ *   when the attempt is stopped), then stall. A restart direction with `[fake:j-qa]` reports instead.
  * - None: `reply` with a short text (a plain mention).
  */
 import { findExecute, type ChatBody, type ChatMessage } from './g7.js';
 
 export type JourneyStep =
-  | { kind: 'tool'; name: string; args: Record<string, string>; delayMs?: number }
-  | { kind: 'text'; text: string };
+  | { kind: 'tool'; name: string; args: Record<string, string>; say?: string; delayMs?: number }
+  | { kind: 'text'; text: string }
+  | { kind: 'stall' };
 
-export type JourneyMode = 'ask' | 'answer' | 'verify' | 'qa' | 'work' | 'draft' | 'none';
+export type JourneyMode =
+  'ask' | 'answer' | 'verify' | 'qa' | 'work' | 'draft' | 'redraft' | 'hang' | 'none';
 
-const GET = `const r = await tools.koinos.get({ ref: 'context' }); const s = JSON.stringify(r); const found = []; for (const k of ['draft', 'verify', 'ask']) { const all = [...s.matchAll(new RegExp('\\\\[fake:j-' + k + '=([^\\\\]]*)\\\\]', 'g'))]; if (all.length) { found.push('j-' + k + '=' + all[all.length - 1][1]); break; } } for (const k of ['answer', 'qa', 'work']) if (s.includes('[fake:j-' + k + ']')) found.push('j-' + k); return found.join(' ') || 'no markers';`;
+const GET = `const r = await tools.koinos.get({ ref: 'context' }); const s = JSON.stringify(r); const found = []; for (const k of ['redraft', 'draft', 'verify', 'ask']) { const all = [...s.matchAll(new RegExp('\\\\[fake:j-' + k + '=([^\\\\]]*)\\\\]', 'g'))]; if (all.length) { found.push('j-' + k + '=' + all[all.length - 1][1]); break; } } for (const k of ['answer', 'qa', 'work', 'hang']) if (s.includes('[fake:j-' + k + ']')) found.push('j-' + k); return found.join(' ') || 'no markers';`;
 const REPLY = (body: string): string =>
   `const r = await tools.koinos.reply({ body: ${JSON.stringify(body)} }); return JSON.stringify(r);`;
 const DENIED_GET = (roomId: string): string =>
@@ -37,6 +43,9 @@ const QA = `const r = await tools.koinos.report({ summary: 'The submit button is
 const WORK = `const r = await tools.koinos.report({ summary: 'Done as described.', outcome: 'pass', evidence_refs: [], cited_decision_revision_ids: [] }); return JSON.stringify(r);`;
 const DRAFT = (artifactId: string): string =>
   `const r = await tools.koinos.save_draft({ artifact_id: '${artifactId}', base_rev_no: 1, body: 'Checkout retries failed payment calls at most 3 times, conflicting with the plan.', based_on_decision_revision_ids: [], cites_publication_ids: [] }); return JSON.stringify(r);`;
+const REDRAFT = (artifactId: string, baseRev: string): string =>
+  `const r = await tools.koinos.save_draft({ artifact_id: '${artifactId}', base_rev_no: ${Number(baseRev)}, body: 'Checkout retries failed payment calls at most 5 times, as the approved plan says.', based_on_decision_revision_ids: [], cites_publication_ids: [] }); return JSON.stringify(r);`;
+const CHECKPOINT = `const r = await tools.koinos.checkpoint({ completed_steps: ['read the brief'], next_step: 'verify the form', open_questions: [], evidence_refs: [] }); return JSON.stringify(r);`;
 
 const PLAIN_REPLY_DELAY_MS = 4000;
 
@@ -46,10 +55,10 @@ const text = (m: ChatMessage): string =>
 /** The marker result of step 0 and the mode and argument it names. */
 export function parseMarkers(result: string): { mode: JourneyMode; arg: string } {
   // A task's own marker (answer, qa, work) wins over the room master ones, which a task cannot carry.
-  for (const k of ['answer', 'qa', 'work'] as const) {
+  for (const k of ['answer', 'qa', 'work', 'hang'] as const) {
     if (new RegExp(`(^|\\s)j-${k}(\\s|$)`).test(result)) return { mode: k, arg: '' };
   }
-  const m = /(?:^|\s)j-(ask|verify|draft)=([^\s"]*)/.exec(result);
+  const m = /(?:^|\s)j-(ask|verify|draft|redraft)=([^\s"]*)/.exec(result);
   if (m?.[1]) return { mode: m[1] as JourneyMode, arg: m[2] ?? '' };
   return { mode: 'none', arg: '' };
 }
@@ -73,13 +82,23 @@ export function journeyStep(body: ChatBody): JourneyStep {
     const [agentId = '', taskId = ''] = arg.split(':');
     seq.push(DELEGATE(agentId, taskId), REPLY('I asked the QA agent to verify build 42.'));
   } else if (mode === 'draft') seq.push(DRAFT(arg), REPLY('I revised the draft.'));
+  else if (mode === 'redraft') {
+    const [artifactId = '', baseRev = '1'] = arg.split(':');
+    seq.push(REDRAFT(artifactId, baseRev), REPLY('I revised the draft again.'));
+  } else if (mode === 'hang') seq.push(CHECKPOINT, 'stall');
   else if (mode === 'answer') seq.push(ANSWER);
   else if (mode === 'qa') seq.push(QA);
   else if (mode === 'work') seq.push(WORK);
   else seq.push(REPLY('Answer from the journey model.'));
   const next = seq[results.length - 1];
+  if (next === 'stall') return { kind: 'stall' };
   // A plain mention answers after a few seconds, so its Queued and Answering chips outlive one feed poll.
   if (mode === 'none' && next)
     return { ...call(next), delayMs: PLAIN_REPLY_DELAY_MS } as JourneyStep;
+  if (next === CHECKPOINT) {
+    // Text before the tool call is kept as the late result when the attempt is stopped afterwards.
+    const step = call(next);
+    return step.kind === 'tool' ? { ...step, say: 'Progress: still checking the form.' } : step;
+  }
   return next ? call(next) : { kind: 'text', text: 'Done.' };
 }

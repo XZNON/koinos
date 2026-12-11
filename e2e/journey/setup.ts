@@ -85,6 +85,9 @@ export async function forgeCall(
   return { status: res.status, body: text ? (JSON.parse(text) as unknown) : null };
 }
 
+/** A fresh command key for one intended command (a version 7 shaped UUID, as the API validates). */
+export const commandKey = (): string => `01900000-0000-7000-8000-${crypto.randomUUID().slice(-12)}`;
+
 /** `POST /account-links` as the Forge person; returns the standalone link to open in a browser. */
 export async function accountLink(
   webUrl: string,
@@ -93,7 +96,7 @@ export async function accountLink(
   accountId: string,
 ): Promise<string> {
   const res = await forgeCall(webUrl, forgeUrl, site, accountId, 'POST', '/account-links', {
-    commandKey: `01900000-0000-7000-8000-${crypto.randomUUID().slice(-12)}`,
+    commandKey: commandKey(),
   });
   if (res.status !== 201) throw new Error(`account-links answered ${res.status}`);
   return (res.body as { url: string }).url;

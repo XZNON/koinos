@@ -1,12 +1,23 @@
 import { execSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
-import { accountLink, control, install, journeyEnv, type Site } from './journey/setup.js';
+import {
+  accountLink,
+  commandKey,
+  control,
+  forgeCall,
+  install,
+  journeyEnv,
+  type Site,
+} from './journey/setup.js';
 
 /**
- * The demo journey of 10 section 8, steps 1 to 7, on the production images behind Caddy, with the real
+ * The demo journey of 10 section 8, steps 1 to 14, on the production images behind Caddy, with the real
  * OpenCode in the worker container and the fake provider in `MODE=journey` (the scripted model: the
  * test double, never a recorded provider output). Run by the CI `stack` job on every PR and on main;
- * it never skips. Steps 8 to 14 are S14c.
+ * it never skips. Step 14's real 10-minute lease wait runs only when KOINOS_JOURNEY_LEASE_WAIT=1 (CI: pushes to
+ * main and manual runs, ruling 4 on #49); without it step 14 stops after the claim.
+ * Forge-only steps (12 and 13: confirm and check again) are made through testkit-minted FITs against the fake
+ * Jira (ruling 5): the person is Asha's linked Forge account, the same principal as her standalone session.
  *
  * What is seeded, and nothing else:
  *   - the fake Forge's Jira: the issue CKO-1 and the display name of Asha's Forge account;
@@ -152,11 +163,12 @@ const newTask = async (
   title: string,
   kind: 'work' | 'verify',
   assignee: string,
+  brief = 'Do the task',
 ): Promise<string> => {
   await go(`/rooms/${frontend}?panel=tasks`);
   const panel = page.getByRole('complementary', { name: 'Tasks' });
   await panel.getByLabel('Title').fill(title);
-  await panel.getByLabel('Brief').fill('Do the task');
+  await panel.getByLabel('Brief').fill(brief);
   await panel.getByLabel('Expected result').fill('A finding');
   await panel.getByLabel('Kind').selectOption(kind);
   const who = panel.getByLabel('Assignee');
@@ -257,6 +269,7 @@ test('4 ask: the Frontend master asks Backend, Ben releases, Frontend sees it; W
 
 let buildTask = '';
 let draftUrl = '';
+let artifactId = '';
 
 test('5 dependency: the verify child waits for Build 42; Ben completes it; the QA finding shows in Frontend', async () => {
   // The QA agent's id comes from the QA room's member list (the model never invents ids).
@@ -299,6 +312,7 @@ test('6 hold: the agent revises the draft; Ben places an editing hold; the card 
   await expect(page.getByRole('heading', { name: 'Status update' })).toBeVisible();
   draftUrl = page.url();
   const artifact = /\/artifacts\/([0-9a-f-]{36})/.exec(draftUrl)?.[1] ?? '';
+  artifactId = artifact;
   await page.getByLabel('Jira issue').fill('CKO-1');
   await page.getByRole('button', { name: 'Propose send' }).click();
   await expect(page.getByTestId('send-card')).toContainText('Proposed');
@@ -338,3 +352,342 @@ test('7 decision: Ben approves the retry rule v2; the draft is Stale with a stal
     timeout: 60_000,
   });
 });
+
+/** The actions of the draft, as Asha's Forge account sees them (the FIT path of steps 12 and 13). */
+type ActionRow = { id: string; state: string; approval: { id: string } | null };
+const actionsOf = async (): Promise<ActionRow[]> => {
+  const res = await forgeCall(webUrl, forgeUrl, site, ASHA, 'GET', `/artifacts/${artifactId}`);
+  expect(res.status).toBe(200);
+  return (res.body as { actions: ActionRow[] }).actions;
+};
+type JiraComment = {
+  authorAccountId: string;
+  properties: Record<string, { actionId?: string } | undefined>;
+};
+const jiraComments = async (): Promise<JiraComment[]> => {
+  const res = await fetch(`${forgeUrl}/control/comments/CKO-1`);
+  // Only this run's person: a reused stack keeps earlier runs' comments.
+  return ((await res.json()) as JiraComment[]).filter((c) => c.authorAccountId === ASHA);
+};
+/** Confirm through Forge: a FIT for Asha's account and her Jira token (DN-4, DN-11). */
+const confirmViaForge = async (action: ActionRow): Promise<void> => {
+  const res = await forgeCall(
+    webUrl,
+    forgeUrl,
+    site,
+    ASHA,
+    'POST',
+    `/actions/${action.id}/confirm`,
+    {
+      commandKey: commandKey(),
+      approvalId: action.approval?.id,
+    },
+  );
+  expect(res.status).toBe(200);
+};
+const CASEY = 'Casey · Simulated';
+const BEN = 'Ben · Simulated';
+
+/** Picks a person by name in the offer dialog and returns nothing; the dialog is already open. */
+const chooseCasey = async (): Promise<void> => {
+  const offer = page.getByRole('dialog', { name: 'Offer control' });
+  const casey = await offer
+    .getByLabel('To')
+    .locator('option')
+    .filter({ hasText: 'Casey' })
+    .first()
+    .getAttribute('value');
+  await offer.getByLabel('To').selectOption(casey ?? '');
+};
+
+test('8 control: Asha lends control to Casey, who steers the agent to a revision on v2; the stale hold clears; Casey returns', async () => {
+  await go(`/rooms/${frontend}`);
+  await page.getByRole('button', { name: 'Offer control…' }).click();
+  await chooseCasey();
+  await page
+    .getByRole('dialog', { name: 'Offer control' })
+    .getByRole('button', { name: 'Offer control', exact: true })
+    .click();
+  await expect(page.getByTestId('control-bar-text')).toContainText('Offered to Casey');
+
+  await asPersona(CASEY);
+  await go('/home');
+  await page.getByRole('link', { name: /Control lease/ }).click();
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await expect(page.getByTestId('handoff-state')).toHaveText('Active');
+  await go(`/rooms/${frontend}`);
+  await expect(page.getByTestId('control-bar-text')).toContainText('You have control until');
+  await say(`@Frontend master revise the draft again [fake:j-redraft=${artifactId}:2]`);
+  await go(draftUrl);
+  await expect(
+    page.getByText(
+      'Checkout retries failed payment calls at most 5 times, as the approved plan says.',
+    ),
+  ).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByTestId('stale-badge')).toHaveCount(0);
+  await expect(page.getByTestId('hold-row').filter({ hasText: /stale/i })).toHaveCount(0);
+
+  await go(`/rooms/${frontend}`);
+  await page.getByRole('button', { name: 'Return' }).click();
+  await asPersona(ME);
+  await go(`/rooms/${frontend}`);
+  await expect(page.getByTestId('control-bar-text')).toHaveText('You lead');
+});
+
+test('9 attempts: Stop is confirmed, Restart carries the checkpoint, the stopped attempt keeps a late result as evidence only', async () => {
+  const task = await newTask(
+    `Verify login ${run}`,
+    'verify',
+    'QA agent (Agent)',
+    'Check the login form [fake:j-hang]',
+  );
+  expect(task).not.toBe('');
+  const attempt1 = page.getByTestId('attempt-row').filter({ hasText: 'Attempt 1' });
+  try {
+    await expect(attempt1.getByTestId('attempt-state')).toHaveText('Running', { timeout: 120_000 });
+    await expect(attempt1.getByText('Next: verify the form')).toBeVisible({ timeout: 120_000 });
+  } catch (err) {
+    await dumpEvidence(task);
+    throw err;
+  }
+  await attempt1.getByRole('button', { name: 'Stop' }).click();
+  await expect(attempt1.getByTestId('attempt-state')).toHaveText('Stopped (confirmed)', {
+    timeout: 90_000,
+  });
+  await expect(attempt1.getByTestId('late-result').locator('summary')).toHaveText(
+    'Late result from attempt 1 · evidence only',
+  );
+  const banner = page.getByTestId('recovering-banner');
+  await expect(banner).toContainText('Attempt 1 stopped · waiting for a restart');
+  await banner
+    .getByLabel('Direction for the next attempt (optional)')
+    .fill('[fake:j-qa] go on from the checkpoint');
+  await banner.getByRole('button', { name: 'Restart', exact: true }).click();
+  const attempt2 = page.getByTestId('attempt-row').filter({ hasText: 'Attempt 2' });
+  await expect(attempt2).toContainText('Restarted by a person after attempt 1 stopped', {
+    timeout: 120_000,
+  });
+  await expect(attempt2.getByText('Next: verify the form')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Result' })).toContainText(
+    'The submit button is hidden on mobile.',
+    { timeout: 120_000 },
+  );
+  // The late result stays evidence of attempt 1; it is not the task's result.
+  await expect(attempt1.getByTestId('late-result')).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Result' })).not.toContainText('still checking');
+});
+
+test('10 holds: Casey clears the editing hold as backup with a reason; Ben grants the clearance', async () => {
+  await asPersona(CASEY);
+  await go(draftUrl);
+  const editing = page.getByTestId('hold-row').filter({ hasText: 'Paused by Ben' });
+  await editing.getByRole('button', { name: 'Clear as backup…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Clear as backup…' });
+  await expect(dialog.getByRole('button', { name: 'Submit' })).toBeDisabled();
+  await dialog.getByLabel('Reason').fill('Ben is out today; I reviewed the text');
+  await dialog.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByTestId('hold-row').filter({ hasText: 'Paused by Ben' })).toHaveCount(0);
+
+  await asPersona(BEN);
+  await go(draftUrl);
+  const clearance = page.getByTestId('hold-row').filter({ hasText: 'Guest clearance needed' });
+  await clearance.getByRole('button', { name: 'Grant clearance' }).click();
+  await expect(page.getByTestId('hold-row')).toHaveCount(0);
+  await asPersona(ME);
+});
+
+test('11 transfer: Asha approves, hands the room to Casey, and the approval is retired', async () => {
+  await go(draftUrl);
+  const card = page.getByTestId('send-card');
+  await card.getByRole('button', { name: 'Approve' }).click();
+  await expect(card).toContainText('Approved by');
+
+  await go(`/rooms/${frontend}`);
+  await page.getByRole('button', { name: 'Offer control…' }).click();
+  await page.getByLabel(/Hand over leadership/).check();
+  await chooseCasey();
+  await page.getByRole('button', { name: 'Offer transfer' }).click();
+  await asPersona(CASEY);
+  await go('/home');
+  await page.getByRole('link', { name: /Transfer/ }).click();
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await expect(page.getByTestId('handoff-state')).toHaveText('Accepted');
+  await asPersona(ME);
+  await go(draftUrl);
+  await expect(page.getByTestId('send-card')).toContainText(
+    'Approval retired · transfer · needs fresh approval',
+  );
+});
+
+test('12 confirm: Asha approves again and confirms through Forge; Jira holds one comment by her with the koinos.action property', async () => {
+  await go(draftUrl);
+  const card = page.getByTestId('send-card');
+  await card.getByRole('button', { name: 'Approve' }).click();
+  await expect(card).toContainText('Approved by');
+  // The standalone UI cannot confirm (DN-4); the Forge confirm is a FIT call with Asha's Jira token.
+  await expect(card.getByRole('button', { name: 'Confirm in Jira' })).toBeVisible();
+  const [action] = (await actionsOf()).filter((a) => a.state === 'proposed');
+  expect(action?.approval?.id).toBeTruthy();
+  await confirmViaForge(action!);
+  await go(draftUrl);
+  await expect(page.getByTestId('send-status')).toContainText('Posted to CKO-1', {
+    timeout: 60_000,
+  });
+  const comments = await jiraComments();
+  expect(comments).toHaveLength(1);
+  expect(comments[0]?.authorAccountId).toBe(ASHA);
+  expect(comments[0]?.properties['koinos.action']?.actionId).toBe(action!.id);
+});
+
+/** Casey (persona) offers the room's leadership to Asha, who accepts it as herself. */
+const transferBackToAsha = async (): Promise<void> => {
+  await asPersona(CASEY);
+  await go(`/rooms/${frontend}`);
+  await page.getByRole('button', { name: 'Offer control…' }).click();
+  await page.getByLabel(/Hand over leadership/).check();
+  const back = page.getByRole('dialog', { name: 'Offer control' });
+  const asha = await back
+    .getByLabel('To')
+    .locator('option')
+    .filter({ hasText: `Asha ${run}` })
+    .first()
+    .getAttribute('value');
+  await back.getByLabel('To').selectOption(asha ?? '');
+  await page.getByRole('button', { name: 'Offer transfer' }).click();
+  await asPersona(ME);
+  await go('/home');
+  await page.getByRole('link', { name: /Transfer/ }).click();
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await expect(page.getByTestId('handoff-state')).toHaveText('Accepted');
+};
+
+test('13 unknown outcome: the dropped Jira reply shows the P0 bar; Check again resolves it; Jira still holds one comment per send', async () => {
+  await go('/admin?tab=demo');
+  await page.getByRole('button', { name: 'Drop the next Jira reply' }).click();
+  await expect(page.getByRole('button', { name: 'Armed' })).toBeVisible();
+
+  // 10 section 8 step 13: Casey has led Frontend since step 11, so the session goes back to Asha, who writes the draft.
+  await transferBackToAsha();
+  await go(`/rooms/${frontend}?panel=drafts`);
+  await page.getByLabel('Draft title').fill('Second update');
+  await page.getByLabel('Draft text').fill('Checkout retries are now at most 5.');
+  await page.getByRole('button', { name: 'Create draft' }).click();
+  await expect(page.getByRole('heading', { name: 'Second update' })).toBeVisible();
+  artifactId = /\/artifacts\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
+  const second = page.url();
+  await page.getByLabel('Jira issue').fill('CKO-1');
+  await page.getByRole('button', { name: 'Propose send' }).click();
+  await expect(page.getByTestId('send-card')).toContainText('Proposed');
+  const card = page.getByTestId('send-card');
+  await card.getByRole('button', { name: 'Approve' }).click();
+  await expect(card).toContainText('Approved by');
+  const [action] = (await actionsOf()).filter((a) => a.state === 'proposed');
+  await confirmViaForge(action!);
+
+  await go('/home');
+  const bar = page.getByTestId('p0-bar');
+  await expect(bar).toContainText('could not confirm', { timeout: 30_000 });
+  await expect(bar).toContainText('Nothing will be sent again automatically');
+  await expect(bar.getByText('Check in Jira')).toBeVisible();
+  // The comment was made before the reply was dropped: Jira holds it once, and nothing is resent.
+  expect(await jiraComments()).toHaveLength(2);
+
+  const checked = await forgeCall(
+    webUrl,
+    forgeUrl,
+    site,
+    ASHA,
+    'POST',
+    `/actions/${action!.id}/check-again`,
+    { commandKey: commandKey() },
+  );
+  // 06: Check again answers 202, and the synchronous reconcile has already resolved the send (not the later job).
+  expect(checked.status).toBe(202);
+  expect((checked.body as { state?: string }).state).toBe('posted');
+  await expect(page.getByTestId('p0-bar')).toContainText('Resolved', { timeout: 30_000 });
+  await go(second);
+  await expect(page.getByTestId('send-status')).toContainText('Posted to CKO-1');
+  const comments = await jiraComments();
+  expect(comments).toHaveLength(2);
+  expect(
+    comments.filter((c) => c.properties['koinos.action']?.actionId === action!.id),
+  ).toHaveLength(1);
+});
+
+const leaseWait = process.env.KOINOS_JOURNEY_LEASE_WAIT === '1';
+let patTask = '';
+let leaseEnds = 0;
+
+test('14 own agent: a personal access token claims a task under a lease', async () => {
+  await go('/settings');
+  await page.getByLabel('Token name').fill('laptop');
+  await page.getByLabel('Agent name').fill('Claude Code');
+  await page.getByRole('button', { name: 'Create token' }).click();
+  await expect(page.getByText('It is shown only once.')).toBeVisible();
+  const patToken = ((await page.locator('code').first().textContent()) ?? '').trim();
+  expect(patToken).toMatch(/^kp_/);
+  await page.getByRole('button', { name: 'I have copied it' }).click();
+
+  // Asha leads Frontend again since step 13, so the task she creates is hers to hand to the token (D23).
+  await go(`/rooms/${frontend}?panel=tasks`);
+  const panel = page.getByRole('complementary', { name: 'Tasks' });
+  const title = `Fix the footer ${run}`;
+  await panel.getByLabel('Title').fill(title);
+  await panel.getByLabel('Brief').fill('The footer overlaps the cookie banner [fake:j-work]');
+  await panel.getByLabel('Expected result').fill('A fixed footer');
+  await panel.getByRole('button', { name: 'Create task' }).click();
+  await panel.getByRole('link', { name: title }).click();
+  await expect(page.getByTestId('task-status')).toContainText('Unassigned');
+  patTask = /\/tasks\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
+  expect(patTask).not.toBe('');
+
+  const res = await fetch(`${webUrl}/mcp`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      authorization: `Bearer ${patToken}`,
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'claim_task', arguments: { command_key: commandKey(), task_id: patTask } },
+    }),
+  });
+  expect(res.status).toBe(200);
+  const claimText = await res.text();
+  const claimed = JSON.parse(claimText) as {
+    result?: { structuredContent?: { attempt_no?: number; lease_expires_at?: string } };
+  };
+  expect(claimed.result?.structuredContent?.attempt_no, claimText.slice(0, 600)).toBe(1);
+  leaseEnds =
+    Date.parse(claimed.result?.structuredContent?.lease_expires_at ?? '') || Date.now() + 600_000;
+  await page.reload();
+  await expect(page.getByTestId('attempt-row').first()).toContainText(
+    `Claimed by Claude Code for Asha ${run}`,
+  );
+  await expect(page.getByTestId('attempt-row').first()).toContainText('lease ends in');
+});
+
+// The real wait of ruling 4: no knob in production code (DN-7, #46 ruling 13). Only on main pushes and manual runs.
+if (leaseWait) {
+  test('14 lease: when the lease lapses the page says so and the task can go to another agent', async () => {
+    test.setTimeout(1_200_000);
+    await page.waitForTimeout(Math.max(0, leaseEnds - Date.now()) + 15_000);
+    await go(`/tasks/${patTask}`);
+    await expect(page.getByTestId('attempt-row').first()).toContainText('Lease expired', {
+      timeout: 300_000,
+    });
+    const assign = page.getByRole('form', { name: 'Assign' });
+    const agent = await assign
+      .getByLabel('Assignee')
+      .locator('option')
+      .filter({ hasText: 'Frontend specialist' })
+      .first()
+      .getAttribute('value');
+    await assign.getByLabel('Assignee').selectOption(agent ?? '');
+    await assign.getByRole('button', { name: 'Assign' }).click();
+    await expect(page.getByTestId('task-status')).toContainText('Done', { timeout: 150_000 });
+  });
+}

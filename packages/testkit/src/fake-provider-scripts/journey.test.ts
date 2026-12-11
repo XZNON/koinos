@@ -19,7 +19,7 @@ const AGENT = '01900000-0000-7000-8000-0000000000a1';
 const TASK = '01900000-0000-7000-8000-0000000000c1';
 const code = (b: ReturnType<typeof body>): string => {
   const s = journeyStep(b);
-  return s.kind === 'tool' ? Object.values(s.args)[0]! : s.text;
+  return s.kind === 'tool' ? Object.values(s.args)[0]! : s.kind === 'text' ? s.text : 'stall';
 };
 
 describe('journey script', () => {
@@ -65,6 +65,39 @@ describe('journey script', () => {
     expect(code(body([m, '{}']))).toContain('koinos.reply');
   });
 
+  it('redraft: save_draft on the named base revision, then reply; it outranks an earlier draft marker', () => {
+    const m = 'j-redraft=01900000-0000-7000-8000-0000000000d1:2';
+    const c = code(body([m]));
+    expect(c).toContain('koinos.save_draft');
+    expect(c).toContain("artifact_id: '01900000-0000-7000-8000-0000000000d1'");
+    expect(c).toContain('base_rev_no: 2');
+    expect(c).not.toContain('propose_send');
+    expect(code(body([m, '{}']))).toContain('koinos.reply');
+    expect(parseMarkers(m)).toEqual({
+      mode: 'redraft',
+      arg: '01900000-0000-7000-8000-0000000000d1:2',
+    });
+    const first = journeyStep(body([]));
+    const src = first.kind === 'tool' ? Object.values(first.args)[0]! : '';
+    expect(src.indexOf("'redraft'")).toBeGreaterThan(-1);
+    expect(src.indexOf("'redraft'")).toBeLessThan(src.indexOf("'draft'"));
+  });
+
+  it('hang: a checkpoint with a progress text (the late result), then the model stalls; no report', () => {
+    const first = journeyStep(body(['j-hang']));
+    expect(first.kind).toBe('tool');
+    expect(first.kind === 'tool' ? Object.values(first.args)[0] : '').toContain(
+      'koinos.checkpoint',
+    );
+    expect(first.kind === 'tool' ? first.say : '').toContain('still checking');
+    expect(journeyStep(body(['j-hang', '{}']))).toEqual({ kind: 'stall' });
+  });
+
+  it('a restart direction with the qa marker reports, even though the brief still carries the hang marker', () => {
+    expect(parseMarkers('j-qa j-hang')).toEqual({ mode: 'qa', arg: '' });
+    expect(code(body(['j-qa j-hang']))).toContain("outcome: 'fail'");
+  });
+
   it('the start race repeats the step instead of advancing', () => {
     const m = `j-ask=${ROOM}`;
     expect(code(body([m, 'Unknown tool: koinos']))).toBe(code(body([m])));
@@ -73,7 +106,7 @@ describe('journey script', () => {
   it('the context read prefers the latest journey step (draft, then verify, then ask), whatever the message order', () => {
     const first = journeyStep(body([]));
     const src = first.kind === 'tool' ? Object.values(first.args)[0]! : '';
-    expect(src).toContain("['draft', 'verify', 'ask']");
+    expect(src).toContain("['redraft', 'draft', 'verify', 'ask']");
     expect(src).toContain('break;');
   });
 
