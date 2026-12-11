@@ -7,11 +7,22 @@ import type { RunAuth } from '../runs/token.js';
 import { endAttemptCompleted } from './attempt-end.js';
 import { escalateLimit } from './escalate.js';
 import type { TaskRow } from './guard.js';
+import {
+  ATTEMPT_ONLY_TOOLS,
+  assertHelperAllowed,
+  attachHelper,
+  createHelperPrincipal,
+  planHelper,
+} from './helpers.js';
 import { latestDefinition, offerTo, requireReader } from './lifecycle.js';
 import { childDepth, childGrant } from './rules.js';
 
 const LIVE_RUN = ['starting', 'running', 'paused_provider'];
-const ATTEMPT_ONLY = ['checkpoint', 'report', 'request_input'];
+const ATTEMPT_ONLY = ATTEMPT_ONLY_TOOLS;
+
+/** The attempt-only tools act on the child's own task, so a reply run (which lacks them) may pass them on. */
+const delegable = (grant: readonly string[]): string[] =>
+  grant.filter((tool) => !ATTEMPT_ONLY.includes(tool));
 
 interface LiveRun {
   state: string;
@@ -115,6 +126,14 @@ export async function bridgeDelegate(
         agentPrincipalId: auth.agentPrincipalId,
         realPrincipalId: auth.actingForPrincipalId,
         callerGrant: auth.toolGrant,
+        callerRoute: (
+          await tx
+            .selectFrom('agent_definition')
+            .select('model_route')
+            .where('id', '=', auth.agentDefinitionId)
+            .executeTakeFirstOrThrow()
+        ).model_route,
+        replyRequestId: run.reply_request_id,
         commandKey,
         input,
       });
@@ -133,6 +152,10 @@ export interface ChildContext {
   realPrincipalId: string;
   /** The caller's tool grant; the child's grant is requested ∩ this ∩ the assignee's (INV-07). */
   callerGrant: readonly string[];
+  /** The calling run's model route; a helper takes it (D24). Null for a PAT: the template's default. */
+  callerRoute: string | null;
+  /** The reply request of a reply-request run, the helper limit's counter when there is no parent task (INV-08). */
+  replyRequestId: string | null;
   commandKey: string;
   input: DelegateInput;
 }
@@ -161,7 +184,31 @@ export async function delegateChild(
     }
   }
   const roomId = c.roomId;
-  const assignee = await requireReader(tx, c.workspaceId, roomId, c.input.assignee_id, 'assignee');
+  const helper = c.input.helper;
+  if (helper) {
+    await assertHelperAllowed(db, tx, {
+      workspaceId: c.workspaceId,
+      roomId,
+      ownerId,
+      commandKey,
+      parentTaskId: parent?.id ?? null,
+      replyRequestId: c.replyRequestId,
+    });
+  } else if (!c.input.assignee_id) {
+    throw new KoinosError('validation_failed', 'Give exactly one of assignee_id and helper');
+  }
+  const plan = helper
+    ? planHelper({
+        kind: c.input.kind,
+        requested: c.input.tool_grant,
+        callerGrant: delegable(c.callerGrant),
+        callerRoute: c.callerRoute,
+      })
+    : undefined;
+  const helperId = helper ? await createHelperPrincipal(tx, c.workspaceId, helper) : undefined;
+  const assignee = helperId
+    ? { id: helperId, kind: 'agent' as const }
+    : await requireReader(tx, c.workspaceId, roomId, c.input.assignee_id ?? '', 'assignee');
   if (c.input.reviewer_id) {
     const reviewer = await requireReader(
       tx,
@@ -190,14 +237,11 @@ export async function delegateChild(
   }
   // INV-07: requested ∩ caller ∩ assignee. A person or an unsuitable agent adds no limit of its own.
   const definition =
-    assignee.kind === 'agent' ? await latestDefinition(tx, assignee.id) : undefined;
-  // The attempt-only tools act on the child's own task, so a reply run (which lacks them) may pass them on.
-  const delegable = (grant: readonly string[]): string[] =>
-    grant.filter((tool) => !ATTEMPT_ONLY.includes(tool));
+    assignee.kind === 'agent' && !plan ? await latestDefinition(tx, assignee.id) : undefined;
   const toolGrant = childGrant(
     c.input.tool_grant,
     delegable(c.callerGrant),
-    delegable(definition ? definition.tool_grant : c.callerGrant),
+    delegable(plan ? plan.toolGrant : definition ? definition.tool_grant : c.callerGrant),
   );
   const row = await tx
     .insertInto('task')
@@ -220,9 +264,20 @@ export async function delegateChild(
       reviewer_principal_id: c.input.reviewer_id ?? null,
       status: 'offered',
       tool_grant: toolGrant,
+      delegated_from_reply_request_id: c.replyRequestId,
     })
     .returningAll()
     .executeTakeFirstOrThrow();
+  if (helper && helperId && plan) {
+    await attachHelper(tx, {
+      workspaceId: c.workspaceId,
+      principalId: helperId,
+      task: row,
+      plan,
+      helper,
+      createdBy: c.agentPrincipalId,
+    });
+  }
   if (deps.length > 0) {
     await tx
       .insertInto('task_dependency')

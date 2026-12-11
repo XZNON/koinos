@@ -5,6 +5,32 @@ import { authorizeRoom } from '../authz/load.js';
 import { listRoomReaders } from '../authz/readers.js';
 import { KoinosError } from '../errors.js';
 
+/** The helpers among `ids` (scope `task`, D24): their creator's name and whether they are retired. */
+async function helperInfo(
+  db: Db,
+  workspaceId: string,
+  ids: readonly string[],
+): Promise<Map<string, NonNullable<PrincipalRef['helper']>>> {
+  const out = new Map<string, NonNullable<PrincipalRef['helper']>>();
+  if (ids.length === 0) return out;
+  const rows = await db
+    .selectFrom('agent_definition as d')
+    .leftJoin('principal as c', 'c.id', 'd.created_by')
+    .select(['d.principal_id', 'd.status', 'd.created_by', 'c.display_name as by_name'])
+    .where('d.workspace_id', '=', workspaceId)
+    .where('d.scope', '=', 'task')
+    .where('d.principal_id', 'in', [...ids])
+    .orderBy('d.version')
+    .execute();
+  for (const r of rows) {
+    out.set(r.principal_id, {
+      by: r.created_by && r.by_name ? { id: r.created_by, displayName: r.by_name } : null,
+      retired: r.status === 'retired',
+    });
+  }
+  return out;
+}
+
 /** Looks up the display shape of principals (for DTOs). Unknown IDs are omitted from the map. */
 export async function principalRefs(
   db: Db,
@@ -31,13 +57,20 @@ export async function principalRefs(
     .where('p.workspace_id', '=', workspaceId)
     .where('p.id', 'in', [...new Set(ids)])
     .execute();
+  const helpers = await helperInfo(
+    db,
+    workspaceId,
+    rows.filter((r) => r.kind === 'agent').map((r) => r.id),
+  );
   for (const r of rows) {
+    const helper = helpers.get(r.id);
     refs.set(r.id, {
       id: r.id,
       kind: PrincipalKind.parse(r.kind),
       displayName: r.display_name,
       simulated: r.simulated,
       actsFor: r.for_id && r.for_name ? { id: r.for_id, displayName: r.for_name } : null,
+      ...(helper ? { helper } : {}),
     });
   }
   return refs;

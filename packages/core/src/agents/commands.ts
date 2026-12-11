@@ -6,21 +6,19 @@ import type {
   UpdateAgentBody,
 } from '@koinos/contracts';
 import type { Db, Tx } from '@koinos/db';
-import { endRunInTx } from '../runs/end.js';
-import { emitReplyRequestEvent } from '../chat/reply-requests.js';
 import type { Actor } from '../authz/actor.js';
 import { authorizeHouse, authorizeRoom } from '../authz/load.js';
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
-import { appendEvent } from '../feed/append.js';
 import {
   createAgentFromTemplate,
   insertVersion,
+  placeOf,
   roleFieldsFromBody,
   templateByKey,
   validateRoleFields,
 } from '../runs/definitions.js';
-import { lockRooms } from '../sends/locks.js';
+import { emitAgentEvent, retireAgentInTx, type AgentEventKind } from './retire.js';
 import { buildAgentDtos, canManageAgent, getAgent, mayAddToRoom } from './read.js';
 
 export const CREATE_ROOM_AGENT_ROUTE_ID = 'POST /rooms/:id/agents';
@@ -32,31 +30,14 @@ export const RETIRE_AGENT_ROUTE_ID = 'POST /agents/:principalId/retire';
 const notFound = (): KoinosError => new KoinosError('not_found', 'Not found');
 const forbidden = (): KoinosError => new KoinosError('forbidden', 'Not allowed');
 
-type EventKind = 'agent.created' | 'agent.updated' | 'agent.rooms_changed' | 'agent.retired';
-
-async function emit(
+const emit = (
   tx: Tx,
   actor: Actor,
-  kind: EventKind,
+  kind: AgentEventKind,
   principalId: string,
   roomIds: readonly string[],
   payload: Record<string, unknown> = {},
-): Promise<void> {
-  const ids = [...new Set(roomIds)].sort();
-  await lockRooms(tx, ids);
-  for (const roomId of ids) {
-    await appendEvent(tx, {
-      workspaceId: actor.workspaceId,
-      roomId,
-      kind,
-      subjectKind: 'agent',
-      subjectId: principalId,
-      actorPrincipalId: actor.principalId,
-      realPrincipalId: actor.realPrincipalId,
-      payload: { principalId, ...payload },
-    });
-  }
-}
+): Promise<void> => emitAgentEvent(tx, actor, kind, principalId, roomIds, payload);
 
 async function loadRoom(db: Db | Tx, actor: Actor, roomId: string) {
   const room = await db
@@ -285,10 +266,7 @@ export function updateAgentCommand(
         toolGrant: next.toolGrant,
         systemPrompt: d.system_prompt,
         direction: body.duty ?? d.direction,
-        place:
-          d.scope === 'house' && d.house_id
-            ? { scope: 'house', houseId: d.house_id }
-            : { scope: 'room', roomId: d.room_id ?? '' },
+        place: placeOf(d),
         createdBy: d.created_by,
       });
       if (body.name !== undefined) {
@@ -414,60 +392,7 @@ export function retireAgentCommand(
           current: { state: 'assignee' },
         });
       }
-      // Run before reply request (04 Lock order).
-      const queued = await tx
-        .selectFrom('reply_request')
-        .select('id')
-        .where('agent_principal_id', '=', principalId)
-        .where('state', '=', 'queued')
-        .execute();
-      if (queued.length > 0) {
-        const runs = await tx
-          .selectFrom('run')
-          .select('id')
-          .where(
-            'reply_request_id',
-            'in',
-            queued.map((q) => q.id),
-          )
-          .where('state', '=', 'queued')
-          .orderBy('id')
-          .forUpdate()
-          .execute();
-        for (const r of runs) {
-          await endRunInTx(tx, { runId: r.id, outcome: 'failed', error: 'superseded' });
-        }
-      }
-      const rows = await tx
-        .selectFrom('room_member')
-        .select('room_id')
-        .where('principal_id', '=', principalId)
-        .execute();
-      const roomIds = rows.map((r) => r.room_id);
-      await lockRooms(tx, roomIds);
-      const cancelled = queued.length
-        ? await tx
-            .updateTable('reply_request')
-            .set({ state: 'cancelled' })
-            .where(
-              'id',
-              'in',
-              queued.map((q) => q.id),
-            )
-            .where('state', '=', 'queued')
-            .returningAll()
-            .execute()
-        : [];
-      for (const rr of cancelled) {
-        await emitReplyRequestEvent(tx, rr, actor.principalId, actor.realPrincipalId);
-      }
-      await tx.deleteFrom('room_member').where('principal_id', '=', principalId).execute();
-      await tx
-        .updateTable('agent_definition')
-        .set({ status: 'retired' })
-        .where('principal_id', '=', principalId)
-        .execute();
-      await emit(tx, actor, 'agent.retired', principalId, roomIds);
+      await retireAgentInTx(tx, actor, principalId);
       return { status: 200, body: await getAgent(tx, actor, principalId) };
     },
   );

@@ -302,6 +302,8 @@ export function patDelegate(
           agentPrincipalId: auth.agent.principalId,
           realPrincipalId: auth.agent.principalId,
           callerGrant: PAT_DELEGATE_GRANT,
+          callerRoute: null,
+          replyRequestId: null,
           commandKey: command_key,
           input: fields,
         });

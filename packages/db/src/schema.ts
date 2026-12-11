@@ -477,6 +477,7 @@ export interface Task {
   created_at: Generated<Timestamp>;
   created_by: string;
   current_attempt_no: Generated<number>;
+  delegated_from_reply_request_id: string | null;
   depth: Generated<number>;
   expected_result: string;
   id: Generated<string>;

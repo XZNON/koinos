@@ -24,6 +24,10 @@ export const PrincipalRef = z.object({
   displayName: z.string(),
   simulated: z.boolean(),
   actsFor: z.object({ id: Uuid, displayName: z.string() }).nullable(),
+  /** A helper (S16, D24): who created it and whether its task has ended; absent for every other principal. */
+  helper: z
+    .object({ by: z.object({ id: Uuid, displayName: z.string() }).nullable(), retired: z.boolean() })
+    .optional(),
 });
 export type PrincipalRef = z.infer<typeof PrincipalRef>;
 

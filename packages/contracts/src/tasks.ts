@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CommandKey, IsoTimestamp, PrincipalRef, Uuid } from './common.js';
 import { StaleBasisDto } from './decisions.js';
 import { HandoffDto } from './handoffs.js';
+import { HelperInput } from './mcp.js';
 import {
   AttemptExecutorKind,
   AttemptOutcome,
@@ -161,6 +162,8 @@ export const CreateTaskBody = z.object({
     .array(z.enum(['work', 'artifact_approval', 'external_receipt']))
     .default(['work']),
   assigneeId: Uuid.optional(),
+  /** S16 (D24): a new task-scoped helper instead of an assignee; a person writes only `name` and `duty`. */
+  helper: HelperInput.optional(),
   reviewerId: Uuid.optional(),
   team: Text(60).optional(),
   dependsOn: z.array(Uuid).max(20).default([]),

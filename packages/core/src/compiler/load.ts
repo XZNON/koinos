@@ -52,6 +52,16 @@ export async function loadSnapshot(
     .selectAll()
     .where('id', '=', run.agent_definition_id)
     .executeTakeFirstOrThrow();
+  const creator = definition.created_by
+    ? await tx
+        .selectFrom('principal')
+        .select('display_name')
+        .where('id', '=', definition.created_by)
+        .executeTakeFirst()
+    : undefined;
+  const dutyHeading = creator
+    ? `Duty (written by ${creator.display_name})`
+    : `Duty (from template ${definition.template_key})`;
   const actingFor = await tx
     .selectFrom('principal')
     .select(['id', 'display_name'])
@@ -286,6 +296,7 @@ export async function loadSnapshot(
         version: definition.version,
         systemPrompt: definition.system_prompt,
         direction: definition.direction,
+        dutyHeading,
       },
       actingFor: { id: actingFor.id, displayName: actingFor.display_name },
       readOnly: run.read_only,
