@@ -47,7 +47,7 @@ packages/
   connectors/ Connector contract implementation for Jira through Forge (send, reconcile, read)
   mcp/        Koinos MCP server: tool definitions mapped to core commands
   testkit/    Fixtures, fake Jira, fake provider, fake OpenCode, fake clock
-config/       models.yaml (routes), agents/*.yaml (agent definitions), demo/*.yaml (demo seed)
+config/       models.yaml (routes), agents/*.yaml (base templates, D24), demo/*.yaml (demo seed)
 ops/          compose.yaml, compose.dev.yaml, Caddyfile, Dockerfiles
 ```
 

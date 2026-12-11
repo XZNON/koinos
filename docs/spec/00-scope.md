@@ -23,17 +23,19 @@ V1 is a functional product: the whole MVP tier plus the Should items, no cut lin
 - **V1-14** Audit trail: the room's event history with actor and real principal. (UC-83)
 
 ### Agents and runs
-- **V1-15** Agent definitions (room master, specialist, personal) seeded from YAML, versioned; each run pins one version; pinned direction per agent. (D07, D10, D16)
+- **V1-15** Agent definitions (room master, specialist, personal) created from base templates in YAML (`room-master`, `worker`, `reviewer`, `personal`), versioned; each run pins one version; pinned duty per agent. Creating a room, private room or workroom creates its room master from `room-master`; personal agents stay automatic. (D07, D10, D16, D24)
 - **V1-16** Agent turns: a fresh OpenCode session per run, unmodified, with the Koinos MCP bridge as its only tool source and a per-run token. (Q-04, D07, N5)
 - **V1-17** Context compiler: direction, current decision heads, task brief and checkpoint, room history and released answers; a manifest per run; I-1 enforced at compilation. (D08, D10, N6)
 - **V1-18** Read-only turns for people who do not hold control. (N7, D03)
 - **V1-19** Model gateway: OpenAI-compatible proxy, routes by configuration (SubQ Savant 1.4 for turns, Snap 1.2 for judgments, OpenRouter second provider), per-run budget, daily ceilings per workspace and installation, kill switch, provider outage pauses runs. (D20, Q-10, N4)
 - **V1-20** Stop an agent: stop recorded first, abort plus token revocation is the confirmed stop. (Q-03, D18)
+- **V1-54** Agent roles made by people (S15): a room lead adds agents to the room, and a House admin adds House agents to rooms of the House, from the `worker` or `reviewer` template, with a name, a duty, a tool grant and accepted task kinds within the template's, a selectable model route and an optional team; an edit makes a new version; a role can be retired. (D24, D05, D10, DN-6)
+- **V1-55** Helpers (S16): `delegate`, or a person creating a task, names a new task-scoped helper `{name, duty}` instead of an existing assignee; code sets everything else; the helper is a member of the task's room only while the task is open; ≤ 3 open helper tasks per parent task or reply request. (D24, D12, D17, Q-06)
 
 ### Tasks, delegation and recovery
 - **V1-21** Native tasks with accountable owner, assignee, expected result, completion criteria, dependencies and status on a room task board; a person assignee reports the result directly. (D06, D16)
-- **V1-22** Assignment with deterministic suitability; an unsuitable assignment is queued for the owner or lead. (D05, D16)
-- **V1-23** Delegation human → team agent and agent → agent through `delegate`; depth ≤ 2; child authority ⊆ parent. (D05, D12, Q-06)
+- **V1-22** Assignment with deterministic suitability (the task kind is accepted, the agent has `direct` access to the task's room, the teams match when both name one); an unsuitable assignment is queued for the owner or lead. (D05, D16, D24)
+- **V1-23** Delegation human → agent and agent → agent through `delegate`, to an existing agent or a new helper (V1-55); depth ≤ 2; child authority ⊆ parent and ⊆ the assignee's base template. (D05, D12, Q-06, D24)
 - **V1-24** QA delegation: the room master delegates a `verify` task to a QA agent and receives its finding in the requesting room. (Should, Q-01, D16)
 - **V1-25** Ask: an agent asks another agent; the answer returns as a release; ≤ 3 asks per task, one open ask per pair, then escalation. (D02, Q-06)
 - **V1-26** Ask-only denial: a direct read of an ask-only room's content is denied without revealing it. (Should, Q-01, D02)
@@ -76,7 +78,7 @@ V1 is a functional product: the whole MVP tier plus the Should items, no cut lin
 
 ### Demo mode
 - **V1-49** Install-flagged demo mode: an admin switches between labelled personas; only the real account writes to Jira; never available outside a flagged workspace. (Q-09)
-- **V1-50** Demo seed: House, rooms, agents, personas, decisions and Jira link for the Codegeist journey. (Q-09, Q-16)
+- **V1-50** Demo seed: House, rooms, agents, personas, decisions and Jira link for the Codegeist journey. The Frontend, Backend and QA agents are agent roles in the seed data (template, name, team, duty), not YAML templates. (Q-09, Q-16, D24)
 
 ### Ops
 - **V1-51** One VM, Docker Compose `web`, `worker`, `postgres`, domain and TLS; local development through a tunnel. (Hosting)
@@ -112,4 +114,4 @@ Seeded House "Checkout" with Frontend, Backend (private) and QA rooms; Asha, Ben
 - RLS, opaque cursors, generic outbox, policy epochs, bitemporal decisions (Q-13).
 - Websockets, Forge Realtime, Yjs co-editing.
 - gVisor or microVM isolation; restore generations.
-- Editing agent definitions in the UI; email delivery of any kind; session forks.
+- Editing base templates in the UI; keeping a helper as a permanent agent role; a House role library; agent-proposed persistent roles; an advisory skills-fit judgment on assignments (D24); email delivery of any kind; session forks.

@@ -74,18 +74,33 @@ CREATE TABLE room (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT N
   UNIQUE (workspace_id, id), FOREIGN KEY (workspace_id, house_id) REFERENCES house (workspace_id, id),
   CHECK ((kind = 'home') = (house_id IS NULL)), CHECK ((kind = 'home') = (owner_principal_id IS NOT NULL)), CHECK ((kind = 'workroom') = (origin_task_id IS NOT NULL)));
 CREATE UNIQUE INDEX room_one_home_uq ON room (owner_principal_id) WHERE kind = 'home';
--- Explicit access and roles. A full-grant House member has 'direct' access to non-private rooms without a row.
+-- Explicit access and roles. A full-grant House member has 'direct' access to non-private rooms without a row. A personal agent has a row only in its owner's Home; a helper's only row is 'direct' with no roles, in its task's room, deleted when the task ends (INV-31).
 CREATE TABLE room_member (workspace_id uuid NOT NULL, room_id uuid NOT NULL, principal_id uuid NOT NULL,
   access text NOT NULL CHECK (access IN ('direct','ask_only')), roles text[] NOT NULL DEFAULT '{}', added_by uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (room_id, principal_id), FOREIGN KEY (workspace_id, room_id) REFERENCES room (workspace_id, id),
   FOREIGN KEY (workspace_id, principal_id) REFERENCES principal (workspace_id, id),
   CHECK (roles <@ ARRAY['publisher','editor','backup_reviewer','disclosure_owner','decision_authority','override_stale']));
--- Versioned agent definition seeded from YAML; a run pins one row. model_route names a gateway route, never a provider model.
+-- Versioned agent definition created from a base template (config/agents, D24); a run pins one row. model_route names a gateway route, never a provider model.
 CREATE TABLE agent_definition (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NULL, principal_id uuid NOT NULL,
   version int NOT NULL, kind text NOT NULL CHECK (kind IN ('room_master','specialist','personal')), team text,
   accepts text[] NOT NULL DEFAULT '{}', model_route text NOT NULL, tool_grant text[] NOT NULL, system_prompt text NOT NULL, direction text NOT NULL DEFAULT '',
   status text NOT NULL DEFAULT 'ready' CHECK (status IN ('ready','suspended','retired')), UNIQUE (principal_id, version),
   FOREIGN KEY (workspace_id, principal_id) REFERENCES principal (workspace_id, id));
+-- S15 (D24, additive migration). template_key: the base template ('room-master', 'worker', 'reviewer', 'personal'). scope: 'room' (room_id: the room
+-- whose lead manages it; a personal agent's Home; a room master's room), 'house' (house_id: its admins add it to rooms of that House) or 'task'
+-- (task_id: a helper, written from S16). direction holds the duty. created_by: the person who created it, or the calling agent of a helper; NULL
+-- only for template-bootstrapped agents (personal agents, automatic room masters); demo-seed roles name the workspace's system principal.
+-- Scope columns are copied unchanged to every version. Backfill: template_key from kind ('room_master' → 'room-master', 'personal' → 'personal',
+-- specialist of team 'qa' → 'reviewer', other specialists → 'worker'); a personal agent → 'room' (its owner's Home); a room master → 'room' (the
+-- room naming it); a specialist → 'house' (the House of its rooms); a row whose place cannot be derived is retired. Then template_key and scope
+-- are SET NOT NULL.
+ALTER TABLE agent_definition ADD COLUMN template_key text, ADD COLUMN scope text CHECK (scope IN ('room','house','task')),
+  ADD COLUMN room_id uuid, ADD COLUMN house_id uuid, ADD COLUMN task_id uuid REFERENCES task, ADD COLUMN created_by uuid,
+  ADD FOREIGN KEY (workspace_id, room_id) REFERENCES room (workspace_id, id), ADD FOREIGN KEY (workspace_id, house_id) REFERENCES house (workspace_id, id),
+  ADD FOREIGN KEY (workspace_id, created_by) REFERENCES principal (workspace_id, id),
+  ADD CONSTRAINT agent_definition_scope_ck CHECK (status = 'retired' OR ((scope = 'room') = (room_id IS NOT NULL)
+    AND (scope = 'house') = (house_id IS NOT NULL) AND (scope = 'task') = (task_id IS NOT NULL)));
+CREATE INDEX agent_definition_task_idx ON agent_definition (task_id) WHERE task_id IS NOT NULL;
 ```
 
 ## Conversation, feed and notifications
@@ -138,6 +153,8 @@ CREATE TABLE task (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT N
   CHECK (completion_requires <@ ARRAY['work','artifact_approval','external_receipt']),
   CONSTRAINT task_ask_link_ck CHECK ((kind = 'ask') = (num_nonnulls(asked_from_task_id, asked_from_reply_request_id) = 1)));
 CREATE UNIQUE INDEX task_one_open_ask_per_pair_uq ON task (created_by, assignee_principal_id) WHERE kind = 'ask' AND status NOT IN ('done','cancelled','failed');
+-- S16 (D24, additive migration): the reply request whose run delegated this task; the helper limit counts per parent task or per reply request (INV-08).
+ALTER TABLE task ADD COLUMN delegated_from_reply_request_id uuid REFERENCES reply_request;
 CREATE TABLE task_dependency (task_id uuid NOT NULL REFERENCES task, depends_on_task_id uuid NOT NULL REFERENCES task, PRIMARY KEY (task_id, depends_on_task_id), CHECK (task_id <> depends_on_task_id));
 -- Numbered try at a task (D18). An external executor holds a work lease (D23). At most one live attempt per task.
 CREATE TABLE attempt (task_id uuid NOT NULL REFERENCES task, attempt_no int NOT NULL CHECK (attempt_no >= 1),

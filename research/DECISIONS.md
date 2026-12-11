@@ -63,6 +63,12 @@ The second-pass decisions in [07 §9](architecture/07-REVIEW-ADRS-AND-DECISIONS.
 
 The build spec (Q-14) is approved. Its product decisions DN-1 to DN-18 are approved as recommended in [docs/spec/README.md](../docs/spec/README.md#build-decisions), "for now": revisit after V1 is built. DN-17 (a fresh one-shot OpenCode process per run): "let's see it working how we are, then we can revisit it later if it feels slow after the fact."
 
+## Agent model · December 11, 2026
+
+| ID | Decision |
+| --- | --- |
+| D24 | Agents work in two tiers, like other harnesses ([research](AGENT-MODEL.md), #84). **Roles:** people create agents from a few base templates (room master, worker, reviewer; the personal agent stays automatic), each with a name, a duty, a tool set within the template's, a model route from an allowlist and the task kinds it accepts. A room lead creates room agents and a House admin adds agents to rooms of the House; every room gets a room master; suitability no longer needs a fixed team. **Helpers:** `delegate` may ask for a task-scoped helper by name and duty; code creates it with grant ⊆ requested ∩ caller's ∩ template's and the caller's route, membership in the task's room only, retired with the task; at most 3 open helpers per task. The model writes only name and duty; code sets kind, tools, route, scope and membership. Agent-created helpers need no approval (they add no authority, D17) and are labelled with their creator. Schedule: roles (S15) before the feature freeze; helpers (S16) before it only if S15 merges by end of December 13, otherwise after Codegeist. Approved by the user, December 11, 2026 (option 1 on #84). |
+
 ## Working agreements from the walkthroughs
 
 | Topic | Direction to carry forward | Still to settle |

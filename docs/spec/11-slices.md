@@ -91,6 +91,16 @@ Each block: capabilities · INV first · owns · depends on · frozen by · acce
 - Depends on all other slices (the compose and backup parts may start on Dec 16). Frozen by 12.
 - Accept: deploy steps 1–8 of 12 §9 on the VM; `/gateway` returns 404 from outside; restore into a scratch compose and `restore-fixup` turns a `dispatching` action into `unknown`; the Playwright journey passes against the VM.
 
+**S15 · Agent roles (D24 B1, #91).** V1-15, V1-22, V1-50 (seed roles), V1-54. INV first: INV-31 (role, room-master and personal-agent parts), INV-07 (template term), INV-03 (the master's row in private rooms and workrooms).
+- Owns: the S15 migration of [04](04-data-model.md) (`agent_definition` columns and backfill); `config/agents/` (adds `worker.yaml` and `reviewer.yaml`, removes `frontend.yaml`, `backend.yaml` and `qa.yaml`); `selectable` in `config/models.yaml`; `core/runs/definitions.ts` (templates by `template_key`, the boot sync and room-master repair of [08](08-runtime.md) §9, role create, edit, set rooms and retire); master creation and the personal-agent guard in `createRoomCommand` and the room members commands; suitability in `core/tasks` (05 Task `accept`); `packages/contracts/src/agents.ts`; `/agent-templates`, `/rooms/:id/agents`, `/houses/:id/agents`, `/agents/*` and the `HouseDto` roster; `config/demo/checkout.yaml` and `core/demo/setup.ts` (Frontend, Backend and QA as seed roles that keep the display names "Frontend specialist", "Backend specialist" and "QA agent", `created_by` = the workspace's system principal); UI Agents list, Add agent, House roster with Add to rooms, agent card and unsuitable reasons ([10](10-ui.md) §4.3, §4.7).
+- Depends on S2, S5, S13 (merged). Frozen by 01 (Base template, Agent role, Duty, Suitability); 04 S15 migration; 05 Agent definition (S15 rows), Task `accept`; 06 §Agents, `POST /rooms`, room members; 08 §9; 10 §4.7. Layout follows the UI pass (#86–#90); whichever merges second rebases.
+- Accept: in a fresh standalone workspace a new room gets "<room name> master", which answers an @mention; the lead adds a Worker with a narrowed tool grant and it accepts a `work` task in the room; a grant beyond the template or a route that is not `selectable` → `validation_failed`; adding a personal agent to a shared room → `validation_failed`; an edit adds a version while a run started before it keeps the old one; Retire removes the agent from the room; a House admin adds a House agent to two rooms; demo setup seeds the three roles and journey step 2 still shows "Queued for <lead>"; boot after a `system_prompt` change adds one version per agent and keeps name, duty, route and team; the `pnpm test:e2e` journey passes.
+
+**S16 · Helpers (D24 B2, #92).** V1-23 (helper path), V1-55. INV first: INV-31 (helper parts), INV-08 (helper limit), INV-07 (helper grant).
+- Owns: the S16 migration of 04 (`task.delegated_from_reply_request_id`); the `helper` input of `delegate` in `packages/mcp` and `core/tasks`; `CreateTaskBody.helper`; helper retirement in the transactions that end or reassign a task; the helper limit and its escalation; the duty heading of compiler section 1 (08 §2); UI "New helper…" and the helper chip (10 §4.7).
+- Depends on S15. Starts only if S15 merged by end of Dec 13; otherwise after Codegeist. Nothing in S15 depends on it; without S16 the `task` scope stays unused. Frozen by 07 `delegate`; 05 Task (create with a helper, Helper end) and Agent definition (S16 rows); 06 `CreateTaskBody.helper`; 08 §2 section 1, §5 selectable routes; 10 §4.7 (S16 lines).
+- Accept: the room master delegates a `verify` task to a new helper "Checker"; its finding arrives in the requesting room labelled "Checker · helper by <room name> master"; the helper's card shows its duty under "Duty written by <room name> master"; after `done` the helper is gone from the Agents list and its definition is `retired`; a fourth open helper under one parent → `limit_exceeded` and a P1 to the owner; a person creates a task with "New helper…"; the helper's runs use the creator run's route.
+
 ## Parallel lanes and schedule
 
 At most three slices are open at once, one per lane; their owned paths are disjoint. A slice that misses its end date moves its lane one day; the freeze date does not move and Phase 4 absorbs the slip.
@@ -105,6 +115,13 @@ At most three slices are open at once, one per lane; their owned paths are disjo
 | Dec 15 | **S10** releases and asks | **S12** judgments | **S13** demo mode |
 | Dec 16 | **S11** bring-your-own agents | **S14** deploy and journey | Fixes from the journey run |
 | Dec 17 | Fixes | **S14** | Fixes · **feature freeze 23:59 IST** |
+
+**D24 additions** (approved Dec 11, #84). One lane; the freeze date does not move.
+
+| Date | Slice | Condition |
+| --- | --- | --- |
+| Dec 12–13 | **S15** agent roles | Merged by end of Dec 13 |
+| Dec 14–15 | **S16** helpers | Only if S15 merged by end of Dec 13; otherwise after Codegeist |
 
 User prerequisites: Atlassian developer sites (two) and `forge login` by Dec 11; VM and domain by Dec 15; OpenRouter key and a funded provider key before Dec 16 (the unlimited SubQ window ends).
 

@@ -24,20 +24,24 @@ Use these names verbatim in code, schemas, UI copy keys and tests. `code` is the
 | Room lead | `room.lead_principal_id` | Owner of room control; the target of a full room transfer. |
 | Controller | `controller_principal_id` | Whoever may issue mutating instructions in a room or task now: the owner, or the holder of an active control lease. |
 | Control generation | `control_generation` | Counter incremented on every change of controller (`ownership_generation`: on every full transfer); stale values are rejected. |
-| Agent definition | `agent_definition` | Versioned role, team, accepted task kinds, model route, tool grant, prompt and direction of an agent. |
-| Room master | `agent_definition.kind = 'room_master'` | The room's coordinating agent; directs delegation and recovery (D18). |
+| Agent definition | `agent_definition` | Versioned kind, base template, scope, team, accepted task kinds, model route, tool grant, prompt and duty of an agent. |
+| Room master | `agent_definition.kind = 'room_master'` | The room's coordinating agent (`room.master_agent_id`), created from the `room-master` template with every room, private room and workroom; directs delegation and recovery (D18). Never a personal agent; a Home has none. |
 | Personal agent | `agent_definition.kind = 'personal'` | A person's agent in their Home. |
 | External agent | `principal.kind = 'external_agent'` | A person's own MCP client (Claude Code, Codex, Cursor…) acting for that person (D23). |
-| Direction | `agent_definition.direction` | Pinned Markdown the compiler always loads for the agent (D10). |
+| Direction | `agent_definition.direction` | Pinned Markdown the compiler always loads for the agent (D10); it holds the agent's duty. |
+| Duty | `agent_definition.direction` | What an agent is for, written by its creator: a person for a role, the calling agent or person for a helper, the base template for a personal agent or an automatic room master. With the name, the only definition text not set by code (INV-31). |
+| Base template | `config/agents/<template_key>.yaml` | `room-master`, `worker`, `reviewer` or `personal`: kind, `system_prompt`, the maximum tool grant and `accepts`, default name, duty and route. Synced at boot ([08](08-runtime.md) §9); never edited in the UI (D24). |
+| Agent role | `agent_definition.scope` in (`room`, `house`) | An agent people create from the `worker` or `reviewer` template: name, duty, tool grant ⊆ the template's, `accepts` ⊆ the template's, a `selectable` route, optional team (V1-54). `room`: belongs to one room, managed by its lead; `house`: belongs to a House, added to its rooms by House admins. Not the per-room authority Role above. |
+| Helper | `agent_definition.scope = 'task'` | A task-scoped agent created with a delegated task (V1-55): name and duty from its creator, everything else from code; a `direct` member of the task's room only while the task is open, then `retired` (INV-31). Shown "<name> · helper by <creator>". |
 | Message | `message` | A chat message with server order, author, optional reply target and addressed agents. |
 | Event | `event` | One committed change in a room, with room-scoped `seq`; the polling feed and the audit trail. |
 | Router | `core/chat/router` | Pure function deciding which agents a message activates (rules R1–R4; otherwise none). |
 | Reply request | `reply_request` | A durable activation of one agent by one message; queued in arrival order. |
 | Read-only turn | `run.read_only` | A run triggered by a non-controller; it can answer but not mutate. |
 | Task | `task` | The unit of delegated work: one accountable `owner` (D16), one `assignee` doing it, one live attempt at a time. Kinds `work`, `verify`, `ask`. |
-| Delegation | `delegate` | Creating a child task for another principal; depth ≤ 2 (Q-06). |
+| Delegation | `delegate` | Creating a child task for another principal or a new helper; depth ≤ 2 (Q-06). |
 | Ask | `task.kind = 'ask'` | An agent-to-agent question answered in the target's scope and returned as a publication. |
-| Suitability | — | Deterministic check `task.kind ∈ agent.accepts ∧ agent.team = task.team` (D05). |
+| Suitability | — | Deterministic check `task.kind ∈ agent.accepts` ∧ the agent has `direct` access to the task's room ∧ (`task.team` is NULL ∨ the agent's team is NULL ∨ they are equal) (D05, D24). A helper is suitable by construction. |
 | Attempt | `attempt` | A numbered try at a task (D18). Only the current attempt may change the task. |
 | Fencing | — | Rejecting writes whose `attempt_no` is not `task.current_attempt_no`; the rejected payload is kept as an `attempt.late_result` event (evidence). |
 | Checkpoint | `attempt.checkpoint` | Saved working state: brief, expected result, completed steps, evidence refs, open questions, next step, unknown tool calls. |
