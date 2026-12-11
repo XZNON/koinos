@@ -23,14 +23,14 @@ export function TimelineEvents({ roomId }: { roomId: string }) {
     .filter((x) => x.line !== null);
   if (lines.length === 0) return null;
   return (
-    <ul aria-label="Activity" className="flex flex-col gap-1 px-4 pb-2 text-xs text-gray-600">
+    <ul aria-label="Activity" className="flex flex-col gap-1 px-4 pb-3 text-xs text-ink-muted">
       {lines.map(({ seq, at, line }) => (
         <li key={seq} data-testid="timeline-event">
-          <time className="mr-2" dateTime={at}>
-            {new Date(at).toLocaleTimeString()}
+          <time className="mr-2 tabular-nums" dateTime={at}>
+            {new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
           </time>
           {line?.to ? (
-            <Link className="underline" to={line.to}>
+            <Link className="underline hover:text-ink-strong" to={line.to}>
               {line.text}
             </Link>
           ) : (

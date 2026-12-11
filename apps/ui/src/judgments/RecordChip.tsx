@@ -1,6 +1,7 @@
 import type { MessageDto } from '@koinos/contracts';
 import { useState } from 'react';
 import { useDismissJudgment, useSubjectJudgment } from '../api/judgments.js';
+import { Button } from '../ui/index.js';
 import { RecordDecisionDialog } from '../decisions/RecordDecisionDialog.js';
 import { CHIP_TEXT } from './view.js';
 
@@ -20,21 +21,27 @@ export function RecordChip({ message }: { message: MessageDto }) {
       <span
         data-testid="record-chip"
         title={CHIP_TEXT}
-        className="inline-flex items-center gap-1 rounded bg-yellow-50 px-1 text-xs text-yellow-900"
+        className="inline-flex items-center gap-1 rounded-full bg-yellow-100 py-0.5 pr-1 pl-2.5 text-xs font-medium text-yellow-900"
       >
         <span>Advisory</span>
-        <button type="button" className="underline" onClick={() => setOpen(true)}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-5 rounded-full px-2 text-xs text-yellow-900 hover:bg-yellow-200 hover:text-yellow-900"
+          onClick={() => setOpen(true)}
+        >
           Record?
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
           aria-label="Dismiss the Record? suggestion"
-          className="underline"
+          className="h-5 rounded-full px-2 text-xs text-yellow-900 hover:bg-yellow-200 hover:text-yellow-900"
           disabled={dismiss.isPending}
           onClick={() => dismiss.mutate({ judgmentId: judgment.judgmentId })}
         >
           Dismiss
-        </button>
+        </Button>
       </span>
       {open && (
         <RecordDecisionDialog
