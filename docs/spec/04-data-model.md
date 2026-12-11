@@ -92,7 +92,7 @@ CREATE TABLE agent_definition (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_i
 -- only for template-bootstrapped agents (personal agents, automatic room masters); demo-seed roles name the workspace's system principal.
 -- Scope columns are copied unchanged to every version. Backfill: template_key from kind ('room_master' → 'room-master', 'personal' → 'personal',
 -- specialist of team 'qa' → 'reviewer', other specialists → 'worker'); a personal agent → 'room' (its owner's Home); a room master → 'room' (the
--- room naming it); a specialist → 'house' (the House of its rooms); a row whose place cannot be derived is retired. Then template_key and scope
+-- room naming it; a master named by more than one room is retired, and boot repair gives each of those rooms its own, 08 §9); a specialist → 'house' (the House of its rooms); a row whose place cannot be derived is retired. Then template_key and scope
 -- are SET NOT NULL.
 ALTER TABLE agent_definition ADD COLUMN template_key text, ADD COLUMN scope text CHECK (scope IN ('room','house','task')),
   ADD COLUMN room_id uuid, ADD COLUMN house_id uuid, ADD COLUMN task_id uuid REFERENCES task, ADD COLUMN created_by uuid,

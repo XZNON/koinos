@@ -41,7 +41,7 @@ Use these names verbatim in code, schemas, UI copy keys and tests. `code` is the
 | Task | `task` | The unit of delegated work: one accountable `owner` (D16), one `assignee` doing it, one live attempt at a time. Kinds `work`, `verify`, `ask`. |
 | Delegation | `delegate` | Creating a child task for another principal or a new helper; depth ≤ 2 (Q-06). |
 | Ask | `task.kind = 'ask'` | An agent-to-agent question answered in the target's scope and returned as a publication. |
-| Suitability | — | Deterministic check `task.kind ∈ agent.accepts` ∧ the agent has `direct` access to the task's room ∧ (`task.team` is NULL ∨ the agent's team is NULL ∨ they are equal) (D05, D24). A helper is suitable by construction. |
+| Suitability | — | Deterministic check `task.kind ∈ agent.accepts` ∧ the agent has `direct` access to the task's room ∧ (`task.team` is NULL ∨ the agent's team is NULL ∨ they are equal) (D05, D24). A helper (scope `task`) is suitable only for its own task (`task.id = agent_definition.task_id`). |
 | Attempt | `attempt` | A numbered try at a task (D18). Only the current attempt may change the task. |
 | Fencing | — | Rejecting writes whose `attempt_no` is not `task.current_attempt_no`; the rejected payload is kept as an `attempt.late_result` event (evidence). |
 | Checkpoint | `attempt.checkpoint` | Saved working state: brief, expected result, completed steps, evidence refs, open questions, next step, unknown tool calls. |

@@ -26,7 +26,7 @@ Each transition is one database transaction that also writes its `event` row, no
 | active, recovering | `fail` | Actor is owner | **failed** | Stop requested on live attempt |
 | active | decision cited by its last manifest superseded | — | active (`stale = true`) | Reevaluation run for the master; notify owner (P1) |
 
-**Helper end (S16, INV-31).** The transaction that moves a task whose assignee is a helper to **done**, **cancelled** or **failed**, or that assigns it to another principal, deletes the helper's `room_member` row and retires its definition (Agent definition below), with an `agent.retired` event in the task's room.
+**Helper end (S16, INV-31).** The transaction that moves a task whose assignee is a helper to **done**, **cancelled** or **failed**, or that assigns it to another principal, deletes the helper's `room_member` row, cancels its `queued` reply requests and retires its definition (Agent definition below), with an `agent.retired` event in the task's room.
 
 ## Attempt
 
@@ -96,11 +96,11 @@ States `ready`, `suspended` (not used by D24), `retired` (`agent_definition.stat
 | ready | `edit` (`PATCH /agents/:id`) | Actor as for `create`, for the agent's room or House; the expected `version` is the latest; scope not `task`; template not `personal` | ready (version + 1) | Fields not given are copied; `name` updates `principal.display_name`; runs keep their pinned version (S15) |
 | ready | `set_rooms` (`PUT /agents/:id/rooms`) | Scope `house`; actor is a House admin of its House or a workspace admin; rooms of that House; no listed removal from a room where it is the assignee of a non-terminal task | ready | Its `direct` rows become exactly the listed rooms; `ask_only` rows untouched (S15) |
 | ready | boot template sync | The template's `system_prompt` changed, or the tool grant or `accepts` is not ⊆ the template's | ready (version + 1) | [08](08-runtime.md) §9 (S15) |
-| ready | `retire` (`POST /agents/:id/retire`) | Actor as for `edit`; not the `room.master_agent_id` of a room | **retired** | Every version `retired`; every `room_member` row of the agent deleted; its `queued` reply requests `cancelled`; live runs are not stopped and finish on their pinned version (S15) |
+| ready | `retire` (`POST /agents/:id/retire`) | Actor as for `edit`; not the `room.master_agent_id` of a room; not the assignee of a non-terminal task (else `conflict`) | **retired** | Every version `retired`; every `room_member` row of the agent deleted; its `queued` reply requests `cancelled`; live runs are not stopped and finish on their pinned version (S15) |
 | — | `delegate`, or task `create` with `helper` | As the Task `create` row with a helper | ready | Principal, scope `task` definition from `worker` (kind `work`) or `reviewer` (kind `verify`) and one `direct` row in the task's room ([07](07-mcp-tools.md) `delegate`) (S16) |
-| ready (helper) | its task → done, cancelled or failed, or assigned to another principal | — | **retired** | Its `room_member` row deleted in the same transaction (INV-31) (S16) |
+| ready (helper) | its task → done, cancelled or failed, or assigned to another principal | — | **retired** | Its `room_member` row deleted and its `queued` reply requests cancelled in the same transaction (INV-31) (S16) |
 
-A retired agent has no `direct` row, so it is never suitable: an open task assigned to it waits for its owner to reassign.
+A retired agent has no `direct` row, so it is never suitable. Retiring is refused while it is the assignee of a non-terminal task: the owner cancels or reassigns that task first.
 
 ## Hold
 
