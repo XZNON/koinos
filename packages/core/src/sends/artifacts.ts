@@ -390,6 +390,7 @@ export async function saveDraftTx(
     .select('id')
     .where('artifact_id', '=', artifactId)
     .where('state', '=', 'proposed')
+    .orderBy('id')
     .forUpdate()
     .execute();
   const by = { actorPrincipalId: actor.principalId, realPrincipalId: actor.realPrincipalId };

@@ -16,6 +16,7 @@ import { authorizeHouse } from '../authz/load.js';
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
+import { lockRooms } from '../sends/locks.js';
 import { runAccessLossHooks } from './access-loss-hooks.js';
 import { lockHandoffTasks } from './handoff-locks.js';
 import { removeRowsSideEffects } from './members.js';
@@ -251,6 +252,12 @@ export function revokeGrantCommand(
         .where('house_id', '=', houseId)
         .where('workspace_id', '=', actor.workspaceId)
         .execute();
+      // Lock order (04): every room this revocation can touch (the orphaned rooms and the rooms
+      // of the approvals the access-loss hook retires), in sorted ID order, before any write.
+      await lockRooms(
+        tx,
+        houseRooms.map((r) => r.id),
+      );
       const removed = houseRooms.length
         ? await tx
             .deleteFrom('room_member')
@@ -276,7 +283,7 @@ export function revokeGrantCommand(
             eb('controller_principal_id', '=', principalId),
           ]),
         )
-        .forUpdate()
+        .orderBy('id')
         .execute();
       for (const r of orphaned) {
         const wasController = r.controller_principal_id === principalId;

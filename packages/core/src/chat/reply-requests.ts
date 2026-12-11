@@ -242,6 +242,15 @@ export function cancelReplyRequestCommand(
       params: { id },
     },
     async (tx) => {
+      // Run before reply request (04 Lock order), the order claim takes them in.
+      const queuedRun = await tx
+        .selectFrom('run')
+        .select('id')
+        .where('reply_request_id', '=', id)
+        .where('workspace_id', '=', actor.workspaceId)
+        .where('state', '=', 'queued')
+        .forUpdate()
+        .executeTakeFirst();
       const row = await loadRequest(tx, actor, id);
       if (row.requested_by !== actor.principalId) {
         throw new KoinosError('forbidden', 'Only the requester can cancel this request');
@@ -249,12 +258,6 @@ export function cancelReplyRequestCommand(
       if (row.state !== 'queued') {
         throw new KoinosError('conflict', 'Only a queued request can be cancelled');
       }
-      const queuedRun = await tx
-        .selectFrom('run')
-        .select('id')
-        .where('reply_request_id', '=', id)
-        .where('state', '=', 'queued')
-        .executeTakeFirst();
       const cancelled = await tx
         .updateTable('reply_request')
         .set({ state: 'cancelled' })
