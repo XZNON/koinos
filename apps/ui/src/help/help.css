@@ -1,0 +1,77 @@
+/*
+ * Help, tour, welcome card and info tips. Enter: opacity, 4px blur and 12px rise over 300 ms;
+ * exit: 150 ms. Under reduced motion only the opacity part runs. Hidden state is in the `from`
+ * keyframe, so an element whose animation never runs stays visible.
+ */
+.help-enter {
+  animation: help-fade-in 300ms var(--ease-out) both;
+}
+.help-exit {
+  animation: help-fade-out 150ms var(--ease-out) both;
+}
+.help-pop-enter {
+  animation: help-fade-in 150ms var(--ease-out) both;
+}
+.help-pop-exit {
+  animation: help-fade-out 150ms var(--ease-out) both;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .help-enter {
+    animation-name: help-rise-in;
+  }
+  .help-exit {
+    animation-name: help-rise-out;
+  }
+  .help-pop-enter {
+    animation-name: help-pop-in;
+    transform-origin: top left;
+  }
+  .help-pop-exit {
+    animation-name: help-pop-out;
+    transform-origin: top left;
+  }
+}
+
+@keyframes help-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes help-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes help-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(4px);
+  }
+}
+@keyframes help-rise-out {
+  to {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(4px);
+  }
+}
+@keyframes help-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes help-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+/* The element the tour is pointing at: an outline only, no overlay, clicks pass through. */
+[data-tour-active] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}

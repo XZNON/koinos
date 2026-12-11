@@ -69,3 +69,11 @@ Light only; tokens are CSS variables in `src/styles.css` (`@theme static`), so a
 **Motion rules.** Press scale 0.96 over 150 ms, only on `enabled:` buttons and behind `motion-safe:`. Hover transitions name `background-color`, `color` or `box-shadow` only, 150 ms at most. No animation on nav, tab switches or keystrokes. Any movement, scale or blur is `motion-safe:`; reduced motion is opacity only. Never `transition-all`. Scrollable panels, menus and dialogs get `overscroll-contain`.
 
 **Keep when restyling.** Every `data-testid`, accessible name and spec wording; a new accessible name must avoid the reserved words listed in issue #86.
+
+## Help (UI redesign, #90)
+
+`src/help/`: the Help center (`Help.tsx`, routes `/help` and `/help/:topic` in both builds), static content from docs/spec (`content.ts`; `glossary.ts` is the 01 table verbatim), the client search (`search.ts`), the tour (`tour-steps.ts` holds the 8 steps and the pure reducer and route resolver; `TourProvider.tsx` is mounted in the Shell and draws the floating card), `WelcomeCard`, `InfoTip` and `storage.ts` (a `localStorage` wrapper that falls back to memory). Import from `help/index.ts`.
+
+- Tour targets are `data-tour="…"` attributes: `nav-home`, `nav-houses`, `inbox`, `help` (Shell and Nav), and `composer`, `room-tabs`, `task-board`, `send-card` (to be added on the room, board and Draft elements). A missing target still shows the step text. The tour marks its target with `data-tour-active` (outline in `help/help.css`); it never covers or blocks the page.
+- `<WelcomeCard />` goes at the top of Home. `<InfoTip screen="…" topic="…">text</InfoTip>` goes beside a title; `screen` becomes `aria-label="About <screen>"`, `topic` is a slug in `content.ts`. Keep the `screen` name free of the reserved words in the Design system section (Playwright substring match), for example "About this page" rather than "About Task".
+- Nothing opens by itself.

@@ -1,9 +1,10 @@
-import { LogOut, ShieldAlert, WifiOff, type LucideIcon } from 'lucide-react';
+import { CircleHelp, LogOut, ShieldAlert, WifiOff, type LucideIcon } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Navigate, Outlet, useNavigate } from 'react-router';
+import { Navigate, NavLink, Outlet, useNavigate } from 'react-router';
 import { useApiClient } from '../api/context.js';
 import { useSession } from '../api/queries.js';
 import { ApiError } from '../api/client.js';
+import { TourProvider } from '../help/index.js';
 import { isForge } from '../lib/runtime.js';
 import { P0Bar } from '../sends/P0Bar.js';
 import { Avatar, Button, EmptyState, Spinner } from '../ui/index.js';
@@ -64,6 +65,13 @@ export function Shell() {
         <div className="flex shrink-0 items-center gap-2 text-sm">
           <PersonaSwitcher />
           <InboxBell />
+          <NavLink
+            to="/help"
+            aria-label="Help center"
+            className="inline-flex size-8 items-center justify-center rounded-control text-ink transition-[background-color,color] duration-100 ease-out hover:bg-sunken hover:text-ink-strong"
+          >
+            <CircleHelp aria-hidden size={16} strokeWidth={1.5} absoluteStrokeWidth />
+          </NavLink>
           <span aria-hidden className="h-4 w-px bg-line" />
           <span className="flex items-center gap-2 text-ink-strong">
             <Avatar name={session.data.actor.displayName} size={24} />
@@ -88,7 +96,9 @@ export function Shell() {
       <div className="flex min-h-0 flex-1">
         <Nav />
         <main className="min-w-0 flex-1 overflow-y-auto overscroll-contain bg-surface">
-          <Outlet />
+          <TourProvider>
+            <Outlet />
+          </TourProvider>
         </main>
       </div>
     </div>
