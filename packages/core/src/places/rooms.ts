@@ -16,6 +16,8 @@ import { decideRoomAccess, type RoomFacts } from '../authz/access.js';
 import type { Actor } from '../authz/actor.js';
 import { check } from '../authz/check.js';
 import { authorizeHouse, authorizeRoom, loadRoomFacts, loadRoomResource } from '../authz/load.js';
+import { assertAddableAgent } from '../agents/read.js';
+import { createRoomMaster } from '../runs/definitions.js';
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
@@ -249,6 +251,7 @@ async function validateCreate(tx: Tx, actor: Actor, body: CreateRoomBody): Promi
     if (!p || p.status !== 'active' || (p.kind !== 'agent' && p.kind !== 'external_agent')) {
       throw new KoinosError('validation_failed', 'agentIds must be agents');
     }
+    await assertAddableAgent(tx, id);
   }
   if (body.originTaskId) {
     const task = await tx
@@ -285,16 +288,6 @@ export function createRoomCommand(
     async (tx) => {
       await authorize(tx);
       await validateCreate(tx, actor, body);
-      const agents = body.agentIds.length
-        ? await tx
-            .selectFrom('principal')
-            .select(['id', 'kind'])
-            .where('id', 'in', body.agentIds)
-            .where('workspace_id', '=', actor.workspaceId)
-            .execute()
-        : [];
-      const kindOf = new Map(agents.map((a) => [a.id, a.kind]));
-      const master = body.agentIds.find((id) => kindOf.get(id) === 'agent') ?? null;
       const room = await tx
         .insertInto('room')
         .values({
@@ -303,12 +296,20 @@ export function createRoomCommand(
           kind: body.kind,
           name: body.name,
           lead_principal_id: actor.principalId,
-          master_agent_id: master,
           origin_task_id: body.originTaskId ?? null,
         })
         .returning('id')
         .executeTakeFirstOrThrow();
-      const memberIds = [...new Set([actor.principalId, ...body.memberIds, ...body.agentIds])];
+      // D24: the master is always a new `room-master` agent; `agentIds` only add members.
+      const master = await createRoomMaster(tx, {
+        workspaceId: actor.workspaceId,
+        roomId: room.id,
+        roomName: body.name,
+        addedBy: actor.principalId,
+      });
+      const memberIds = [
+        ...new Set([actor.principalId, ...body.memberIds, ...body.agentIds]),
+      ].filter((id) => id !== master);
       await tx
         .insertInto('room_member')
         .values(

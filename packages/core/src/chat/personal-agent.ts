@@ -32,7 +32,8 @@ export async function ensurePersonalAgent(
     .executeTakeFirstOrThrow();
   const { principalId } = await createAgentFromTemplate(tx, {
     workspaceId: input.workspaceId,
-    kind: 'personal',
+    templateKey: 'personal',
+    place: { scope: 'room', roomId: input.homeRoomId },
     displayName: `${owner.display_name}'s agent`,
     actsForPrincipalId: input.ownerPrincipalId,
   });

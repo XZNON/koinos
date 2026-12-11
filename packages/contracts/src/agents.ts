@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CommandKey, PrincipalRef, Uuid } from './common.js';
-import { AgentKind, RoomAccess, TaskKind } from './states.js';
+import { AgentKind, AgentStatus, RoomAccess, TaskKind } from './states.js';
 
 /** Tool names of 07; a definition grant lists a subset. */
 export const TOOL_NAMES = [
@@ -87,9 +87,6 @@ export const UpdateAgentBody = z.object({
   team: Team.nullable().optional(),
 });
 export type UpdateAgentBody = z.infer<typeof UpdateAgentBody>;
-
-export const AgentStatus = z.enum(['ready', 'suspended', 'retired']);
-export type AgentStatus = z.infer<typeof AgentStatus>;
 
 /** An agent as a viewer sees it (06 Agents). `duty` is `agent_definition.direction`. */
 export const AgentDto = z.object({

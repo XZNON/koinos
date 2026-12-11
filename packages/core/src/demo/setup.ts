@@ -6,7 +6,7 @@ import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
 import { createHome } from '../places/homes.js';
 import { getSystemPrincipalId } from '../places/workspaces.js';
-import { createAgentFromTemplate } from '../runs/definitions.js';
+import { createAgentFromTemplate, createRoomMaster } from '../runs/definitions.js';
 import { assertSetupCaller } from './access.js';
 import type { DemoSeed } from '@koinos/contracts';
 import { loadDemoSeed } from './seed-config.js';
@@ -128,20 +128,20 @@ async function seedWorkspace(
     )
     .execute();
 
+  const systemId = await getSystemPrincipalId(tx, ws);
   const roomIds = new Map<string, string>();
   const masterIds = new Map<string, string>();
   const specialistIds = new Map<string, string>();
   for (const r of seed.rooms) {
-    const master = await createAgentFromTemplate(tx, {
-      workspaceId: ws,
-      kind: 'room_master',
-      displayName: r.master,
-    });
+    // The Frontend, Backend and QA agents are agent roles of the House (V1-50, D24), made by the system principal.
     const specialist = await createAgentFromTemplate(tx, {
       workspaceId: ws,
-      kind: 'specialist',
+      templateKey: r.specialist.template,
+      place: { scope: 'house', houseId: houseRow.id },
+      createdBy: systemId,
       team: r.specialist.team,
       displayName: r.specialist.display_name,
+      duty: r.specialist.duty,
     });
     const room = await tx
       .insertInto('room')
@@ -151,11 +151,19 @@ async function seedWorkspace(
         kind: r.kind,
         name: r.name,
         lead_principal_id: r.lead ? person(r.lead) : null,
-        master_agent_id: master.principalId,
         judgments_enabled: r.judgments_enabled,
       })
       .returning('id')
       .executeTakeFirstOrThrow();
+    const master = {
+      principalId: await createRoomMaster(tx, {
+        workspaceId: ws,
+        roomId: room.id,
+        roomName: r.name,
+        addedBy: actor.principalId,
+        name: r.master,
+      }),
+    };
     // 04: members hold a full or explicit grant. The room's agents hold the narrowest one (explicit), which
     // makes them readers of house-scope decision heads (#37 ruling 3: grant holders plus room readers).
     await tx
@@ -189,7 +197,7 @@ async function seedWorkspace(
           roles,
           added_by: actor.principalId,
         })),
-        ...[master.principalId, specialist.principalId].map((principalId) => ({
+        ...[specialist.principalId].map((principalId) => ({
           workspace_id: ws,
           room_id: room.id,
           principal_id: principalId,

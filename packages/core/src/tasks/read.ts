@@ -3,6 +3,7 @@ import {
   TaskKind,
   TaskStatus,
   type AttemptDto,
+  UnsuitableReason,
   type QueuedFor,
   type StaleBasisDto,
   type TaskDto,
@@ -68,7 +69,8 @@ async function queuedFor(db: Reader, task: TaskRow): Promise<QueuedFor | null> {
     .limit(1)
     .executeTakeFirst();
   const p = last?.payload as
-    { reason?: string; agentId?: string; kind?: string; team?: string | null } | undefined;
+    | { reason?: string; agentId?: string; kind?: string; team?: string | null; mismatch?: string }
+    | undefined;
   if (p?.reason !== 'unsuitable' || !p.agentId) return null;
   const room = await db
     .selectFrom('room')
@@ -84,6 +86,7 @@ async function queuedFor(db: Reader, task: TaskRow): Promise<QueuedFor | null> {
     agent,
     kind: TaskKind.parse(p.kind ?? task.kind),
     team: p.team ?? null,
+    reason: UnsuitableReason.parse(p.mismatch ?? 'kind'),
   };
 }
 

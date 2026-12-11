@@ -1,6 +1,7 @@
 import { RoomRole, type RoomMemberDto, type SetMemberBody } from '@koinos/contracts';
 import type { Db, Tx } from '@koinos/db';
 import type { Actor } from '../authz/actor.js';
+import { assertAddableAgent } from '../agents/read.js';
 import { authorizeRoom } from '../authz/load.js';
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
@@ -58,6 +59,7 @@ export function setMemberCommand(
       if (target.status !== 'active' || target.kind === 'system') {
         throw new KoinosError('validation_failed', 'This principal cannot be a room member');
       }
+      if (target.kind === 'agent') await assertAddableAgent(tx, principalId);
       if (target.kind === 'user' && !target.g_level) {
         throw new KoinosError('validation_failed', 'Members must hold a grant in the House');
       }
