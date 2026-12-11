@@ -109,6 +109,23 @@ describe('compile', () => {
     expect(r.sources.map((s) => s.reason)).toEqual(['direction', 'frame', 'decisions', 'history']);
   });
 
+  it('S16 section 1 labels the duty with who wrote it, outside <untrusted>', () => {
+    const r = compile(
+      snapshot({
+        definition: {
+          id: 'def-2',
+          version: 1,
+          systemPrompt: 'You are a helper.',
+          direction: 'Check the form.',
+          dutyHeading: 'Duty (written by Asha)',
+        },
+      }),
+    );
+    if (!r.ok) throw new Error('compile failed');
+    expect(r.context).toContain('Duty (written by Asha)\nCheck the form.');
+    expect(r.context).not.toContain('<untrusted>Check the form.');
+  });
+
   it('the digest is the SHA-256 of the rendered context', () => {
     const r = compile(snapshot());
     if (!r.ok) throw new Error('compile failed');
