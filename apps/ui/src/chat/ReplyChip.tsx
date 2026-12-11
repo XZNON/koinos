@@ -1,7 +1,20 @@
 import type { ReplyRequestDto } from '@koinos/contracts';
 import { useRunViewer, useStopRun } from '../api/tasks.js';
 import { useReplyRequestAction } from '../api/chat-queries.js';
+import { Badge, Button, type Tone } from '../ui/index.js';
 import { chipFor } from './reply-state.js';
+
+/** Tone per state: the label stays the cue, the colour only backs it up. */
+function toneFor(request: ReplyRequestDto): Tone {
+  if (request.state === 'running') return request.pausedProvider ? 'warning' : 'accent';
+  if (request.state === 'queued') return request.resumeAt ? 'warning' : 'neutral';
+  if (request.state === 'answered') return 'success';
+  if (request.state === 'declined') return 'warning';
+  if (request.state === 'failed') return request.modelAccessOff ? 'warning' : 'danger';
+  return 'neutral';
+}
+
+const CHIP_BUTTON = 'h-5 rounded-full px-1.5 text-xs font-medium underline';
 
 /** One chip per addressed agent on the originating message (10 §4.2). */
 export function ReplyChip({
@@ -20,6 +33,7 @@ export function ReplyChip({
   const stop = useStopRun();
   const viewer = useRunViewer(request.state === 'running' ? request.runId : null);
   const failed = cancel.error ?? retry.error ?? stop.error;
+  const answering = request.state === 'running' && !request.pausedProvider;
   const label =
     chip.linksToAnswer && answerId ? (
       <a href={`#message-${answerId}`} className="underline">
@@ -29,49 +43,60 @@ export function ReplyChip({
       chip.label
     );
   return (
-    <span
+    <Badge
       data-testid="reply-chip"
       data-state={request.state}
-      className="inline-flex items-center gap-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700"
+      tone={toneFor(request)}
+      className="gap-1.5 py-1 pr-2.5 pl-2.5"
     >
+      {answering && (
+        <span
+          aria-hidden
+          style={{ animationTimingFunction: 'linear' }}
+          className="size-1.5 rounded-full bg-accent motion-safe:animate-pulse"
+        />
+      )}
       <span>
         {request.agent.displayName}: {label}
       </span>
       {chip.actions.includes('cancel') && (
-        <button
-          type="button"
-          className="underline disabled:opacity-50"
+        <Button
+          variant="ghost"
+          size="sm"
+          className={CHIP_BUTTON}
           disabled={cancel.isPending}
           onClick={() => cancel.mutate(request.id)}
         >
           Cancel
-        </button>
+        </Button>
       )}
       {chip.actions.includes('retry') && (
-        <button
-          type="button"
-          className="underline disabled:opacity-50"
+        <Button
+          variant="ghost"
+          size="sm"
+          className={CHIP_BUTTON}
           disabled={retry.isPending}
           onClick={() => retry.mutate(request.id)}
         >
           Retry
-        </button>
+        </Button>
       )}
       {request.state === 'running' && request.runId && viewer.data?.stop && (
-        <button
-          type="button"
-          className="underline disabled:opacity-50"
+        <Button
+          variant="ghost"
+          size="sm"
+          className={CHIP_BUTTON}
           disabled={stop.isPending}
           onClick={() => stop.mutate(request.runId!)}
         >
           Stop
-        </button>
+        </Button>
       )}
       {failed && (
-        <span role="alert" className="text-red-700">
+        <span role="alert" className="text-danger-ink">
           {failed.message}
         </span>
       )}
-    </span>
+    </Badge>
   );
 }

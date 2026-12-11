@@ -1,24 +1,56 @@
+import type { RoomKind } from '@koinos/contracts';
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useRoomDetail, useRoomPresence } from '../api/places.js';
+import { avatarKind } from '../chat/avatar-kind.js';
 import { attribute } from '../lib/attribution.js';
+import { Avatar, Badge, tabClass } from '../ui/index.js';
 import { ROOM_PANELS } from './panels/index.js';
 
-/** Who is in the room right now (10 §5): a heartbeat every 15 s, read with the 2 s poll. */
-function PresenceStrip({ roomId }: { roomId: string }) {
+const KIND_BADGE: Partial<Record<RoomKind, string>> = {
+  room: 'Room',
+  private: 'Private room',
+  workroom: 'Workroom',
+};
+
+/** Who is in the room right now (10 §5): a heartbeat every 15 s, read with the 2 s poll. Shown as an avatar stack; the names stay as text. */
+function PresenceStack({ roomId }: { roomId: string }) {
   const present = useRoomPresence(roomId);
   if (!present.data || present.data.length === 0) return null;
+  const shown = present.data.slice(0, 5);
+  const more = present.data.length - shown.length;
+  const names = present.data.map((p) => attribute(p).name).join(', ');
   return (
-    <p data-testid="presence" className="border-b border-gray-200 px-4 py-1 text-xs text-gray-600">
-      Here now: {present.data.map((p) => attribute(p).name).join(', ')}
-    </p>
+    <div data-testid="presence" className="flex shrink-0 items-center gap-2 text-xs text-ink-muted">
+      <span className="sr-only">Here now: {names}</span>
+      <span aria-hidden className="hidden sm:inline">
+        Here now
+      </span>
+      <span aria-hidden title={names} className="flex -space-x-1.5">
+        {shown.map((p) => (
+          <Avatar
+            key={p.id}
+            name={attribute(p).name}
+            kind={avatarKind(p)}
+            size={24}
+            className="ring-2 ring-surface"
+          />
+        ))}
+        {more > 0 && (
+          <span className="z-10 flex size-6 items-center justify-center rounded-full bg-sunken text-[10px] font-medium text-ink ring-2 ring-surface">
+            +{more}
+          </span>
+        )}
+      </span>
+    </div>
   );
 }
 
 /**
- * Panel tabs, presence and the selected side panel around a room's chat (10 §2). Nothing renders
- * around the chat until the room has loaded once, so a room the viewer cannot read shows only
- * "Not found or no access" (10 §1). After access is lost the frame stays, with the chat's notice.
+ * Header (name, kind badge, presence), panel tabs and the selected side panel around a room's chat
+ * (10 §2). Nothing renders around the chat until the room has loaded once, so a room the viewer
+ * cannot read shows only "Not found or no access" (10 §1). After access is lost the frame stays,
+ * with the chat's notice.
  */
 export function RoomFrame({ roomId, children }: { roomId: string; children: ReactNode }) {
   const detail = useRoomDetail(roomId);
@@ -26,32 +58,57 @@ export function RoomFrame({ roomId, children }: { roomId: string; children: Reac
   const loaded = Boolean(detail.data);
   const active = ROOM_PANELS.find((p) => p.id === params.get('panel'));
   const Panel = active?.component;
+  const kindBadge = detail.data ? KIND_BADGE[detail.data.kind] : undefined;
   return (
-    <div className="flex h-full flex-col">
-      {loaded && <PresenceStrip roomId={roomId} />}
-      {loaded && (
-        <div role="tablist" className="flex gap-3 border-b border-gray-200 px-4 py-1 text-sm">
-          {ROOM_PANELS.map((p) => (
-            <Link
-              key={p.id}
-              role="tab"
-              aria-selected={active?.id === p.id}
-              to={active?.id === p.id ? '?' : `?panel=${p.id}`}
-              className={active?.id === p.id ? 'font-semibold' : ''}
-            >
-              {p.title}
-            </Link>
-          ))}
-        </div>
+    <div className="flex h-full flex-col bg-surface">
+      {loaded && detail.data && (
+        <header className="border-b border-line px-4 pt-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="truncate text-base font-semibold text-ink-strong">
+                {detail.data.name}
+              </h1>
+              {kindBadge && <Badge>{kindBadge}</Badge>}
+              {detail.data.myAccess === 'ask_only' && <Badge tone="warning">Ask only</Badge>}
+            </div>
+            <PresenceStack roomId={roomId} />
+          </div>
+          <div role="tablist" className="mt-2 flex gap-1">
+            {ROOM_PANELS.map((p) => {
+              const on = active?.id === p.id;
+              return (
+                <Link
+                  key={p.id}
+                  role="tab"
+                  aria-selected={on}
+                  to={on ? '?' : `?panel=${p.id}`}
+                  className={tabClass(on, 'inline-flex items-center gap-1.5')}
+                >
+                  <p.icon aria-hidden size={16} strokeWidth={on ? 2 : 1.5} absoluteStrokeWidth />
+                  {p.title}
+                </Link>
+              );
+            })}
+          </div>
+        </header>
       )}
       <div className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1">{children}</div>
         {loaded && active && Panel && (
           <aside
             aria-label={active.title}
-            className="w-96 shrink-0 overflow-y-auto border-l border-gray-200"
+            className="flex w-96 shrink-0 flex-col overflow-hidden border-l border-line bg-app"
           >
-            <Panel roomId={roomId} />
+            <div
+              aria-hidden
+              className="flex items-center gap-2 border-b border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-strong"
+            >
+              <active.icon size={16} strokeWidth={2} absoluteStrokeWidth />
+              {active.title}
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <Panel roomId={roomId} />
+            </div>
           </aside>
         )}
       </div>

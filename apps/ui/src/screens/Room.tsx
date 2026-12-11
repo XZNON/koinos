@@ -1,3 +1,4 @@
+import { Lock, TriangleAlert, WifiOff } from 'lucide-react';
 import { useParams } from 'react-router';
 import { useRoomDetail } from '../api/places.js';
 import { useRoomChat } from '../api/queries.js';
@@ -5,26 +6,49 @@ import { ControlBar } from '../control/ControlBar.js';
 import { Composer } from '../chat/Composer.js';
 import { MessageList } from '../chat/MessageList.js';
 import { RoomFrame } from '../room/RoomSide.js';
+import { EmptyState, Spinner } from '../ui/index.js';
 import { NotFound } from './NotFound.js';
 
-/** Chat part of a room: header, message list in server order, composer, feed poll. */
-export function RoomChat({ roomId }: { roomId: string }) {
+/**
+ * Chat part of a room: title (Home only; a room's frame carries its own), control bar, message list
+ * in server order, composer, feed poll.
+ */
+export function RoomChat({ roomId, showTitle = true }: { roomId: string; showTitle?: boolean }) {
   const chat = useRoomChat(roomId);
   const detail = useRoomDetail(roomId);
 
   if (chat.view === 'not_found') return <NotFound />;
   if (chat.view === 'lost_access')
-    return <p className="p-6 text-sm">You no longer have access to this room</p>;
+    return (
+      <EmptyState
+        icon={Lock}
+        title="You no longer have access to this room"
+        className="h-full justify-center"
+      />
+    );
   if (chat.view === 'failed')
-    return <p className="p-6 text-sm text-red-700">Could not load this room. Reload to retry.</p>;
+    return (
+      <EmptyState
+        icon={TriangleAlert}
+        title="Could not load this room. Reload to retry."
+        className="h-full justify-center"
+      />
+    );
   if (chat.view === 'loading' || !chat.room)
-    return <p className="p-6 text-sm text-gray-500">Loading…</p>;
+    return (
+      <div className="flex h-full items-center justify-center gap-2 p-6 text-sm text-ink-muted">
+        <Spinner size={16} />
+        Loading�
+      </div>
+    );
 
   return (
-    <section className="flex h-full flex-col">
-      <h1 className="border-b border-gray-200 px-4 py-2 text-base font-semibold">
-        {chat.room.name}
-      </h1>
+    <section className="flex h-full flex-col bg-surface">
+      {showTitle && (
+        <h1 className="truncate border-b border-line px-4 py-3 text-base font-semibold text-ink-strong">
+          {chat.room.name}
+        </h1>
+      )}
       {detail.data && (
         <ControlBar
           target={{
@@ -40,11 +64,15 @@ export function RoomChat({ roomId }: { roomId: string }) {
         />
       )}
       {chat.reconnecting && (
-        <div role="status" className="bg-yellow-100 px-4 py-1 text-xs">
-          Reconnecting…
+        <div
+          role="status"
+          className="flex items-center gap-2 border-b border-transparent bg-warning-soft px-4 py-1.5 text-xs text-warning-ink"
+        >
+          <WifiOff aria-hidden size={14} strokeWidth={1.5} absoluteStrokeWidth />
+          Reconnecting�
         </div>
       )}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto overscroll-contain">
         <MessageList messages={chat.messages} roomId={roomId} />
       </div>
       <Composer roomId={roomId} />
@@ -57,7 +85,7 @@ export function Room() {
   if (!roomId) return <NotFound />;
   return (
     <RoomFrame key={roomId} roomId={roomId}>
-      <RoomChat roomId={roomId} />
+      <RoomChat roomId={roomId} showTitle={false} />
     </RoomFrame>
   );
 }

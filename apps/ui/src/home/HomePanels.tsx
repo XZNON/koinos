@@ -1,9 +1,55 @@
+import { ArrowUpRight, Bell, Building2, Handshake, ListChecks } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useHome } from '../api/places.js';
 import { notificationLine, sortNotifications } from '../inbox/sort.js';
 import { attribute } from '../lib/attribution.js';
 import { statusLabel } from '../tasks/task-view.js';
+import { Badge, Card, SectionHeader } from '../ui/index.js';
+
+const LINK = 'font-medium text-ink-strong hover:text-accent-ink hover:underline';
+
+/** One section card of the Home column: a header with an icon, then its rows or its empty line. */
+function HomeCard({
+  id,
+  label,
+  icon: Icon,
+  title,
+  children,
+}: {
+  id?: string;
+  label: string;
+  icon: LucideIcon;
+  title: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Card {...(id ? { id } : {})} aria-label={label} role="region" className="p-3">
+      <SectionHeader
+        className="mb-2"
+        title={
+          <span className="flex items-center gap-1.5">
+            <Icon
+              aria-hidden
+              size={16}
+              strokeWidth={2}
+              absoluteStrokeWidth
+              className="text-ink-muted"
+            />
+            {title}
+          </span>
+        }
+      />
+      {children}
+    </Card>
+  );
+}
+
+function Empty({ children }: { children: ReactNode }) {
+  return <p className="rounded-control bg-sunken px-3 py-2 text-ink-muted">{children}</p>;
+}
 
 /** Home side panels (10 §2): inbox top 5, my tasks, open handoff offers, places. */
 export function HomePanels() {
@@ -14,51 +60,56 @@ export function HomePanels() {
   useEffect(() => {
     if (loaded && hash === '#my-tasks') document.getElementById('my-tasks')?.scrollIntoView?.();
   }, [loaded, hash]);
-  if (home.isPending) return <p className="p-3 text-sm text-gray-500">Loading…</p>;
-  if (home.isError) return <p className="p-3 text-sm text-red-700">Could not load Home.</p>;
+  if (home.isPending) return <p className="p-3 text-sm text-ink-muted">Loading…</p>;
+  if (home.isError) return <p className="p-3 text-sm text-danger-ink">Could not load Home.</p>;
   const data = home.data;
   const inbox = sortNotifications(data.inbox);
 
   return (
     <aside
       aria-label="Home panels"
-      className="flex w-80 shrink-0 flex-col gap-5 overflow-y-auto border-l border-gray-200 p-3 text-sm"
+      className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain border-l border-line bg-app p-3 text-sm"
     >
-      <section aria-label="Inbox">
-        <h2 className="mb-1 font-medium">
-          <Link to="/inbox" className="underline">
+      <HomeCard
+        label="Inbox"
+        icon={Bell}
+        title={
+          <Link to="/inbox" className={LINK}>
             Inbox
           </Link>
-        </h2>
+        }
+      >
         {inbox.length === 0 ? (
-          <p className="text-gray-600">Nothing needs you right now.</p>
+          <Empty>Nothing needs you right now.</Empty>
         ) : (
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col gap-1.5">
             {inbox.map((n) => (
-              <li key={n.id} data-testid="home-inbox-item" data-priority={n.priority}>
-                <span
-                  className={`mr-1 rounded px-1 text-xs ${n.priority === 0 ? 'bg-red-600 text-white' : 'bg-gray-200'}`}
-                >
+              <li
+                key={n.id}
+                data-testid="home-inbox-item"
+                data-priority={n.priority}
+                className="flex items-start gap-2"
+              >
+                <Badge tone={n.priority === 0 ? 'p0' : 'neutral'} className="mt-0.5 shrink-0">
                   P{n.priority}
-                </span>
-                {notificationLine(n)}
+                </Badge>
+                <span className="min-w-0 text-ink">{notificationLine(n)}</span>
               </li>
             ))}
           </ul>
         )}
-      </section>
-      <section id="my-tasks" aria-label="My tasks">
-        <h2 className="mb-1 font-medium">My tasks</h2>
+      </HomeCard>
+      <HomeCard id="my-tasks" label="My tasks" icon={ListChecks} title="My tasks">
         {data.myTasks.length === 0 ? (
-          <p className="text-gray-600">No tasks for you.</p>
+          <Empty>No tasks for you.</Empty>
         ) : (
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col gap-2">
             {data.myTasks.map((t) => (
               <li key={t.id} data-testid="my-task">
-                <Link to={`/tasks/${t.id}`} className="underline">
+                <Link to={`/tasks/${t.id}`} className={LINK}>
                   {t.title}
                 </Link>{' '}
-                <span className="text-xs text-gray-600">
+                <span className="block text-xs text-ink-muted">
                   {statusLabel(t.status, null)} ·{' '}
                   {t.assignee ? attribute(t.assignee).name : 'unassigned'}
                 </span>
@@ -66,52 +117,63 @@ export function HomePanels() {
             ))}
           </ul>
         )}
-      </section>
-      <section aria-label="Open handoffs">
-        <h2 className="mb-1 font-medium">Open handoff offers</h2>
+      </HomeCard>
+      <HomeCard label="Open handoffs" icon={Handshake} title="Open handoff offers">
         {data.openHandoffs.length === 0 ? (
-          <p className="text-gray-600">No offers waiting.</p>
+          <Empty>No offers waiting.</Empty>
         ) : (
-          <ul>
+          <ul className="flex flex-col gap-2">
             {data.openHandoffs.map((h) => (
-              <li key={h.id}>
-                <Link className="underline" to={`/handoffs/${h.id}`}>
+              <li key={h.id} className="flex items-start justify-between gap-2">
+                <Link className={LINK} to={`/handoffs/${h.id}`}>
                   {h.kind === 'lease' ? 'Control lease' : 'Transfer'} · {h.target.name} ·{' '}
                   {h.viewerCan.accept ? `from ${h.from.displayName}` : `to ${h.to.displayName}`}
-                </Link>{' '}
-                · {h.state}
+                </Link>
+                <Badge tone="info" className="shrink-0">
+                  {h.state}
+                </Badge>
               </li>
             ))}
           </ul>
         )}
-      </section>
-      <section aria-label="Places">
-        <h2 className="mb-1 font-medium">Places</h2>
+      </HomeCard>
+      <HomeCard label="Places" icon={Building2} title="Places">
         {data.houses.length === 0 ? (
-          <p className="text-gray-600">No rooms yet. An admin can invite you to a House.</p>
+          <Empty>No rooms yet. An admin can invite you to a House.</Empty>
         ) : (
-          data.houses.map(({ house, rooms }) => (
-            <div key={house.id} className="mb-2">
-              <Link to={`/houses/${house.id}`} className="underline">
-                {house.name}
-              </Link>
-              <ul className="ml-3">
-                {rooms.map((r) => (
-                  <li key={r.id}>
-                    {r.access === 'direct' ? (
-                      <Link to={`/rooms/${r.id}`} className="underline">
-                        {r.name}
-                      </Link>
-                    ) : (
-                      <span className="text-gray-500">{r.name} (ask only)</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))
+          <div className="flex flex-col gap-3">
+            {data.houses.map(({ house, rooms }) => (
+              <div key={house.id}>
+                <Link to={`/houses/${house.id}`} className={LINK}>
+                  {house.name}
+                </Link>
+                <ul className="mt-1 ml-1 flex flex-col gap-0.5 border-l border-line pl-3">
+                  {rooms.map((r) => (
+                    <li key={r.id}>
+                      {r.access === 'direct' ? (
+                        <Link
+                          to={`/rooms/${r.id}`}
+                          className="inline-flex items-center gap-1 text-ink hover:text-ink-strong hover:underline"
+                        >
+                          {r.name}
+                          <ArrowUpRight
+                            aria-hidden
+                            size={12}
+                            strokeWidth={1.5}
+                            absoluteStrokeWidth
+                          />
+                        </Link>
+                      ) : (
+                        <span className="text-ink-muted">{r.name} (ask only)</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         )}
-      </section>
+      </HomeCard>
     </aside>
   );
 }
