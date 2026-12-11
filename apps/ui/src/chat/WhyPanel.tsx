@@ -32,7 +32,7 @@ export function WhyPanel({ messageId }: { messageId: string }) {
           aria-label="Why this answer"
           className="mt-1 flex flex-col gap-1.5 bg-surface p-3 text-ink"
         >
-          {why.isPending && <p className="text-ink-muted">Loading�</p>}
+          {why.isPending && <p className="text-ink-muted">Loading…</p>}
           {why.isError && (
             <p role="alert" className="text-danger-ink">
               Could not load the sources. Try again.

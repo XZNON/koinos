@@ -38,7 +38,7 @@ export function RoomChat({ roomId, showTitle = true }: { roomId: string; showTit
     return (
       <div className="flex h-full items-center justify-center gap-2 p-6 text-sm text-ink-muted">
         <Spinner size={16} />
-        Loading�
+        Loading…
       </div>
     );
 
@@ -69,7 +69,7 @@ export function RoomChat({ roomId, showTitle = true }: { roomId: string; showTit
           className="flex items-center gap-2 border-b border-transparent bg-warning-soft px-4 py-1.5 text-xs text-warning-ink"
         >
           <WifiOff aria-hidden size={14} strokeWidth={1.5} absoluteStrokeWidth />
-          Reconnecting�
+          Reconnecting…
         </div>
       )}
       <div className="flex-1 overflow-y-auto overscroll-contain">

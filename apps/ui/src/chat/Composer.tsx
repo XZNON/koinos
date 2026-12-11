@@ -139,7 +139,7 @@ export function Composer({ roomId }: { roomId: string }) {
         <IconButton
           type="submit"
           variant="primary"
-          label={post.isPending ? 'Sending�' : 'Send'}
+          label={post.isPending ? 'Sending…' : 'Send'}
           disabled={post.isPending || text.trim().length === 0 || tooMany}
           className="rounded-full"
         >
