@@ -18,3 +18,5 @@ PostgreSQL 18 access: migrations, the Kysely client, generated types, transactio
 
 `pnpm test:integration` needs `TEST_DATABASE_URL` (admin URL). Global setup migrates a template database once; each test file clones it with `createTestDb()` and drops it in `afterAll`.
 Start PostgreSQL with `docker compose -f ops/compose.dev.yaml up -d postgres`.
+
+`migrations/0010_s15_agent_roles.sql` (S15) adds `agent_definition.template_key`, `scope`, `room_id`, `house_id`, `task_id`, `created_by` and backfills them; an agent whose place cannot be derived is retired.

@@ -56,7 +56,7 @@ describe('agent routes (S15)', () => {
     expect(list.items.map((a) => a.principal.id)).toContain(agent.principal.id);
     const bad = await api(s.app, 'POST', `/houses/${f.houseId}/agents`, {
       session: sessions.houseAdmin!,
-      body: role({ modelRoute: 'turns.savant', roomIds: [] }),
+      body: role({ modelRoute: 'turns.other', roomIds: [] }),
     });
     expect(errorCode(bad)).toBe('validation_failed');
     const denied = await api(s.app, 'PATCH', `/agents/${agent.principal.id}`, {

@@ -57,7 +57,7 @@ describe('rooms', () => {
     ).toBe(400);
   });
 
-  it('ruling 5: the creator leads with a direct row, memberIds need a grant, agentIds get direct rows and the master', async () => {
+  it('ruling 5: the creator leads with a direct row, memberIds need a grant, agentIds get direct rows, and the master is always a new room-master agent (D24)', async () => {
     const res = await create('full', {
       kind: 'room',
       memberIds: [f.explicit.principalId],
@@ -66,14 +66,15 @@ describe('rooms', () => {
     expect(res.status).toBe(201);
     const dto = RoomDto.parse(res.body);
     expect(dto.lead?.id).toBe(f.full.principalId);
-    expect(dto.master?.id).toBe(f.agentId);
+    expect(dto.master?.displayName).toBe(`${dto.name} master`);
+    expect(dto.master?.id).not.toBe(f.agentId);
     const rows = await s.t.db
       .selectFrom('room_member')
       .select(['principal_id', 'access'])
       .where('room_id', '=', dto.id)
       .execute();
     expect(rows.map((r) => r.principal_id).sort()).toEqual(
-      [f.full.principalId, f.explicit.principalId, f.agentId].sort(),
+      [f.full.principalId, f.explicit.principalId, f.agentId, dto.master?.id ?? ''].sort(),
     );
     expect(rows.every((r) => r.access === 'direct')).toBe(true);
     const bad = await create('full', { kind: 'room', memberIds: [f.outsider.principalId] });

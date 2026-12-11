@@ -27,7 +27,7 @@ const AgentParams = z.object({ principalId: Uuid });
 export const agentRoutes: RouteRegistrar = (zodApp, { db, selectableRoutes }) => {
   const app = zodApp.withTypeProvider<ZodTypeProvider>();
 
-  app.get('/agent-templates', { config: { auth: 'either' } }, async () =>
+  app.get('/agent-templates', { config: { auth: 'either' } }, () =>
     listAgentTemplates(selectableRoutes),
   );
 

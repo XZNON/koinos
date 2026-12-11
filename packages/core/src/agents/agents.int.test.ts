@@ -67,7 +67,7 @@ describe('INV-31 role validation (S15)', () => {
       createRoomAgentCommand(t.db, f.person.actor, f.roomId, b, ROUTES);
     await expectInvalid(add(body({ toolGrant: ['get', 'delegate'] })));
     await expectInvalid(add(body({ accepts: ['work', 'verify'] })));
-    await expectInvalid(add(body({ modelRoute: 'turns.savant' })));
+    await expectInvalid(add(body({ modelRoute: 'turns.other' })));
     await expectInvalid(add(body({ templateKey: 'reviewer', accepts: ['work'] })));
   });
 
@@ -342,5 +342,40 @@ describe('suitability (05 Task accept, D24)', () => {
         { ...room, kind: 'work', team: 'api' },
       ),
     ).toBeNull();
+  });
+});
+
+describe('boot repair of room masters (08 section 9, INV-03)', () => {
+  it('a private room whose master is retired or missing gets a new master with a direct row; a stray personal row is deleted', async () => {
+    const f = await roomWithMaster(t.db, { private: true });
+    await t.db
+      .updateTable('agent_definition')
+      .set({ status: 'retired' })
+      .where('principal_id', '=', f.masterAgentId)
+      .execute();
+    const worker = loadAgentTemplates(DEFAULT_AGENTS_DIR).find((x) => x.key === 'worker');
+    if (!worker) throw new Error('template');
+    await syncAgentDefinitions(t.db, [worker]);
+    const room = await t.db
+      .selectFrom('room')
+      .select('master_agent_id')
+      .where('id', '=', f.roomId)
+      .executeTakeFirstOrThrow();
+    expect(room.master_agent_id).not.toBe(f.masterAgentId);
+    const row = await t.db
+      .selectFrom('room_member')
+      .select('access')
+      .where('room_id', '=', f.roomId)
+      .where('principal_id', '=', room.master_agent_id ?? '')
+      .executeTakeFirstOrThrow();
+    expect(row.access).toBe('direct');
+    // Idempotent: a second boot makes no further master.
+    await syncAgentDefinitions(t.db, [worker]);
+    const again = await t.db
+      .selectFrom('room')
+      .select('master_agent_id')
+      .where('id', '=', f.roomId)
+      .executeTakeFirstOrThrow();
+    expect(again.master_agent_id).toBe(room.master_agent_id);
   });
 });

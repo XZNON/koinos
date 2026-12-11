@@ -170,7 +170,7 @@ export async function createAgentFromTemplate(
  */
 export async function createRoomMaster(
   tx: Tx,
-  input: { workspaceId: string; roomId: string; roomName: string; addedBy: string; name?: string },
+  input: { workspaceId: string; roomId: string; roomName: string; addedBy?: string; name?: string },
 ): Promise<string> {
   const { principalId } = await createAgentFromTemplate(tx, {
     workspaceId: input.workspaceId,
@@ -186,7 +186,8 @@ export async function createRoomMaster(
       principal_id: principalId,
       access: 'direct',
       roles: [],
-      added_by: input.addedBy,
+      // Boot repair of a workspace without a system principal: the master adds itself.
+      added_by: input.addedBy ?? principalId,
     })
     .execute();
   await tx
@@ -301,12 +302,12 @@ export async function repairRoomMasters(tx: Tx): Promise<number> {
   let made = 0;
   for (const r of rooms) {
     if (r.template_key === 'room-master') continue;
-    const system = await getSystemPrincipalId(tx, r.workspace_id);
+    const system = await getSystemPrincipalId(tx, r.workspace_id).catch(() => undefined);
     await createRoomMaster(tx, {
       workspaceId: r.workspace_id,
       roomId: r.id,
       roomName: r.name,
-      addedBy: system,
+      ...(system ? { addedBy: system } : {}),
     });
     made += 1;
   }

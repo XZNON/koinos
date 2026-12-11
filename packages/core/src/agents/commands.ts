@@ -217,10 +217,10 @@ async function loadManaged(db: Db | Tx, actor: Actor, principalId: string, forUp
   if (forUpdate) q = q.forUpdate();
   const d = await q.executeTakeFirst();
   if (!d) throw notFound();
-  const [seen] = await buildAgentDtos(db as Db, actor, [principalId]);
+  const [seen] = await buildAgentDtos(db, actor, [principalId]);
   if (!seen) throw notFound();
   if (
-    !(await canManageAgent(db as Db, actor, d)) ||
+    !(await canManageAgent(db, actor, d)) ||
     d.scope === 'task' ||
     d.template_key === 'personal'
   ) {
