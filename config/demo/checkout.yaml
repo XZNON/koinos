@@ -21,7 +21,11 @@ rooms:
     lead: asha
     judgments_enabled: true
     master: Frontend master
-    specialist: { team: frontend, display_name: Frontend specialist }
+    specialist:
+      template: worker
+      team: frontend
+      display_name: Frontend specialist
+      duty: Do the task as described, keep the result short, and say plainly when you could not finish.
     members:
       - { who: asha, roles: [publisher] }
       - { who: ben, roles: [editor] }
@@ -34,7 +38,11 @@ rooms:
     # The Frontend master may ask Backend (10 section 8 step 4): the agent needs ask access as well as Asha.
     ask_from: [frontend]
     master: Backend master
-    specialist: { team: backend, display_name: Backend specialist }
+    specialist:
+      template: worker
+      team: backend
+      display_name: Backend specialist
+      duty: Do the task as described, keep the result short, and say plainly when you could not finish.
     members:
       - { who: ben, roles: [disclosure_owner, decision_authority] }
       # Asha may ask Backend but not read it (10 section 8 step 4); a private room needs a row.
@@ -45,7 +53,11 @@ rooms:
     judgments_enabled: true
     master: QA master
     # The QA agent accepts only `verify` tasks: the unsuitable assignee of demo step 2.
-    specialist: { team: qa, display_name: QA agent }
+    specialist:
+      template: reviewer
+      team: qa
+      display_name: QA agent
+      duty: Check the work against the expected result and the completion criteria. Report what you find, and say plainly when you could not check something.
     # The Frontend master delegates verify tasks to it (step 5): it must read Frontend.
     specialist_in: [frontend]
     members:

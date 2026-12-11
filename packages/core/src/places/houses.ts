@@ -4,12 +4,12 @@ import {
   type HouseDto,
   type HouseGrantDto,
   type HouseSummaryDto,
-  type PrincipalRef,
   type SetGrantBody,
 } from '@koinos/contracts';
 import type { Db } from '@koinos/db';
 import { sql } from 'kysely';
 import type { Actor } from '../authz/actor.js';
+import { buildAgentDtos } from '../agents/read.js';
 import { listHouseDecisionHeads } from '../decisions/read.js';
 import { check } from '../authz/check.js';
 import { authorizeHouse } from '../authz/load.js';
@@ -72,8 +72,18 @@ export async function getHouse(db: Db, actor: Actor, houseId: string): Promise<H
     const principal = refs.get(g.principal_id);
     return principal ? [{ principal, level: HouseLevel.parse(g.level), isAdmin: g.is_admin }] : [];
   });
-  const agents: PrincipalRef[] = [...refs.values()].filter(
-    (p) => p.kind === 'agent' || p.kind === 'external_agent',
+  const houseAgents = await db
+    .selectFrom('agent_definition')
+    .select('principal_id')
+    .distinct()
+    .where('house_id', '=', houseId)
+    .where('scope', '=', 'house')
+    .where('status', '<>', 'retired')
+    .execute();
+  const agents = await buildAgentDtos(
+    db,
+    actor,
+    houseAgents.map((a) => a.principal_id),
   );
   return {
     id: house.id,

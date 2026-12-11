@@ -1,7 +1,9 @@
 import type { PrincipalKind, TaskStatus } from '@koinos/contracts';
 import type { Db, Tx } from '@koinos/db';
 import { sql } from 'kysely';
+import { decideRoomAccess } from '../authz/access.js';
 import { roomReaders } from '../authz/audience.js';
+import { loadRoomFacts } from '../authz/load.js';
 import { routeTaskLifecycle, type TaskLifecycleEvent } from '../chat/router.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
@@ -9,7 +11,7 @@ import { writeNotification } from '../notifications/write.js';
 import { createAttemptRun } from '../runs/create.js';
 import { canStartAttempt, startInternalAttempt } from './attempt-start.js';
 import { lockTask, type TaskRow } from './guard.js';
-import { isSuitable, nextStatus, type TaskEvent } from './rules.js';
+import { nextStatus, type TaskEvent } from './rules.js';
 
 /** Who a transition is attributed to. */
 export interface Who {
@@ -218,6 +220,24 @@ export async function acceptTask(tx: Tx, task: TaskRow, who: Who): Promise<TaskR
 }
 
 /**
+ * Suitability (01, D24): the kind is accepted, the agent has `direct` access to the task's room, and
+ * the teams match when both are set. Returns why it is not, or null.
+ */
+export async function unsuitableReason(
+  tx: Db | Tx,
+  agentId: string,
+  definition: { accepts: readonly string[]; team: string | null },
+  task: { kind: string; team: string | null; workspace_id: string; room_id: string },
+): Promise<'kind' | 'team' | 'not_member' | null> {
+  if (!definition.accepts.includes(task.kind)) return 'kind';
+  const loaded = await loadRoomFacts(tx, task.workspace_id, agentId, task.room_id);
+  if (!loaded || decideRoomAccess(loaded.facts).access !== 'direct') return 'not_member';
+  if (task.team !== null && definition.team !== null && definition.team !== task.team)
+    return 'team';
+  return null;
+}
+
+/**
  * The acceptance check after an offer (05 Task, D05). A person or an external agent stays `offered`
  * (the person is notified, P2). An internal agent that is unsuitable sends the task to `unassigned`
  * with P1 to owner and lead and the reason in the event; a suitable one accepts at once.
@@ -257,10 +277,11 @@ export async function offerTo(tx: Tx, task: TaskRow, who: Who): Promise<TaskRow>
     return task;
   }
   const definition = await latestDefinition(tx, assignee.id);
-  if (!definition || !isSuitable(definition, { kind: task.kind as 'work', team: task.team })) {
+  const mismatch = definition ? await unsuitableReason(tx, assignee.id, definition, task) : 'kind';
+  if (mismatch) {
     const next = await setStatus(tx, task, 'unsuitable', who, {
       reason: 'unsuitable',
-      payload: { agentId: assignee.id, kind: task.kind, team: task.team },
+      payload: { agentId: assignee.id, kind: task.kind, team: task.team, mismatch },
       set: { assignee_principal_id: null },
     });
     const lead = await leadOf(tx, task.room_id);

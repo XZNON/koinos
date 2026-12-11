@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RoleTemplateKey } from './agents.js';
 import { HouseLevel, ReleaseScope, RoomAccess, RoomKind, RoomRole } from './states.js';
 
 const Key = z.string().regex(/^[a-z][a-z0-9-]*$/);
@@ -16,7 +17,15 @@ const Room = z
     lead: Key.optional(),
     judgments_enabled: z.boolean(),
     master: z.string().min(1),
-    specialist: z.object({ team: z.string().min(1), display_name: z.string().min(1) }).strict(),
+    /** An agent role of the House (D24, V1-50): created from `template` with this name, team and duty. */
+    specialist: z
+      .object({
+        template: RoleTemplateKey,
+        team: z.string().min(1),
+        display_name: z.string().min(1),
+        duty: z.string().min(1).max(2_000),
+      })
+      .strict(),
     /** Other rooms this room's specialist is a direct member of (it must read a room to take a task of it). */
     specialist_in: z.array(Key).default([]),
     /** Rooms whose master may ask this room (an ask needs room.ask for the agent as well as the person). */

@@ -71,8 +71,12 @@ export { cancelQueuedRuns, endRun, endRunInTx, type EndRunInput } from './runs/e
 export { markRunReady } from './runs/ready.js';
 export { stopRunCommand, viewerCanStopRun } from './runs/stop.js';
 export { getProvenance } from './runs/provenance.js';
+export * from './agents/index.js';
 export {
   createAgentFromTemplate,
+  createRoomMaster,
+  repairRoomMasters,
+  templateByKey,
   loadAgentTemplates,
   setAgentTemplates,
   syncAgentDefinitions,

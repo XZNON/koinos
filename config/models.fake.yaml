@@ -17,6 +17,7 @@ routes:
     context_window: 32000
     max_output_tokens: 4000
     context_tokens: 8000
+    selectable: true
     drop_params: [temperature]
     # Fake, not a published price: non-zero so that a small ceiling can refuse the estimate.
     price_usd_per_mtok: { input: 1, output: 5 }

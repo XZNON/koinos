@@ -32,7 +32,14 @@ async function main(): Promise<void> {
   // Boot fails, naming the variable, when a route in use has no provider key (12 �2).
   const agentRoutes = templates.map((t) => t.model_route);
   const models = loadModelsConfig(env.modelsConfigPath, process.env, {
-    inUse: (file) => routesInUse(file, agentRoutes),
+    inUse: (file) =>
+      routesInUse(file, [
+        ...agentRoutes,
+        // A person may choose a selectable route for a role (D24), so its provider key is required too.
+        ...Object.entries(file.routes)
+          .filter(([, r]) => r.selectable)
+          .map(([name]) => name),
+      ]),
   });
   // `web` is the only gateway process, so no reservation survives a restart (ruling 5 on #23).
   await clearStaleReservations(handle.db, new Date());

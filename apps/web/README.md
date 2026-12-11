@@ -52,3 +52,5 @@ Decisions and holds (S9a): `routes/decisions.ts` (`GET /rooms/:id/decisions`, `P
 Releases (S10a): `routes/publications.ts` (`GET|POST /rooms/:id/publications`, `POST /publications/:id/release|reject|withdraw`; the list returns `{ items }`) and `routes/clearance.ts` (`POST /holds/:id/grant-clearance`). Role-gated: no `controlGeneration`.
 
 Personal access tokens (S11a): `routes/tokens.ts` (`GET|POST /tokens`, `DELETE /tokens/:id`, auth `either`; a persona is `forbidden`). `POST /mcp` dispatches on the bearer: `kr_` run token or `kp_` PAT; a PAT never authenticates a browser or Forge route.
+
+Agents (S15): `routes/agents.ts` (`GET /agent-templates`, `GET /agents/:id`, `GET|POST /rooms/:id/agents`, `POST /houses/:id/agents`, `PUT /agents/:id/rooms`, `PATCH /agents/:id`, `POST /agents/:id/retire`). `selectableRoutes` comes from the `selectable` routes of `models` unless a test passes them.

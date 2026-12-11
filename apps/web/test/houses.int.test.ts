@@ -96,7 +96,7 @@ describe('houses', () => {
       (await api(s.app, 'GET', `/houses/${f.houseId}`, { session: sessions.explicit! })).body,
     );
     expect(house.rooms.map((r) => r.id).sort()).toEqual([f.room.id, f.privateRoom.id].sort());
-    expect(house.agents.map((a) => a.id)).toEqual([]);
+    expect(house.agents.map((a) => a.principal.id)).toEqual([]);
   });
 
   it('grants: workspace admin and House admin may set and delete, an explicit member gets 403', async () => {

@@ -26,25 +26,19 @@ const versions = async (principalId: string): Promise<number[]> =>
   ).map((r) => r.version);
 
 describe('agent definitions from YAML', () => {
-  it('the repository templates parse', () => {
+  it('the repository templates parse: four keys, none names a team', () => {
     const files = loadAgentTemplates(DEFAULT_AGENTS_DIR);
-    expect(files.map((f) => f.kind).sort()).toEqual([
+    expect(files.map((f) => f.key).sort()).toEqual([
       'personal',
-      'room_master',
-      'specialist',
-      'specialist',
-      'specialist',
+      'reviewer',
+      'room-master',
+      'worker',
     ]);
-    expect(
-      files
-        .filter((f) => f.kind === 'specialist')
-        .map((f) => f.team)
-        .sort(),
-    ).toEqual(['backend', 'frontend', 'qa']);
-    expect(files.find((f) => f.kind === 'specialist' && f.team === 'qa')).toMatchObject({
-      team: 'qa',
+    expect(files.find((f) => f.key === 'reviewer')).toMatchObject({
+      kind: 'specialist',
       accepts: ['verify'],
     });
+    expect(files.find((f) => f.key === 'worker')).toMatchObject({ accepts: ['work'] });
   });
 
   it('an unchanged YAML file creates no new version; a changed prompt creates version + 1', async () => {
@@ -64,17 +58,15 @@ describe('agent definitions from YAML', () => {
     expect(await versions(f.masterAgentId)).toEqual([1, 2, 3]);
   });
 
-  it('the QA template changes only agents of its kind and team', async () => {
+  it('the reviewer template changes only agents made from it', async () => {
     const f = await taskRoom(t.db);
-    const qa = loadAgentTemplates(DEFAULT_AGENTS_DIR).find(
-      (x) => x.kind === 'specialist' && x.team === 'qa',
-    );
-    if (!qa) throw new Error('template');
-    await syncAgentDefinitions(t.db, [qa]);
+    const reviewer = loadAgentTemplates(DEFAULT_AGENTS_DIR).find((x) => x.key === 'reviewer');
+    if (!reviewer) throw new Error('template');
+    await syncAgentDefinitions(t.db, [reviewer]);
     expect(await versions(f.qaAgentId)).toEqual([1, 2]);
     expect(await versions(f.devAgentId)).toEqual([1]);
     expect(await versions(f.masterAgentId)).toEqual([1]);
-    expect(await syncAgentDefinitions(t.db, [qa])).toBe(0);
+    expect(await syncAgentDefinitions(t.db, [reviewer])).toBe(0);
   });
 
   it('a run pins the version current at its creation', async () => {

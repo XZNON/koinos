@@ -73,11 +73,12 @@ describe('queuedLine', () => {
         agent,
         kind: 'verify',
         team: 'frontend',
+        reason: 'team',
       }),
     ).toBe('Queued for Lena Lead: QA Agent does not accept verify for team frontend');
   });
   it('omits the team when the task has none, and never invents a person', () => {
-    expect(queuedLine({ principal: null, agent, kind: 'work', team: null })).toBe(
+    expect(queuedLine({ principal: null, agent, kind: 'work', team: null, reason: 'kind' })).toBe(
       'Queued: QA Agent does not accept work',
     );
   });

@@ -27,6 +27,7 @@ routes:
     context_window: 128000
     max_output_tokens: 16000
     context_tokens: 32000
+    selectable: true
     price_usd_per_mtok: { input: 0.10, output: 0.50 }
     request_extra:
       provider: { order: [Anthropic], allow_fallbacks: false }

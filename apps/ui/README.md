@@ -77,3 +77,5 @@ Light only; tokens are CSS variables in `src/styles.css` (`@theme static`), so a
 - Tour targets are `data-tour="…"` attributes: `nav-home`, `nav-houses`, `inbox`, `help` (Shell and Nav), and `composer`, `room-tabs`, `task-board`, `send-card` (to be added on the room, board and Draft elements). A missing target still shows the step text. The tour marks its target with `data-tour-active` (outline in `help/help.css`); it never covers or blocks the page.
 - `<WelcomeCard />` goes at the top of Home. `<InfoTip screen="…" topic="…">text</InfoTip>` goes beside a title; `screen` becomes `aria-label="About <screen>"`, `topic` is a slug in `content.ts`. Keep the `screen` name free of the reserved words in the Design system section (Playwright substring match), for example "About this page" rather than "About Task".
 - Nothing opens by itself.
+
+Agents (S15): `src/agents/` mounts the Agents list in the room members panel (`AgentsList`), the House roster (`HouseRoster`), the agent card and the Add agent and Edit form. Layout is minimal; the UI pass (#86-#90) restyles it.

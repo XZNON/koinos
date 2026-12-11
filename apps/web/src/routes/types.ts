@@ -22,6 +22,8 @@ export interface RouteDeps {
   demoAllowed: boolean;
   /** Armed demo faults of this process (DN-15). */
   faults: FaultStore;
+  /** Routes a person may choose for an agent role (08 section 5, D24). */
+  selectableRoutes: readonly string[];
 }
 
 export type RouteRegistrar = (app: FastifyInstance, deps: RouteDeps) => void;
