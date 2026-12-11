@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { attribute } from '../lib/attribution.js';
+import { Button, SectionHeader } from '../ui/index.js';
 import { AgentCard, TEMPLATE_NAMES } from './AgentCard.js';
 import { AgentForm } from './AgentForm.js';
 import { useRoomAgents } from './api.js';
@@ -12,8 +13,8 @@ export function AgentsList({ roomId }: { roomId: string }) {
   if (!agents.data) return null;
   const card = agents.data.items.find((a) => a.principal.id === open);
   return (
-    <section aria-label="Agents" className="mt-4" data-testid="agents-list">
-      <h3 className="mb-1 font-medium">Agents</h3>
+    <section aria-label="Agents" className="mt-4 flex flex-col gap-2" data-testid="agents-list">
+      <SectionHeader title="Agents" />
       <ul className="flex flex-col gap-1">
         {agents.data.items.map((a) => {
           const who = attribute(a.principal);
@@ -30,9 +31,9 @@ export function AgentsList({ roomId }: { roomId: string }) {
       </ul>
       {card && <AgentCard agent={card} onClose={() => setOpen(null)} />}
       {agents.data.viewerCan.add && !adding && (
-        <button type="button" className="mt-2 underline" onClick={() => setAdding(true)}>
+        <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>
           Add agent
-        </button>
+        </Button>
       )}
       {adding && <AgentForm target={{ roomId }} onDone={() => setAdding(false)} />}
     </section>

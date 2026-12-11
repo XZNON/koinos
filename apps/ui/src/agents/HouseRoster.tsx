@@ -1,6 +1,7 @@
 import type { HouseDto } from '@koinos/contracts';
 import { useState } from 'react';
 import { attribute } from '../lib/attribution.js';
+import { Button, SectionHeader } from '../ui/index.js';
 import { AgentCard } from './AgentCard.js';
 import { AgentForm } from './AgentForm.js';
 
@@ -10,8 +11,8 @@ export function HouseRoster({ house, isHouseAdmin }: { house: HouseDto; isHouseA
   const [open, setOpen] = useState<string | null>(null);
   const card = house.agents.find((a) => a.principal.id === open);
   return (
-    <div>
-      <h2 className="mb-2 font-medium">Agents</h2>
+    <div className="flex flex-col gap-3">
+      <SectionHeader title="Agents" />
       {house.agents.length === 0 ? (
         <p className="text-sm text-ink-muted">No agents in this House.</p>
       ) : (
@@ -34,9 +35,9 @@ export function HouseRoster({ house, isHouseAdmin }: { house: HouseDto; isHouseA
       )}
       {card && <AgentCard agent={card} houseRooms={house.rooms} onClose={() => setOpen(null)} />}
       {isHouseAdmin && !adding && (
-        <button type="button" className="mt-2 underline" onClick={() => setAdding(true)}>
+        <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>
           Add agent
-        </button>
+        </Button>
       )}
       {adding && (
         <AgentForm
