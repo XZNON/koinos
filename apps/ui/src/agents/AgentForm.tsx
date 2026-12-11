@@ -1,3 +1,4 @@
+import { Button, fieldClass } from '../ui/index.js';
 import type { AgentDto, RoomSummaryDto, ToolName } from '@koinos/contracts';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '../api/client.js';
@@ -11,7 +12,7 @@ function Field({ label, error, children }: { label: string; error?: string; chil
       <span>{label}</span>
       {children}
       {error && (
-        <span role="alert" className="text-xs text-red-700">
+        <span role="alert" className="text-xs text-danger">
           {error}
         </span>
       )}
@@ -51,7 +52,7 @@ export function AgentForm(props: {
   const [team, setTeam] = useState(agent?.team ?? '');
   const [roomIds, setRoomIds] = useState<string[]>([]);
   const [saved, setSaved] = useState<string | null>(null);
-  if (!templates.data || !template) return <p className="text-sm text-gray-500">Loading…</p>;
+  if (!templates.data || !template) return <p className="text-sm text-ink-muted">Loading…</p>;
 
   const toolSet = tools ?? template.toolGrant;
   const acceptSet = accepts ?? template.accepts;
@@ -98,7 +99,7 @@ export function AgentForm(props: {
   return (
     <form
       data-testid="agent-form"
-      className="mt-2 flex flex-col gap-2 rounded border border-gray-200 p-2"
+      className="mt-2 flex flex-col gap-2 rounded border border-line p-2"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
@@ -107,7 +108,7 @@ export function AgentForm(props: {
       {!agent && (
         <Field label="Template">
           <select
-            className="rounded border border-gray-300 p-1"
+            className={fieldClass}
             value={templateKey}
             onChange={(e) => {
               setTemplateKey(e.target.value as 'worker' | 'reviewer');
@@ -126,7 +127,7 @@ export function AgentForm(props: {
       )}
       <Field label="Name" error={fieldError(error, 'name')}>
         <input
-          className="rounded border border-gray-300 p-1"
+          className={fieldClass}
           maxLength={40}
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -134,7 +135,7 @@ export function AgentForm(props: {
       </Field>
       <Field label="What is this agent for?" error={fieldError(error, 'duty')}>
         <textarea
-          className="rounded border border-gray-300 p-1"
+          className={fieldClass}
           maxLength={2000}
           value={duty}
           onChange={(e) => setDuty(e.target.value)}
@@ -153,7 +154,7 @@ export function AgentForm(props: {
           </label>
         ))}
         {fieldError(error, 'toolGrant') && (
-          <span role="alert" className="text-xs text-red-700">
+          <span role="alert" className="text-xs text-danger">
             {fieldError(error, 'toolGrant')}
           </span>
         )}
@@ -173,7 +174,7 @@ export function AgentForm(props: {
       </fieldset>
       <Field label="Model route" error={fieldError(error, 'modelRoute')}>
         <select
-          className="rounded border border-gray-300 p-1"
+          className={fieldClass}
           value={routeValue}
           onChange={(e) => setRoute(e.target.value)}
         >
@@ -186,7 +187,7 @@ export function AgentForm(props: {
       </Field>
       <Field label="Team (optional)">
         <input
-          className="rounded border border-gray-300 p-1"
+          className={fieldClass}
           maxLength={40}
           value={team}
           onChange={(e) => setTeam(e.target.value)}
@@ -210,19 +211,15 @@ export function AgentForm(props: {
         </fieldset>
       )}
       {error && !(error instanceof ApiError && error.details?.field) && (
-        <p role="alert" className="text-xs text-red-700">
+        <p role="alert" className="text-xs text-danger">
           {error.message}
         </p>
       )}
-      {saved && <p className="text-xs text-green-800">{saved}</p>}
+      {saved && <p className="text-xs text-ink">{saved}</p>}
       <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={mutation.isPending || !name.trim() || !duty.trim()}
-          className="rounded bg-gray-900 px-3 py-1 text-white disabled:opacity-50"
-        >
+        <Button type="submit" disabled={mutation.isPending || !name.trim() || !duty.trim()}>
           {agent ? 'Save' : 'Create agent'}
-        </button>
+        </Button>
         <button type="button" className="underline" onClick={props.onDone}>
           Close
         </button>

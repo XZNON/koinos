@@ -13,7 +13,7 @@ export function HouseRoster({ house, isHouseAdmin }: { house: HouseDto; isHouseA
     <div>
       <h2 className="mb-2 font-medium">Agents</h2>
       {house.agents.length === 0 ? (
-        <p className="text-sm text-gray-600">No agents in this House.</p>
+        <p className="text-sm text-ink-muted">No agents in this House.</p>
       ) : (
         <ul className="text-sm">
           {house.agents.map((a) => {
@@ -24,7 +24,7 @@ export function HouseRoster({ house, isHouseAdmin }: { house: HouseDto; isHouseA
                   {who.name}
                 </button>{' '}
                 {who.labels.map((l) => `· ${l}`).join(' ')}
-                <span className="ml-2 text-xs text-gray-600">
+                <span className="ml-2 text-xs text-ink-muted">
                   {a.rooms.map((r) => r.name).join(', ') || 'no rooms'}
                 </span>
               </li>

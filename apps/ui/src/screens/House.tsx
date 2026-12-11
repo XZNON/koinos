@@ -8,8 +8,7 @@ import { InviteForm } from '../admin/InviteForm.js';
 import { isNotFound } from '../api/client.js';
 import { useCreateRoom, useHouse } from '../api/places.js';
 import { useSession } from '../api/queries.js';
-import { attribute } from '../lib/attribution.js';
-import { Avatar, Badge, Button, Card, Field, Input, Panel, SectionHeader } from '../ui/index.js';
+import { Badge, Button, Card, Field, Input, Panel, SectionHeader } from '../ui/index.js';
 import { NotFound } from './NotFound.js';
 
 function CreateRoomForm({ houseId, canShared }: { houseId: string; canShared: boolean }) {

@@ -32,19 +32,19 @@ export function AgentCard({
       role="dialog"
       aria-label={`Agent card for ${name}`}
       data-testid="agent-card"
-      className="mt-2 rounded border border-gray-300 p-3 text-sm"
+      className="mt-2 rounded border border-line p-3 text-sm"
     >
       <div className="font-medium">
         {who.name} {who.labels.map((l) => `· ${l}`).join(' ')}
         {agent.status === 'retired' && ' · retired'}
       </div>
-      <div className="mt-1 text-xs text-gray-600">
+      <div className="mt-1 text-xs text-ink-muted">
         {agent.createdBy
           ? `Duty written by ${agent.createdBy.displayName}`
           : `Duty from template ${TEMPLATE_NAMES[agent.templateKey]}`}
       </div>
       <p className="whitespace-pre-wrap">{agent.duty}</p>
-      <dl className="mt-2 text-xs text-gray-700">
+      <dl className="mt-2 text-xs text-ink">
         <div>Version {agent.version}</div>
         <div>Template {TEMPLATE_NAMES[agent.templateKey]}</div>
         {agent.team && <div>Team {agent.team}</div>}
@@ -84,7 +84,7 @@ export function AgentCard({
             Save rooms
           </button>
           {setRooms.error && (
-            <p role="alert" className="text-xs text-red-700">
+            <p role="alert" className="text-xs text-danger">
               {setRooms.error.message}
             </p>
           )}
@@ -124,7 +124,7 @@ export function AgentCard({
         </button>
       </div>
       {retire.error && (
-        <p role="alert" className="text-xs text-red-700">
+        <p role="alert" className="text-xs text-danger">
           {retire.error.message}
         </p>
       )}
