@@ -5,6 +5,8 @@ import { useLocation, useNavigate } from 'react-router';
 import { isNotFound } from '../api/client.js';
 import { useApiClient } from '../api/context.js';
 import { sessionKey } from '../api/queries.js';
+import { Button, Field, Input } from '../ui/index.js';
+import { AuthCard, FormError } from './AuthCard.js';
 
 /** `/reset#<token>`: sets a new password; the token travels in the fragment and the body only. */
 export function ResetPassword() {
@@ -28,45 +30,36 @@ export function ResetPassword() {
 
   if (token.length === 0) {
     return (
-      <main className="mx-auto mt-24 max-w-sm p-4">
-        <h1 className="text-xl font-semibold">Reset link not found</h1>
-        <p className="text-sm">
-          This link is invalid, used or expired. Ask an admin for a new one.
-        </p>
-      </main>
+      <AuthCard
+        title="Reset link not found"
+        intro="This link is invalid, used or expired. Ask an admin for a new one."
+      />
     );
   }
   return (
-    <main className="mx-auto mt-24 max-w-sm p-4">
-      <h1 className="mb-4 text-xl font-semibold">Set a new password</h1>
+    <AuthCard title="Set a new password">
       <form onSubmit={submit} className="flex flex-col gap-3">
-        <label className="flex flex-col gap-1 text-sm">
-          New password (at least 8 characters)
-          <input
+        <Field label="New password (at least 8 characters)">
+          <Input
             type="password"
             autoComplete="new-password"
             required
             minLength={8}
-            className="rounded border border-gray-300 p-2"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-        </label>
+        </Field>
         {reset.isError && (
-          <p role="alert" className="text-sm text-red-700">
+          <FormError>
             {isNotFound(reset.error)
               ? 'This link is invalid, used or expired. Ask an admin for a new one.'
               : reset.error.message}
-          </p>
+          </FormError>
         )}
-        <button
-          type="submit"
-          disabled={reset.isPending}
-          className="rounded bg-gray-900 p-2 text-sm text-white disabled:opacity-50"
-        >
+        <Button type="submit" variant="primary" loading={reset.isPending}>
           {reset.isPending ? 'Saving…' : 'Set password'}
-        </button>
+        </Button>
       </form>
-    </main>
+    </AuthCard>
   );
 }

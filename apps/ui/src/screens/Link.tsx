@@ -5,6 +5,8 @@ import type { FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useApiClient } from '../api/context.js';
 import { sessionKey } from '../api/queries.js';
+import { Button, Field, Input } from '../ui/index.js';
+import { AuthCard, AuthLoading, FormError } from './AuthCard.js';
 
 /** `/link#<code>` (standalone, 10 §2): join this account to the Jira person that made the code. */
 export function Link() {
@@ -39,59 +41,44 @@ export function Link() {
 
   if (code === null || preview.isError || (preview.data && preview.data.kind !== 'account_link')) {
     return (
-      <main className="mx-auto mt-24 max-w-sm p-4">
-        <h1 className="text-xl font-semibold">Link code not found</h1>
-        <p className="text-sm">
-          This code is invalid, used or expired. Create a new one in Jira under Settings.
-        </p>
-      </main>
+      <AuthCard
+        title="Link code not found"
+        intro="This code is invalid, used or expired. Create a new one in Jira under Settings."
+      />
     );
   }
-  if (!preview.data) return <p className="p-6 text-sm text-gray-500">Loading…</p>;
+  if (!preview.data) return <AuthLoading />;
 
   return (
-    <main className="mx-auto mt-24 max-w-sm p-4">
-      <h1 className="mb-1 text-xl font-semibold">Link your account</h1>
-      <p className="text-sm">
-        This connects your Koinos account to your Jira identity in {preview.data.workspaceName}.
-      </p>
-      <form onSubmit={submit} className="mt-4 flex flex-col gap-3">
-        <label className="flex flex-col gap-1 text-sm">
-          Email
-          <input
+    <AuthCard
+      title="Link your account"
+      intro={`This connects your Koinos account to your Jira identity in ${preview.data.workspaceName}.`}
+    >
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <Field label="Email">
+          <Input
             type="email"
             required
             autoComplete="email"
-            className="rounded border border-gray-300 p-2"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          Password (a new account needs at least 8 characters)
-          <input
+        </Field>
+        <Field label="Password (a new account needs at least 8 characters)">
+          <Input
             type="password"
             autoComplete="current-password"
             required
             minLength={8}
-            className="rounded border border-gray-300 p-2"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-        </label>
-        {redeem.isError && (
-          <p role="alert" className="text-sm text-red-700">
-            {redeem.error.message}
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={redeem.isPending}
-          className="rounded bg-gray-900 p-2 text-sm text-white disabled:opacity-50"
-        >
+        </Field>
+        {redeem.isError && <FormError>{redeem.error.message}</FormError>}
+        <Button type="submit" variant="primary" loading={redeem.isPending}>
           {redeem.isPending ? 'Linking…' : 'Sign in or create account, then link'}
-        </button>
+        </Button>
       </form>
-    </main>
+    </AuthCard>
   );
 }

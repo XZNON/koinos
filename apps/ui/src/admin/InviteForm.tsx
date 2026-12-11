@@ -2,6 +2,7 @@ import type { HouseLevel } from '@koinos/contracts';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useCreateInvitation } from '../api/places.js';
+import { Button, Field, Input, Select } from '../ui/index.js';
 import { OnceLinkDialog } from './OnceLinkDialog.js';
 import { closeLink, noLink, showLink, type OnceLinkState } from './once-link.js';
 
@@ -31,39 +32,23 @@ export function InviteForm({ houseId }: { houseId?: string }) {
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-end gap-2 text-sm">
-      <label className="flex flex-col gap-1">
-        Invite by email
-        <input
-          type="email"
-          required
-          className="rounded border border-gray-300 p-1"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-      </label>
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-3 text-sm">
+      <Field label="Invite by email" className="min-w-56 flex-1">
+        <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      </Field>
       {houseId && (
-        <label className="flex flex-col gap-1">
-          Grant level
-          <select
-            className="rounded border border-gray-300 p-1"
-            value={level}
-            onChange={(e) => setLevel(e.target.value as HouseLevel)}
-          >
+        <Field label="Grant level" className="min-w-48">
+          <Select value={level} onChange={(e) => setLevel(e.target.value as HouseLevel)}>
             <option value="full">Full (all rooms)</option>
             <option value="explicit">Explicit (chosen rooms)</option>
-          </select>
-        </label>
+          </Select>
+        </Field>
       )}
-      <button
-        type="submit"
-        disabled={create.isPending}
-        className="rounded bg-gray-900 px-3 py-1 text-white disabled:opacity-50"
-      >
+      <Button type="submit" variant="primary" loading={create.isPending}>
         Create invitation
-      </button>
+      </Button>
       {create.isError && (
-        <p role="alert" className="w-full text-red-700">
+        <p role="alert" className="w-full text-danger-ink">
           {create.error.message}
         </p>
       )}
