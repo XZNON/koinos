@@ -104,6 +104,9 @@ export function createTaskCommand(
           .where('id', '=', body.parentTaskId)
           .where('workspace_id', '=', actor.workspaceId)
           .where('room_id', '=', roomId)
+          // Lock order (04): task before room. The parent is locked here, before `lockRoomGeneration`, so a
+          // parent attempt run that holds the task and waits for the room cannot deadlock with this command.
+          .forUpdate()
           .executeTakeFirst();
         if (!parent)
           throw new KoinosError('validation_failed', 'The parent task is not in this room');

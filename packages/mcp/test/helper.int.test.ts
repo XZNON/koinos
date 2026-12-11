@@ -5,6 +5,7 @@ import {
   createTaskCommand,
   failTaskCommand,
   getAgent,
+  removeMemberCommand,
   postMessageCommand,
 } from '@koinos/core';
 import { memberWithHome, taskRoom, type TaskRoom } from '@koinos/testkit';
@@ -397,6 +398,15 @@ describe('helper end (INV-31)', () => {
     expect(out.body.status).toBe('unassigned');
     expect(out.body.assignee).toBeNull();
     expect(await rowsOf(helperId)).toHaveLength(1);
+  });
+
+  it('INV-31 removing a live helper from the room by hand is a conflict and changes nothing', async () => {
+    const { helperId } = await newHelperTask();
+    await expect(
+      removeMemberCommand(t.db, r.person.actor, r.roomId, helperId, key()),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    expect(await rowsOf(helperId)).toHaveLength(1);
+    expect((await definitionOf(helperId)).status).toBe('ready');
   });
 
   it('INV-09 an @mention of a helper activates nobody, and it is no part of R1', async () => {
