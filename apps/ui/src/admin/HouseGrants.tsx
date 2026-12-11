@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { usePrincipals, useSetGrant } from '../api/places.js';
 import { attribute } from '../lib/attribution.js';
+import { Badge, Button, Card, Field, Select } from '../ui/index.js';
 
 /** Members and grants of a House, and the form to set or change one (10 §2 House, Admin houses). */
 export function HouseGrants({ house }: { house: HouseDto }) {
@@ -18,36 +19,56 @@ export function HouseGrants({ house }: { house: HouseDto }) {
   };
 
   return (
-    <div className="text-sm">
-      <ul className="mb-3 flex flex-col gap-1" aria-label={`Grants of ${house.name}`}>
-        {house.grants.map((g) => (
-          <li key={g.principal.id} data-testid="grant-row">
-            {attribute(g.principal).name} · {g.level === 'full' ? 'Full' : 'Explicit'}
-            {g.isAdmin ? ' · House admin' : ''}
-            <button
-              type="button"
-              className="ml-2 underline"
-              onClick={() => {
-                set.mutate({
-                  principalId: g.principal.id,
-                  level: g.level,
-                  isAdmin: !g.isAdmin,
-                });
-              }}
-            >
-              {g.isAdmin ? 'Remove admin' : 'Make admin'}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col gap-1">
-          Person
-          <select
-            className="rounded border border-gray-300 p-1"
-            value={principalId}
-            onChange={(e) => setPrincipalId(e.target.value)}
-          >
+    <div className="flex flex-col gap-3 text-sm">
+      <Card className="overflow-x-auto overscroll-contain">
+        <table className="w-full text-left" aria-label={`Grants of ${house.name}`}>
+          <thead className="border-b border-line text-xs text-ink-muted">
+            <tr>
+              <th scope="col" className="px-3 py-2 font-medium">
+                Member
+              </th>
+              <th scope="col" className="px-3 py-2 font-medium">
+                Level
+              </th>
+              <th scope="col" className="px-3 py-2 font-medium">
+                Role
+              </th>
+              <th scope="col" className="px-3 py-2" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {house.grants.map((g) => (
+              <tr key={g.principal.id} data-testid="grant-row">
+                <td className="px-3 py-2 font-medium text-ink-strong">
+                  {attribute(g.principal).name}
+                </td>
+                <td className="px-3 py-2 text-ink">{g.level === 'full' ? 'Full' : 'Explicit'}</td>
+                <td className="px-3 py-2">
+                  {g.isAdmin ? <Badge tone="accent">House admin</Badge> : null}
+                </td>
+                <td className="px-3 py-2 text-right">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      set.mutate({
+                        principalId: g.principal.id,
+                        level: g.level,
+                        isAdmin: !g.isAdmin,
+                      });
+                    }}
+                  >
+                    {g.isAdmin ? 'Remove admin' : 'Make admin'}
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+      <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+        <Field label="Person" className="min-w-40">
+          <Select value={principalId} onChange={(e) => setPrincipalId(e.target.value)}>
             <option value="">Choose…</option>
             {principals.data
               ?.filter((p) => p.kind === 'user')
@@ -56,33 +77,24 @@ export function HouseGrants({ house }: { house: HouseDto }) {
                   {p.displayName}
                 </option>
               ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          Level
-          <select
-            className="rounded border border-gray-300 p-1"
-            value={level}
-            onChange={(e) => setLevel(e.target.value as HouseLevel)}
-          >
+          </Select>
+        </Field>
+        <Field label="Level" className="min-w-32">
+          <Select value={level} onChange={(e) => setLevel(e.target.value as HouseLevel)}>
             <option value="full">Full</option>
             <option value="explicit">Explicit</option>
-          </select>
-        </label>
-        <label className="flex items-center gap-1">
+          </Select>
+        </Field>
+        <label className="flex h-8 items-center gap-2 text-ink">
           <input type="checkbox" checked={isAdmin} onChange={(e) => setIsAdmin(e.target.checked)} />
           House admin
         </label>
-        <button
-          type="submit"
-          disabled={set.isPending || !principalId}
-          className="rounded bg-gray-900 px-3 py-1 text-white disabled:opacity-50"
-        >
+        <Button type="submit" variant="primary" loading={set.isPending} disabled={!principalId}>
           Set grant
-        </button>
+        </Button>
       </form>
       {set.isError && (
-        <p role="alert" className="mt-1 text-red-700">
+        <p role="alert" className="text-danger-ink">
           {set.error.message}
         </p>
       )}

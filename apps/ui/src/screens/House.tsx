@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
@@ -7,6 +8,7 @@ import { isNotFound } from '../api/client.js';
 import { useCreateRoom, useHouse } from '../api/places.js';
 import { useSession } from '../api/queries.js';
 import { attribute } from '../lib/attribution.js';
+import { Avatar, Badge, Button, Card, Field, Input, Panel, SectionHeader } from '../ui/index.js';
 import { NotFound } from './NotFound.js';
 
 function CreateRoomForm({ houseId, canShared }: { houseId: string; canShared: boolean }) {
@@ -21,17 +23,11 @@ function CreateRoomForm({ houseId, canShared }: { houseId: string; canShared: bo
     );
   };
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-end gap-2 text-sm">
-      <label className="flex flex-col gap-1">
-        Room name
-        <input
-          required
-          className="rounded border border-gray-300 p-1"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
-      <label className="flex items-center gap-1">
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-3 text-sm">
+      <Field label="Room name" className="min-w-48 flex-1">
+        <Input required value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <label className="flex h-8 items-center gap-2 text-ink">
         <input
           type="checkbox"
           checked={isPrivate || !canShared}
@@ -40,15 +36,11 @@ function CreateRoomForm({ houseId, canShared }: { houseId: string; canShared: bo
         />
         Private room
       </label>
-      <button
-        type="submit"
-        disabled={create.isPending}
-        className="rounded bg-gray-900 px-3 py-1 text-white disabled:opacity-50"
-      >
+      <Button type="submit" variant="primary" loading={create.isPending}>
         Create room
-      </button>
+      </Button>
       {create.isError && (
-        <p role="alert" className="w-full text-red-700">
+        <p role="alert" className="w-full text-danger-ink">
           {create.error.message}
         </p>
       )}
@@ -63,93 +55,120 @@ export function House() {
   const house = useHouse(houseId ?? '');
 
   if (!houseId || isNotFound(house.error)) return <NotFound />;
-  if (house.isPending) return <p className="p-6 text-sm text-gray-500">Loading…</p>;
+  if (house.isPending) return <p className="p-6 text-sm text-ink-muted">Loading…</p>;
   if (house.isError)
-    return <p className="p-6 text-sm text-red-700">Could not load this House. Reload to retry.</p>;
+    return (
+      <p className="p-6 text-sm text-danger-ink">Could not load this House. Reload to retry.</p>
+    );
 
   const data = house.data;
   const canCreate = data.myGrant !== null; // any `full` or `explicit` grant may create (ruling 4)
   const isHouseAdmin = Boolean(data.myGrant?.isAdmin) || Boolean(session.data?.isAdmin);
 
   return (
-    <section className="flex flex-col gap-5 p-4">
-      <h1 className="text-lg font-semibold">{data.name}</h1>
+    <section className="mx-auto flex max-w-5xl flex-col gap-6 p-4">
+      <h1 className="text-lg font-semibold text-ink-strong">{data.name}</h1>
 
       {data.decisionHeads.length > 0 && (
-        <div>
-          <h2 className="mb-2 font-medium">Decisions</h2>
-          <ul className="flex flex-col gap-1 text-sm">
-            {data.decisionHeads.map((d) => (
-              <li key={d.decisionId} data-testid="house-decision">
-                <Link to={`/rooms/${d.roomId}?panel=decisions`} className="underline">
-                  {d.key}
-                </Link>{' '}
-                v{d.revNo}: {d.value}
-              </li>
-            ))}
-          </ul>
+        <div className="flex flex-col gap-2">
+          <SectionHeader title="Decisions" />
+          <Card>
+            <ul className="divide-y divide-line text-sm">
+              {data.decisionHeads.map((d) => (
+                <li key={d.decisionId} data-testid="house-decision" className="px-3 py-2 text-ink">
+                  <Link
+                    to={`/rooms/${d.roomId}?panel=decisions`}
+                    className="font-medium text-accent-ink underline"
+                  >
+                    {d.key}
+                  </Link>{' '}
+                  v{d.revNo}: {d.value}
+                </li>
+              ))}
+            </ul>
+          </Card>
         </div>
       )}
 
-      <div>
-        <h2 className="mb-2 font-medium">Rooms</h2>
+      <div className="flex flex-col gap-3">
+        <SectionHeader title="Rooms" />
         {data.rooms.length === 0 ? (
-          <p className="text-sm text-gray-600">No rooms yet.</p>
+          <Card>
+            <p className="p-4 text-sm text-ink-muted">No rooms yet.</p>
+          </Card>
         ) : (
-          <ul className="flex flex-col gap-1 text-sm">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {data.rooms.map((room) => (
               <li key={room.id} data-testid="house-room">
-                {room.access === 'direct' ? (
-                  <Link to={`/rooms/${room.id}`} className="underline">
-                    {room.name}
-                  </Link>
-                ) : (
-                  <span>{room.name}</span>
-                )}
-                <span className="ml-2 text-xs text-gray-600">
-                  {room.access === 'direct' ? room.kind : 'ask only'}
-                </span>
+                <Card
+                  interactive={room.access === 'direct'}
+                  className="relative flex items-center justify-between gap-2 p-3 text-sm"
+                >
+                  {room.access === 'direct' ? (
+                    <Link
+                      to={`/rooms/${room.id}`}
+                      className="min-w-0 truncate font-medium text-ink-strong after:absolute after:inset-0 after:rounded-card"
+                    >
+                      {room.name}
+                    </Link>
+                  ) : (
+                    <span className="min-w-0 truncate font-medium text-ink-muted">{room.name}</span>
+                  )}
+                  <Badge tone={room.access === 'direct' ? 'neutral' : 'warning'}>
+                    {room.access !== 'direct' && (
+                      <Lock aria-hidden size={12} strokeWidth={2} absoluteStrokeWidth />
+                    )}
+                    {room.access === 'direct' ? room.kind : 'ask only'}
+                  </Badge>
+                </Card>
               </li>
             ))}
           </ul>
         )}
         {canCreate && (
-          <div className="mt-3">
+          <Panel>
             <CreateRoomForm
               houseId={data.id}
               canShared={data.myGrant?.level === 'full' || isHouseAdmin}
             />
-          </div>
+          </Panel>
         )}
       </div>
 
-      <div>
-        <h2 className="mb-2 font-medium">Agents</h2>
+      <div className="flex flex-col gap-3">
+        <SectionHeader title="Agents" />
         {data.agents.length === 0 ? (
-          <p className="text-sm text-gray-600">No agents in this House.</p>
+          <p className="text-sm text-ink-muted">No agents in this House.</p>
         ) : (
-          <ul className="text-sm">
-            {data.agents.map((a) => {
-              const who = attribute(a);
-              return (
-                <li key={a.id}>
-                  {who.name} {who.labels.map((l) => `· ${l}`).join(' ')}
-                </li>
-              );
-            })}
-          </ul>
+          <Card>
+            <ul className="divide-y divide-line text-sm">
+              {data.agents.map((a) => {
+                const who = attribute(a);
+                return (
+                  <li key={a.id} className="flex items-center gap-2 px-3 py-2 text-ink-strong">
+                    <Avatar name={who.name} kind="agent" size={24} />
+                    <span>
+                      {who.name} {who.labels.map((l) => `· ${l}`).join(' ')}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
         )}
       </div>
 
       {isHouseAdmin && (
         <>
-          <div>
-            <h2 className="mb-2 font-medium">Members and grants</h2>
+          <div className="flex flex-col gap-3">
+            <SectionHeader title="Members and grants" />
             <HouseGrants house={data} />
           </div>
-          <div>
-            <h2 className="mb-2 font-medium">Invite a member</h2>
-            <InviteForm houseId={data.id} />
+          <div className="flex flex-col gap-3">
+            <SectionHeader title="Invite a member" />
+            <Panel>
+              <InviteForm houseId={data.id} />
+            </Panel>
           </div>
         </>
       )}

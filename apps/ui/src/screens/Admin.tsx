@@ -19,6 +19,20 @@ import {
 import { useSession } from '../api/queries.js';
 import { attribute } from '../lib/attribution.js';
 import { demoTabVisible } from '../lib/persona.js';
+import {
+  Avatar,
+  Button,
+  Card,
+  Field,
+  Input,
+  Panel,
+  Select,
+  SectionHeader,
+  Badge,
+  tabClass,
+  tabListClass,
+  type Tone,
+} from '../ui/index.js';
 import { NotFound } from './NotFound.js';
 
 function ResetLinkForm() {
@@ -34,14 +48,9 @@ function ResetLinkForm() {
     );
   };
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-end gap-2 text-sm">
-      <label className="flex flex-col gap-1">
-        Reset password for
-        <select
-          className="rounded border border-gray-300 p-1"
-          value={targetId}
-          onChange={(e) => setTargetId(e.target.value)}
-        >
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-3 text-sm">
+      <Field label="Reset password for" className="min-w-56">
+        <Select value={targetId} onChange={(e) => setTargetId(e.target.value)}>
           <option value="">Choose…</option>
           {principals.data
             ?.filter((p) => p.kind === 'user')
@@ -50,17 +59,13 @@ function ResetLinkForm() {
                 {p.displayName}
               </option>
             ))}
-        </select>
-      </label>
-      <button
-        type="submit"
-        disabled={!targetId || create.isPending}
-        className="rounded bg-gray-900 px-3 py-1 text-white disabled:opacity-50"
-      >
+        </Select>
+      </Field>
+      <Button type="submit" variant="primary" loading={create.isPending} disabled={!targetId}>
         Create reset link
-      </button>
+      </Button>
       {create.isError && (
-        <p role="alert" className="w-full text-red-700">
+        <p role="alert" className="w-full text-danger-ink">
           {create.error.message}
         </p>
       )}
@@ -71,56 +76,69 @@ function ResetLinkForm() {
   );
 }
 
+const STATE_TONE: Record<string, Tone> = { pending: 'info', accepted: 'success' };
+
 function PeopleTab() {
   const principals = usePrincipals();
   const invitations = useInvitations();
   const revoke = useRevokeInvitation();
   return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <h2 className="mb-2 font-medium">People and agents</h2>
-        <ul className="text-sm" data-testid="principal-list">
-          {principals.data?.map((p) => {
-            const who = attribute(p);
-            return (
-              <li key={p.id}>
-                {who.name} {who.labels.map((l) => `· ${l}`).join(' ')}
-              </li>
-            );
-          })}
-        </ul>
+    <div className="flex max-w-3xl flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <SectionHeader title="People and agents" />
+        <Card>
+          <ul className="divide-y divide-line text-sm" data-testid="principal-list">
+            {principals.data?.map((p) => {
+              const who = attribute(p);
+              return (
+                <li key={p.id} className="flex items-center gap-2 px-3 py-2 text-ink-strong">
+                  <Avatar name={who.name} kind={p.kind === 'user' ? 'person' : 'agent'} size={24} />
+                  <span>
+                    {who.name} {who.labels.map((l) => `· ${l}`).join(' ')}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
       </div>
-      <div>
-        <h2 className="mb-2 font-medium">Invite</h2>
-        <InviteForm />
+      <div className="flex flex-col gap-2">
+        <SectionHeader title="Invite" />
+        <Panel>
+          <InviteForm />
+        </Panel>
       </div>
-      <div>
-        <h2 className="mb-2 font-medium">Password reset</h2>
-        <ResetLinkForm />
+      <div className="flex flex-col gap-2">
+        <SectionHeader title="Password reset" />
+        <Panel>
+          <ResetLinkForm />
+        </Panel>
       </div>
-      <div>
-        <h2 className="mb-2 font-medium">Invitations</h2>
-        {invitations.data?.length === 0 && <p className="text-sm text-gray-600">None.</p>}
-        <ul className="flex flex-col gap-1 text-sm">
+      <div className="flex flex-col gap-2">
+        <SectionHeader title="Invitations" />
+        {invitations.data?.length === 0 && <p className="text-sm text-ink-muted">None.</p>}
+        <ul className="flex flex-col gap-2 text-sm">
           {invitations.data?.map((i) => (
             <li key={i.id} data-testid="invitation-row">
-              {i.kind === 'password_reset' ? 'Password reset' : 'Member'}
-              {i.email ? ` · ${i.email}` : ''} · {i.state}
-              {i.state === 'pending' && (
-                <button
-                  type="button"
-                  className="ml-2 underline disabled:opacity-50"
-                  disabled={revoke.isPending}
-                  onClick={() => revoke.mutate(i.id)}
-                >
-                  Revoke
-                </button>
-              )}
+              <Card className="flex items-center justify-between gap-2 px-3 py-2 text-ink-strong">
+                <span className="flex items-center gap-2">
+                  <span>
+                    {i.kind === 'password_reset' ? 'Password reset' : 'Member'}
+                    {i.email ? ` · ${i.email}` : ''} ·
+                  </span>
+                  <Badge tone={STATE_TONE[i.state] ?? 'neutral'}>{i.state}</Badge>
+                </span>
+                {i.state === 'pending' && (
+                  <Button size="sm" disabled={revoke.isPending} onClick={() => revoke.mutate(i.id)}>
+                    Revoke
+                  </Button>
+                )}
+              </Card>
             </li>
           ))}
         </ul>
         {revoke.isError && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm text-danger-ink">
             {revoke.error.message}
           </p>
         )}
@@ -133,18 +151,22 @@ function HouseRow({ id, name }: { id: string; name: string }) {
   const [open, setOpen] = useState(false);
   const house = useHouse(open ? id : '');
   return (
-    <li className="rounded border border-gray-200 p-2 text-sm" data-testid="admin-house">
-      <Link to={`/houses/${id}`} className="font-medium underline">
-        {name}
-      </Link>
-      <button type="button" className="ml-3 underline" onClick={() => setOpen(!open)}>
-        {open ? 'Hide grants' : 'Grants'}
-      </button>
-      {open && house.data && (
-        <div className="mt-2">
-          <HouseGrants house={house.data} />
+    <li data-testid="admin-house">
+      <Card className="p-3 text-sm">
+        <div className="flex items-center justify-between gap-2">
+          <Link to={`/houses/${id}`} className="font-medium text-accent-ink underline">
+            {name}
+          </Link>
+          <Button size="sm" variant="ghost" onClick={() => setOpen(!open)}>
+            {open ? 'Hide grants' : 'Grants'}
+          </Button>
         </div>
-      )}
+        {open && house.data && (
+          <div className="mt-3">
+            <HouseGrants house={house.data} />
+          </div>
+        )}
+      </Card>
     </li>
   );
 }
@@ -158,27 +180,19 @@ function HousesTab() {
     create.mutate(name, { onSuccess: () => setName('') });
   };
   return (
-    <div className="flex flex-col gap-4">
-      <form onSubmit={submit} className="flex items-end gap-2 text-sm">
-        <label className="flex flex-col gap-1">
-          House name
-          <input
-            required
-            className="rounded border border-gray-300 p-1"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={create.isPending}
-          className="rounded bg-gray-900 px-3 py-1 text-white disabled:opacity-50"
-        >
-          Create House
-        </button>
-      </form>
+    <div className="flex max-w-3xl flex-col gap-4">
+      <Panel>
+        <form onSubmit={submit} className="flex items-end gap-3 text-sm">
+          <Field label="House name" className="min-w-56 flex-1">
+            <Input required value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Button type="submit" variant="primary" loading={create.isPending}>
+            Create House
+          </Button>
+        </form>
+      </Panel>
       {create.isError && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-danger-ink">
           {create.error.message}
         </p>
       )}
@@ -209,15 +223,15 @@ export function Admin() {
     wanted === 'houses' || wanted === 'ops' || (wanted === 'demo' && showDemo) ? wanted : 'people';
   return (
     <section className="p-4">
-      <h1 className="mb-3 text-lg font-semibold">Admin</h1>
-      <div role="tablist" className="mb-4 flex gap-4 border-b border-gray-200 text-sm">
+      <h1 className="mb-3 text-lg font-semibold text-ink-strong">Admin</h1>
+      <div role="tablist" className={`${tabListClass} mb-5`}>
         {tabs.map((t) => (
           <Link
             key={t.id}
             role="tab"
             aria-selected={tab === t.id}
             to={`/admin?tab=${t.id}`}
-            className={tab === t.id ? 'font-semibold' : ''}
+            className={tabClass(tab === t.id)}
           >
             {t.title}
           </Link>

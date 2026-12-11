@@ -7,11 +7,12 @@ import { useApiClient } from '../api/context.js';
 import { useExternalLink } from '../lib/open-external.js';
 import { isForge } from '../lib/runtime.js';
 import { PatSection } from '../settings/PatSection.js';
+import { Button, Panel } from '../ui/index.js';
 
 function LinkOpener({ url }: { url: string }) {
   const link = useExternalLink(url);
   return (
-    <a className="underline" {...link}>
+    <a className="text-sm font-medium text-accent-ink underline" {...link}>
       Open Koinos outside Jira
     </a>
   );
@@ -38,42 +39,46 @@ function UseOutsideJira() {
   const alreadyLinked = create.error instanceof ApiError && create.error.code === 'already_linked';
 
   return (
-    <section aria-labelledby="outside-jira" className="mt-6 max-w-md">
-      <h2 id="outside-jira" className="font-semibold">
-        Use Koinos outside Jira
-      </h2>
-      <p className="mt-1 text-sm text-gray-600">
-        Create a code, open the link, and sign in or create an account. The code works once and
-        expires in 10 minutes.
-      </p>
-      {result && hasCode(result) && (
-        <div className="mt-3 text-sm">
-          <p>
-            Your code:{' '}
-            <code className="rounded bg-gray-100 px-2 py-1 text-base tracking-widest">
-              {result.code}
-            </code>
-          </p>
-          <p className="mt-1">
-            <LinkOpener url={result.url} />
+    <section aria-labelledby="outside-jira" className="mt-6 max-w-xl">
+      <Panel className="flex flex-col gap-3">
+        <div>
+          <h2 id="outside-jira" className="text-sm font-semibold text-ink-strong">
+            Use Koinos outside Jira
+          </h2>
+          <p className="mt-0.5 text-sm text-ink-muted">
+            Create a code, open the link, and sign in or create an account. The code works once and
+            expires in 10 minutes.
           </p>
         </div>
-      )}
-      {create.isError && (
-        <p role="alert" className="mt-2 text-sm text-red-700">
-          {alreadyLinked
-            ? 'You already have a Koinos account linked to this Jira site.'
-            : create.error.message}
-        </p>
-      )}
-      <button
-        type="button"
-        disabled={create.isPending}
-        onClick={() => create.mutate()}
-        className="mt-3 rounded bg-gray-900 p-2 text-sm text-white disabled:opacity-50"
-      >
-        {create.isPending ? 'Creating…' : result ? 'Create a new code' : 'Create a code'}
-      </button>
+        {result && hasCode(result) && (
+          <div className="text-sm">
+            <p className="text-ink">
+              Your code:{' '}
+              <code className="rounded-control bg-sunken px-2 py-1 text-base tracking-widest text-ink-strong">
+                {result.code}
+              </code>
+            </p>
+            <p className="mt-1">
+              <LinkOpener url={result.url} />
+            </p>
+          </div>
+        )}
+        {create.isError && (
+          <p role="alert" className="text-sm text-danger-ink">
+            {alreadyLinked
+              ? 'You already have a Koinos account linked to this Jira site.'
+              : create.error.message}
+          </p>
+        )}
+        <Button
+          variant="primary"
+          className="self-start"
+          loading={create.isPending}
+          onClick={() => create.mutate()}
+        >
+          {create.isPending ? 'Creating…' : result ? 'Create a new code' : 'Create a code'}
+        </Button>
+      </Panel>
     </section>
   );
 }
@@ -81,8 +86,8 @@ function UseOutsideJira() {
 /** Settings (10 §2): personal access tokens (S11) and, in Forge, linking an outside account. */
 export function Settings() {
   return (
-    <div className="p-6">
-      <h1 className="text-xl font-semibold">Settings</h1>
+    <div className="mx-auto max-w-3xl p-6">
+      <h1 className="text-lg font-semibold text-ink-strong">Settings</h1>
       {isForge && <UseOutsideJira />}
       <PatSection />
     </div>
