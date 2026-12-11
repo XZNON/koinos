@@ -1,7 +1,9 @@
+import { Send } from 'lucide-react';
 import { useState } from 'react';
 import { ApiError, isNotFound } from '../../api/client.js';
 import { usePublications, usePublicationStep, useRoomName } from '../../api/releases.js';
 import type { PublicationVerb } from '../../api/releases.js';
+import { Badge, Button, EmptyState, Panel, type Tone } from '../../ui/index.js';
 import { emptyLine, releaseError, releaseRows } from '../../releases/panel-state.js';
 
 const LABEL: Record<PublicationVerb, string> = {
@@ -9,6 +11,12 @@ const LABEL: Record<PublicationVerb, string> = {
   reject: 'Reject',
   withdraw: 'Withdraw',
 };
+
+function statusTone(status: string): Tone {
+  if (status === 'Released') return 'success';
+  if (status.startsWith('Source')) return 'warning';
+  return 'info';
+}
 
 /** Room · releases (10 §2): this room's answers waiting for, or given, release into another room. */
 export function Releases({ roomId }: { roomId: string }) {
@@ -25,31 +33,35 @@ export function Releases({ roomId }: { roomId: string }) {
 
   return (
     <div className="flex flex-col gap-3 p-3 text-sm">
-      {!canAct && <p className="text-xs text-gray-600">{emptyLine(roomName)}</p>}
-      {rows.length === 0 && <p className="text-gray-600">No answers waiting.</p>}
+      {!canAct && <p className="text-xs text-ink-muted">{emptyLine(roomName)}</p>}
+      {rows.length === 0 && <EmptyState icon={Send} title="No answers waiting." />}
       {rows.map((row) => (
-        <section
+        <Panel
           key={row.id}
+          role="region"
           data-testid="release-row"
           aria-label={`Answer for ${row.audienceRoom}`}
+          className="flex flex-col gap-2"
         >
-          <p className="text-xs font-semibold uppercase text-gray-500" data-testid="release-status">
-            {row.status}
-          </p>
-          <p className="text-xs text-gray-600">For {row.audienceRoom}</p>
-          <p className="whitespace-pre-wrap" data-testid="release-body">
+          <div className="flex items-center gap-2">
+            <Badge tone={statusTone(row.status)} data-testid="release-status">
+              {row.status}
+            </Badge>
+            <p className="text-xs text-ink-muted">For {row.audienceRoom}</p>
+          </div>
+          <p className="whitespace-pre-wrap text-ink-strong" data-testid="release-body">
             {row.body}
           </p>
           {row.citedKeys.length > 0 && (
-            <p className="text-xs text-gray-600">Cites {row.citedKeys.join(', ')}</p>
+            <p className="text-xs text-ink-muted">Cites {row.citedKeys.join(', ')}</p>
           )}
           {row.buttons.length > 0 && (
-            <div className="mt-1 flex gap-2">
+            <div className="flex gap-2 border-t border-line pt-2">
               {row.buttons.map((verb) => (
-                <button
+                <Button
                   key={verb}
-                  type="button"
-                  className="rounded border border-gray-400 px-2 py-1 disabled:opacity-50"
+                  size="sm"
+                  variant={verb === 'release' ? 'primary' : 'secondary'}
                   disabled={step.isPending}
                   onClick={() => {
                     setHint(null);
@@ -66,11 +78,11 @@ export function Releases({ roomId }: { roomId: string }) {
                   }}
                 >
                   {LABEL[verb]}
-                </button>
+                </Button>
               ))}
             </div>
           )}
-        </section>
+        </Panel>
       ))}
       {hint && <p role="status">{hint}</p>}
     </div>

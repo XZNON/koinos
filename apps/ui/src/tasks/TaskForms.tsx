@@ -2,16 +2,14 @@ import type { TaskDto } from '@koinos/contracts';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useTaskBoard, useTaskCommand } from '../api/tasks.js';
+import { Badge, Button, Field, Input, Panel, Select, Textarea } from '../ui/index.js';
 import { AssigneeSelect } from './NewTaskForm.js';
-import { statusLabel } from './task-view.js';
+import { statusLabel, statusTone } from './task-view.js';
 
 const enc = encodeURIComponent;
-const input = 'rounded border border-gray-300 p-1 text-sm';
-const button = 'rounded border border-gray-400 px-2 py-1 text-sm disabled:opacity-50';
-
 function Failure({ error }: { error: Error | null }) {
   return error ? (
-    <p role="alert" className="text-xs text-red-700">
+    <p role="alert" className="text-xs text-danger-ink">
       {error.message}
     </p>
   ) : null;
@@ -33,9 +31,9 @@ export function AssignForm({ task }: { task: TaskDto }) {
       }}
     >
       <AssigneeSelect roomId={task.roomId} value={assigneeId} onChange={setAssigneeId} />
-      <button type="submit" className={button} disabled={!assigneeId || assign.isPending}>
+      <Button type="submit" disabled={!assigneeId || assign.isPending}>
         Assign
-      </button>
+      </Button>
       <Failure error={assign.error} />
     </form>
   );
@@ -56,14 +54,13 @@ export function SimpleAction({
   );
   return (
     <span>
-      <button
-        type="button"
-        className={button}
+      <Button
+        variant={action === 'accept' ? 'primary' : 'secondary'}
         disabled={run.isPending}
         onClick={() => run.mutate({})}
       >
         {label}
-      </button>
+      </Button>
       <Failure error={run.error} />
     </span>
   );
@@ -85,28 +82,21 @@ export function ReportForm({ task }: { task: TaskDto }) {
         report.mutate({ summary, ...(outcome ? { outcome } : {}) });
       }}
     >
-      <label className="flex flex-col text-xs">
-        Summary
-        <textarea
-          className={input}
-          value={summary}
-          onChange={(e) => setSummary(e.target.value)}
-          required
-        />
-      </label>
+      <Field label="Summary">
+        <Textarea value={summary} onChange={(e) => setSummary(e.target.value)} required />
+      </Field>
       {task.kind === 'verify' && (
-        <label className="flex flex-col text-xs">
-          Outcome
-          <select className={input} value={outcome} onChange={(e) => setOutcome(e.target.value)}>
+        <Field label="Outcome">
+          <Select value={outcome} onChange={(e) => setOutcome(e.target.value)}>
             <option value="">No verdict</option>
             <option value="pass">Pass</option>
             <option value="fail">Fail</option>
-          </select>
-        </label>
+          </Select>
+        </Field>
       )}
-      <button type="submit" className={`${button} self-start`} disabled={report.isPending}>
+      <Button type="submit" variant="primary" className="self-start" disabled={report.isPending}>
         Report result
-      </button>
+      </Button>
       <Failure error={report.error} />
     </form>
   );
@@ -123,27 +113,23 @@ export function ReviewActions({ task }: { task: TaskDto }) {
   );
   return (
     <div className="flex flex-col gap-2">
-      <label className="flex flex-col text-xs">
-        Note
-        <input className={input} value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
+      <Field label="Note">
+        <Input value={note} onChange={(e) => setNote(e.target.value)} />
+      </Field>
       <div className="flex gap-2">
-        <button
-          type="button"
-          className={button}
+        <Button
+          variant="primary"
           disabled={decide.isPending}
           onClick={() => decide.mutate({ action: 'accept-result', note })}
         >
           Accept result
-        </button>
-        <button
-          type="button"
-          className={button}
+        </Button>
+        <Button
           disabled={decide.isPending}
           onClick={() => decide.mutate({ action: 'request-revision', note })}
         >
           Request revision
-        </button>
+        </Button>
       </div>
       <Failure error={decide.error} />
     </div>
@@ -166,28 +152,28 @@ export function DependencyList({ task, manage }: { task: TaskDto; manage: boolea
   const linked = new Set(task.dependencies.map((d) => d.id));
   const options = (board.data?.items ?? []).filter((t) => t.id !== task.id && !linked.has(t.id));
   return (
-    <section aria-label="Dependencies" className="flex flex-col gap-1 text-sm">
-      <h2 className="font-medium">Depends on</h2>
+    <Panel role="region" aria-label="Dependencies" className="flex flex-col gap-2 text-sm">
+      <h2 className="font-semibold text-ink-strong">Depends on</h2>
       {task.dependencies.length === 0 ? (
-        <p className="text-gray-600">No dependencies.</p>
+        <p className="text-ink-muted">No dependencies.</p>
       ) : (
-        <ul>
+        <ul className="flex flex-col gap-1">
           {task.dependencies.map((d) => (
             <li key={d.id} className="flex items-center gap-2">
-              <Link className="underline" to={`/tasks/${d.id}`}>
+              <Link className="text-ink-strong underline underline-offset-2" to={`/tasks/${d.id}`}>
                 {d.title}
               </Link>
-              <span className="text-xs text-gray-600">{statusLabel(d.status, null)}</span>
+              <Badge tone={statusTone(d.status)}>{statusLabel(d.status, null)}</Badge>
               {manage && (
-                <button
-                  type="button"
-                  className="text-xs underline"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={() =>
                     remove.mutate({ depId: d.id, controlGeneration: task.controlGeneration })
                   }
                 >
                   Remove
-                </button>
+                </Button>
               )}
             </li>
           ))}
@@ -195,14 +181,17 @@ export function DependencyList({ task, manage }: { task: TaskDto; manage: boolea
       )}
       {task.children.length > 0 && (
         <>
-          <h2 className="mt-2 font-medium">Delegated tasks</h2>
-          <ul>
+          <h2 className="mt-2 font-semibold text-ink-strong">Delegated tasks</h2>
+          <ul className="flex flex-col gap-1">
             {task.children.map((c) => (
-              <li key={c.id}>
-                <Link className="underline" to={`/tasks/${c.id}`}>
+              <li key={c.id} className="flex items-center gap-2">
+                <Link
+                  className="text-ink-strong underline underline-offset-2"
+                  to={`/tasks/${c.id}`}
+                >
                   {c.title}
-                </Link>{' '}
-                <span className="text-xs text-gray-600">{statusLabel(c.status, null)}</span>
+                </Link>
+                <Badge tone={statusTone(c.status)}>{statusLabel(c.status, null)}</Badge>
               </li>
             ))}
           </ul>
@@ -221,24 +210,23 @@ export function DependencyList({ task, manage }: { task: TaskDto; manage: boolea
               );
           }}
         >
-          <label className="flex flex-col text-xs">
-            Add dependency
-            <select className={input} value={pick} onChange={(e) => setPick(e.target.value)}>
+          <Field label="Add dependency">
+            <Select value={pick} onChange={(e) => setPick(e.target.value)}>
               <option value="">Choose a task</option>
               {options.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.title}
                 </option>
               ))}
-            </select>
-          </label>
-          <button type="submit" className={button} disabled={!pick || add.isPending}>
+            </Select>
+          </Field>
+          <Button type="submit" disabled={!pick || add.isPending}>
             Add
-          </button>
+          </Button>
         </form>
       )}
       <Failure error={add.error ?? remove.error} />
-    </section>
+    </Panel>
   );
 }
 
@@ -254,13 +242,9 @@ export function JiraLinkForm({ task }: { task: TaskDto }) {
   if (task.jiraIssueKey) {
     return (
       <div>
-        <button
-          type="button"
-          className={button}
-          onClick={() => unlink.mutate({ controlGeneration: task.controlGeneration })}
-        >
+        <Button onClick={() => unlink.mutate({ controlGeneration: task.controlGeneration })}>
           Unlink Jira issue
-        </button>
+        </Button>
         <Failure error={unlink.error} />
       </div>
     );
@@ -274,18 +258,12 @@ export function JiraLinkForm({ task }: { task: TaskDto }) {
         link.mutate({ controlGeneration: task.controlGeneration, issueKey: key.trim() });
       }}
     >
-      <label className="flex flex-col text-xs">
-        Jira issue key
-        <input
-          className={input}
-          value={key}
-          placeholder="CKO-1"
-          onChange={(e) => setKey(e.target.value)}
-        />
-      </label>
-      <button type="submit" className={button} disabled={!key.trim() || link.isPending}>
+      <Field label="Jira issue key">
+        <Input value={key} placeholder="CKO-1" onChange={(e) => setKey(e.target.value)} />
+      </Field>
+      <Button type="submit" disabled={!key.trim() || link.isPending}>
         Link
-      </button>
+      </Button>
       <Failure error={link.error} />
     </form>
   );

@@ -10,15 +10,16 @@ import {
   recoveryBanner,
   waitingInputBanner,
 } from './attempt-view.js';
+import { Badge, Button, Field, Textarea } from '../ui/index.js';
+import { Callout } from './Callout.js';
 import { externalAttemptLabel, lateResultLabel } from './lease.js';
 import { AssignForm, SimpleAction } from './TaskForms.js';
 
 const enc = encodeURIComponent;
-const button = 'rounded border border-gray-400 px-2 py-1 text-sm disabled:opacity-50';
 
 function Failure({ error }: { error: Error | null }) {
   return error ? (
-    <p role="alert" className="text-xs text-red-700">
+    <p role="alert" className="text-xs text-danger-ink">
       {error.message}
     </p>
   ) : null;
@@ -43,18 +44,16 @@ export function RestartForm({ task }: { task: TaskDto }) {
         });
       }}
     >
-      <label className="flex flex-col text-xs">
-        Direction for the next attempt (optional)
-        <textarea
-          className="rounded border border-gray-300 p-1 text-sm"
+      <Field label="Direction for the next attempt (optional)">
+        <Textarea
           maxLength={2000}
           value={direction}
           onChange={(e) => setDirection(e.target.value)}
         />
-      </label>
-      <button type="submit" className={`${button} self-start`} disabled={restart.isPending}>
+      </Field>
+      <Button type="submit" variant="primary" className="self-start" disabled={restart.isPending}>
         Restart
-      </button>
+      </Button>
       <Failure error={restart.error} />
     </form>
   );
@@ -78,18 +77,12 @@ function InputReply({ task, threadRootId }: { task: TaskDto; threadRootId: strin
         }
       }}
     >
-      <label className="flex flex-col text-xs">
-        Your reply
-        <textarea
-          className="rounded border border-gray-300 p-1 text-sm"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          required
-        />
-      </label>
-      <button type="submit" className={`${button} self-start`} disabled={post.isPending}>
+      <Field label="Your reply">
+        <Textarea value={text} onChange={(e) => setText(e.target.value)} required />
+      </Field>
+      <Button type="submit" variant="primary" className="self-start" disabled={post.isPending}>
         Reply
-      </button>
+      </Button>
       <Failure error={post.error} />
     </form>
   );
@@ -106,11 +99,11 @@ function AttemptRow({ task, attempt }: { task: TaskDto; attempt: AttemptDto }) {
       data-testid="attempt-row"
       data-attempt={attempt.attemptNo}
       data-state={attempt.state}
-      className="rounded border border-gray-200 p-2"
+      className="relative flex flex-col gap-1 pb-3 pl-5 before:absolute before:top-2 before:left-0 before:size-2 before:rounded-full before:bg-accent after:absolute after:top-5 after:bottom-0 after:left-[3px] after:w-px after:bg-line last:pb-0 last:after:hidden"
     >
-      <div className="flex items-center gap-2">
-        <span className="font-medium">Attempt {attempt.attemptNo}</span>
-        <span data-testid="attempt-state">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium text-ink-strong">Attempt {attempt.attemptNo}</span>
+        <Badge data-testid="attempt-state">
           {external
             ? externalAttemptLabel(
                 attempt,
@@ -121,27 +114,23 @@ function AttemptRow({ task, attempt }: { task: TaskDto; attempt: AttemptDto }) {
                 new Date(),
               )
             : attemptLabel(attempt)}
-        </span>
+        </Badge>
         {actions.stop && (
-          <button
-            type="button"
-            className={button}
+          <Button
+            size="sm"
             disabled={stop.isPending}
             onClick={() => stop.mutate(attempt.attemptNo)}
           >
             Stop
-          </button>
+          </Button>
         )}
       </div>
-      {note && <p className="text-xs text-gray-600">{note}</p>}
+      {note && <p className="text-xs text-ink-muted">{note}</p>}
       {external && attempt.state === 'ended' && attempt.outcome === 'fenced' && (
-        <p className="text-xs text-gray-600">Output after the fence is kept as evidence only.</p>
+        <p className="text-xs text-ink-muted">Output after the fence is kept as evidence only.</p>
       )}
       {lines.length > 0 && (
-        <ul
-          className="text-xs text-gray-700"
-          aria-label={`Checkpoint of attempt ${attempt.attemptNo}`}
-        >
+        <ul className="text-xs text-ink" aria-label={`Checkpoint of attempt ${attempt.attemptNo}`}>
           {lines.map((l) => (
             <li key={l}>{l}</li>
           ))}
@@ -151,10 +140,12 @@ function AttemptRow({ task, attempt }: { task: TaskDto; attempt: AttemptDto }) {
         <details
           key={`${late.at}-${late.source}`}
           data-testid="late-result"
-          className="mt-1 text-xs"
+          className="mt-1 rounded-control bg-warning-soft p-2 text-xs text-warning-ink"
         >
-          <summary>{lateResultLabel(attempt.attemptNo)}</summary>
-          <p className="text-gray-500">Agent-authored; never the task's result.</p>
+          <summary className="cursor-pointer font-medium">
+            {lateResultLabel(attempt.attemptNo)}
+          </summary>
+          <p className="text-ink-muted">Agent-authored; never the task's result.</p>
           <pre className="whitespace-pre-wrap">{late.text}</pre>
         </details>
       ))}
@@ -168,27 +159,27 @@ export function AttemptsPanel({ task }: { task: TaskDto }) {
   const recovery = recoveryBanner(task);
   const input = waitingInputBanner(task);
   return (
-    <section aria-label="Attempts" className="flex flex-col gap-2">
+    <section aria-label="Attempts" className="flex flex-col gap-3 text-sm empty:hidden">
       {recovery && (
-        <div role="status" data-testid="recovering-banner" className="rounded bg-yellow-100 p-2">
+        <Callout tone="warning" role="status" data-testid="recovering-banner">
           <p className="font-medium">{recovery.title}</p>
           {recovery.actions.restart && <RestartForm task={task} />}
           {recovery.actions.reassign && <AssignForm task={task} />}
           {recovery.actions.fail && <SimpleAction task={task} action="fail" label="Mark failed" />}
-        </div>
+        </Callout>
       )}
       {input && (
-        <div role="status" data-testid="input-banner" className="rounded bg-yellow-100 p-2">
+        <Callout tone="info" role="status" data-testid="input-banner">
           <p>{input.text}</p>
           {input.canReply && input.threadRootId && (
             <InputReply task={task} threadRootId={input.threadRootId} />
           )}
-        </div>
+        </Callout>
       )}
       {task.attempts.length > 0 && (
         <>
-          <h2 className="font-medium">Attempts</h2>
-          <ul className="flex flex-col gap-2">
+          <h2 className="font-semibold text-ink-strong">Attempts</h2>
+          <ul className="flex flex-col">
             {[...task.attempts].reverse().map((a) => (
               <AttemptRow key={a.attemptNo} task={task} attempt={a} />
             ))}

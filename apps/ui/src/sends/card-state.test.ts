@@ -1,6 +1,6 @@
 import type { ActionDto, ApprovalDto } from '@koinos/contracts';
 import { describe, expect, it } from 'vitest';
-import { sendCardView } from './card-state.js';
+import { sendCardView, sendSteps } from './card-state.js';
 
 const id = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const target = { cloudId: 'c', issueKey: 'CKO-1' };
@@ -234,5 +234,62 @@ describe('sendCardView', () => {
         for (const label of labels(a, forge)) expect(hidden).not.toContain(label);
       }
     }
+  });
+});
+
+describe('sendSteps (holds, approval, confirm, result)', () => {
+  const states = (a: ActionDto) => sendSteps(a)?.map((s) => `${s.id}:${s.state}`);
+
+  it('sits on holds while a hold is active', () => {
+    expect(states(action({ holds: [staleHold] }))).toEqual([
+      'holds:current',
+      'approval:todo',
+      'confirm:todo',
+      'result:todo',
+    ]);
+  });
+
+  it('sits on approval until an approval is active', () => {
+    expect(states(action())).toEqual([
+      'holds:done',
+      'approval:current',
+      'confirm:todo',
+      'result:todo',
+    ]);
+  });
+
+  it('sits on confirm once approved', () => {
+    expect(states(action({ approval: approval() }))).toEqual([
+      'holds:done',
+      'approval:done',
+      'confirm:current',
+      'result:todo',
+    ]);
+  });
+
+  it('sits on result while sending and when the outcome is unknown', () => {
+    for (const state of ['dispatching', 'unknown'] as const) {
+      expect(states(action({ state }))).toEqual([
+        'holds:done',
+        'approval:done',
+        'confirm:done',
+        'result:current',
+      ]);
+    }
+  });
+
+  it('finishes every step once posted, refused or sent again', () => {
+    for (const state of ['posted', 'failed', 'retried'] as const) {
+      expect(states(action({ state }))).toEqual([
+        'holds:done',
+        'approval:done',
+        'confirm:done',
+        'result:done',
+      ]);
+    }
+  });
+
+  it('shows no steps for a cancelled send', () => {
+    expect(sendSteps(action({ state: 'cancelled' }))).toBeNull();
   });
 });

@@ -1,6 +1,13 @@
 import type { PrincipalRef, TaskDto, TaskSummaryDto } from '@koinos/contracts';
 import { describe, expect, it } from 'vitest';
-import { boardColumns, queuedLine, statusLabel, taskActions, waitingBanner } from './task-view.js';
+import {
+  boardColumns,
+  queuedLine,
+  statusLabel,
+  statusTone,
+  taskActions,
+  waitingBanner,
+} from './task-view.js';
 
 const person = (id: string, displayName: string): PrincipalRef => ({
   id,
@@ -208,5 +215,14 @@ describe('boardColumns', () => {
   it('keeps the server order inside a column', () => {
     const cols = boardColumns([t('b', 'active'), t('a', 'active')]);
     expect(cols[0]?.items.map((i) => i.id)).toEqual(['b', 'a']);
+  });
+});
+
+describe('statusTone', () => {
+  it('tones every status and keeps the lifecycle ends apart', () => {
+    expect(statusTone('done')).toBe('success');
+    expect(statusTone('failed')).toBe('danger');
+    expect(statusTone('waiting')).toBe('warning');
+    expect(statusTone('unassigned')).toBe('neutral');
   });
 });

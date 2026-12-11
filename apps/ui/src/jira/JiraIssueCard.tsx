@@ -1,13 +1,27 @@
+import { ExternalLink } from 'lucide-react';
 import { useJiraIssue } from '../api/queries.js';
 import { useExternalLink } from '../lib/open-external.js';
 import { jiraCardView } from '../lib/jira-card.js';
+import { Badge, Panel } from '../ui/index.js';
 
 function OpenInJira({ url }: { url: string }) {
   const link = useExternalLink(url);
   return (
-    <a className="underline" {...link}>
+    <a
+      className="inline-flex items-center gap-1 text-accent-ink underline underline-offset-2"
+      {...link}
+    >
       Open in Jira
+      <ExternalLink aria-hidden size={16} strokeWidth={1.5} absoluteStrokeWidth />
     </a>
+  );
+}
+
+function KeyChip({ children }: { children: string }) {
+  return (
+    <Badge tone="info" className="font-mono">
+      {children}
+    </Badge>
   );
 }
 
@@ -26,37 +40,42 @@ export function JiraIssueCard({ issueKey, siteUrl }: { issueKey: string; siteUrl
   });
 
   return (
-    <section aria-label={`Jira ${issueKey}`} className="rounded border border-gray-200 p-3 text-sm">
-      {view.kind === 'loading' && <p className="text-gray-500">Loading {issueKey}…</p>}
+    <Panel
+      role="region"
+      aria-label={`Jira ${issueKey}`}
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 text-sm"
+    >
+      {view.kind === 'loading' && <p className="text-ink-muted">Loading {issueKey}…</p>}
       {view.kind === 'issue' && (
         <>
-          <p className="font-medium">
-            {view.key}: {view.summary}
+          <p className="flex items-center gap-2 font-medium text-ink-strong">
+            <KeyChip>{view.key}</KeyChip>
+            <span>{view.summary}</span>
           </p>
-          <p className="text-gray-600">
+          <p className="flex items-center gap-2 text-ink-muted">
             {view.status} <OpenInJira url={view.url} />
           </p>
         </>
       )}
       {view.kind === 'link' && (
-        <p>
-          {view.key} <OpenInJira url={view.url} />
+        <p className="flex items-center gap-2">
+          <KeyChip>{view.key}</KeyChip> <OpenInJira url={view.url} />
         </p>
       )}
       {view.kind === 'hidden' && (
-        <p>
-          {view.key} {view.url ? <OpenInJira url={view.url} /> : null}
+        <p className="flex items-center gap-2">
+          <KeyChip>{view.key}</KeyChip> {view.url ? <OpenInJira url={view.url} /> : null}
         </p>
       )}
-      {view.kind === 'not_connected' && <p className="text-gray-600">{issueKey}</p>}
+      {view.kind === 'not_connected' && <KeyChip>{issueKey}</KeyChip>}
       {view.kind === 'unavailable' && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-danger-ink">
           Jira unavailable{' '}
           <button type="button" className="underline" onClick={() => void issue.refetch()}>
             Retry
           </button>
         </p>
       )}
-    </section>
+    </Panel>
   );
 }

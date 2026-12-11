@@ -1,10 +1,13 @@
 import type { PrincipalRef } from '@koinos/contracts';
+import { ArrowLeft } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { isNotFound } from '../api/client.js';
 import { useTask } from '../api/tasks.js';
 import { ControlBar } from '../control/ControlBar.js';
 import { JiraIssueCard } from '../jira/JiraIssueCard.js';
 import { attribute } from '../lib/attribution.js';
+import { Callout } from '../tasks/Callout.js';
 import {
   AssignForm,
   DependencyList,
@@ -13,22 +16,44 @@ import {
   ReviewActions,
   SimpleAction,
 } from '../tasks/TaskForms.js';
-import { queuedLine, statusLabel, taskActions, waitingBanner } from '../tasks/task-view.js';
+import {
+  queuedLine,
+  statusLabel,
+  statusTone,
+  taskActions,
+  waitingBanner,
+} from '../tasks/task-view.js';
 import { AttemptsPanel } from '../tasks/AttemptsPanel.js';
 import { PageSubjectNote } from '../judgments/SubjectNote.js';
+import { Avatar, Badge, Panel, type AvatarKind } from '../ui/index.js';
 import { NotFound } from './NotFound.js';
+
+const AVATAR: Record<PrincipalRef['kind'], AvatarKind> = {
+  user: 'person',
+  agent: 'agent',
+  external_agent: 'agent',
+  system: 'system',
+};
 
 function Person({ p }: { p: PrincipalRef }) {
   const who = attribute(p);
   return (
-    <>
-      {who.name}
+    <span className="inline-flex items-center gap-2">
+      <Avatar name={who.name} kind={AVATAR[p.kind]} size={24} />
+      <span>{who.name}</span>
       {who.labels.map((l) => (
-        <span key={l} className="ml-1 rounded bg-gray-100 px-1 text-xs">
-          {l}
-        </span>
+        <Badge key={l}>{l}</Badge>
       ))}
-    </>
+    </span>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="text-xs font-medium text-ink-muted">{label}</dt>
+      <dd className="text-ink-strong">{children}</dd>
+    </div>
   );
 }
 
@@ -37,8 +62,8 @@ export function Task() {
   const { taskId } = useParams();
   const task = useTask(taskId ?? '');
   if (!taskId || isNotFound(task.error)) return <NotFound />;
-  if (task.isError) return <p className="p-6 text-sm text-red-700">Could not load this task.</p>;
-  if (!task.data) return <p className="p-6 text-sm text-gray-500">Loading…</p>;
+  if (task.isError) return <p className="p-6 text-sm text-danger-ink">Could not load this task.</p>;
+  if (!task.data) return <p className="p-6 text-sm text-ink-muted">Loading…</p>;
   const t = task.data;
   const actions = taskActions(t);
   // A waiting-for-input banner is the attempts panel's (it names the person and the question).
@@ -47,80 +72,100 @@ export function Task() {
   const result = t.result as { summary?: string; details?: string | null } | null;
 
   return (
-    <article className="mx-auto flex max-w-3xl flex-col gap-4 p-6 text-sm">
-      <header>
-        <h1 className="text-lg font-semibold">{t.title}</h1>
-        {t.stale && (
-          <p data-testid="task-stale" className="text-xs">
-            <span className="rounded bg-amber-100 px-1 font-medium text-amber-900">Stale</span> A
-            decision this task relies on has changed.
-            {t.staleBasis.map((b) => (
-              <span key={b.decisionId} className="block text-gray-700">
-                Based on {b.key} v{b.revNo} · current v{b.headRevNo}
-              </span>
-            ))}
-          </p>
-        )}
-        <p data-testid="task-status" className="text-gray-700">
-          {statusLabel(t.status, t.waiting)} · {t.kind}
-        </p>
-        <Link className="text-xs underline" to={`/rooms/${t.roomId}?panel=tasks`}>
+    <article className="mx-auto flex max-w-3xl flex-col gap-4 p-6 text-sm text-ink">
+      <header className="flex flex-col gap-2">
+        <Link
+          className="inline-flex w-fit items-center gap-1 text-xs text-ink-muted transition-[color] duration-150 ease-out hover:text-ink-strong"
+          to={`/rooms/${t.roomId}?panel=tasks`}
+        >
+          <ArrowLeft aria-hidden size={16} strokeWidth={1.5} absoluteStrokeWidth />
           Back to the room
         </Link>
+        <h1 className="text-xl font-semibold text-ink-strong">{t.title}</h1>
+        <p>
+          <Badge data-testid="task-status" tone={statusTone(t.status)} className="text-sm">
+            {statusLabel(t.status, t.waiting)} · {t.kind}
+          </Badge>
+        </p>
+        {t.stale && (
+          <Callout tone="warning" data-testid="task-stale" className="text-xs">
+            <p>
+              <Badge tone="warning" className="font-semibold">
+                Stale
+              </Badge>{' '}
+              A decision this task relies on has changed.
+            </p>
+            {t.staleBasis.map((b) => (
+              <p key={b.decisionId}>
+                Based on {b.key} v{b.revNo} · current v{b.headRevNo}
+              </p>
+            ))}
+          </Callout>
+        )}
       </header>
 
-      <ControlBar
-        target={{
-          kind: 'task',
-          id: t.id,
-          roomId: t.roomId,
-          controller: t.controller,
-          controlGeneration: t.controlGeneration,
-          ownershipGeneration: t.ownershipGeneration,
-          offerControl: t.viewerCan.offerControl,
-          openHandoff: t.openHandoff,
-        }}
-      />
+      <div className="overflow-hidden rounded-card shadow-border">
+        <ControlBar
+          target={{
+            kind: 'task',
+            id: t.id,
+            roomId: t.roomId,
+            controller: t.controller,
+            controlGeneration: t.controlGeneration,
+            ownershipGeneration: t.ownershipGeneration,
+            offerControl: t.viewerCan.offerControl,
+            openHandoff: t.openHandoff,
+          }}
+        />
+      </div>
 
       {t.queuedFor && (
-        <p role="status" data-testid="queued-for" className="rounded bg-yellow-100 p-2">
+        <Callout tone="info" role="status" data-testid="queued-for">
           {queuedLine(t.queuedFor)}
-        </p>
+        </Callout>
       )}
       {banner && (
-        <p role="status" className="rounded bg-yellow-100 p-2">
+        <Callout tone="warning" role="status">
           {banner}
-        </p>
+        </Callout>
       )}
 
-      <dl className="grid grid-cols-[8rem_1fr] gap-1">
-        <dt className="text-gray-500">Owner</dt>
-        <dd>
-          <Person p={t.owner} />
-        </dd>
-        <dt className="text-gray-500">Assignee</dt>
-        <dd>{t.assignee ? <Person p={t.assignee} /> : 'Nobody yet'}</dd>
-        <dt className="text-gray-500">Brief</dt>
-        <dd className="whitespace-pre-wrap">{t.brief}</dd>
-        <dt className="text-gray-500">Expected result</dt>
-        <dd className="whitespace-pre-wrap">{t.expectedResult}</dd>
-        {t.team && (
-          <>
-            <dt className="text-gray-500">Team</dt>
-            <dd>{t.team}</dd>
-          </>
-        )}
-      </dl>
+      <Panel>
+        <dl className="grid gap-4 sm:grid-cols-2">
+          <Fact label="Owner">
+            <Person p={t.owner} />
+          </Fact>
+          <Fact label="Assignee">
+            {t.assignee ? (
+              <Person p={t.assignee} />
+            ) : (
+              <span className="text-ink-muted">Nobody yet</span>
+            )}
+          </Fact>
+          {t.team && <Fact label="Team">{t.team}</Fact>}
+        </dl>
+      </Panel>
+
+      <Panel className="flex flex-col gap-4">
+        <div>
+          <p className="mb-1 text-xs font-medium text-ink-muted">Brief</p>
+          <p className="whitespace-pre-wrap text-ink-strong">{t.brief}</p>
+        </div>
+        <div>
+          <p className="mb-1 text-xs font-medium text-ink-muted">Expected result</p>
+          <p className="whitespace-pre-wrap text-ink-strong">{t.expectedResult}</p>
+        </div>
+      </Panel>
       <PageSubjectNote roomId={t.roomId} kind="task" subjectId={t.id} />
 
       {result?.summary && (
-        <section aria-label="Result" className="rounded border border-gray-200 p-3">
-          <h2 className="font-medium">
+        <Panel aria-label="Result" role="region" className="flex flex-col gap-1">
+          <h2 className="font-semibold text-ink-strong">
             Result{t.outcome && t.outcome !== 'none' ? `: ${t.outcome}` : ''}
           </h2>
-          <p className="whitespace-pre-wrap">{result.summary}</p>
-          {result.details && <p className="whitespace-pre-wrap text-gray-700">{result.details}</p>}
-        </section>
+          <p className="whitespace-pre-wrap text-ink-strong">{result.summary}</p>
+          {result.details && <p className="whitespace-pre-wrap text-ink-muted">{result.details}</p>}
+        </Panel>
       )}
 
       <AttemptsPanel task={t} />
@@ -129,7 +174,7 @@ export function Task() {
 
       <DependencyList task={t} manage={actions.links} />
 
-      <section aria-label="Actions" className="flex flex-col gap-3">
+      <section aria-label="Actions" className="flex flex-col gap-3 empty:hidden">
         {actions.assign && !recovering && <AssignForm task={t} />}
         {(actions.accept || actions.decline) && (
           <div className="flex gap-2">

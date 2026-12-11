@@ -10,6 +10,7 @@ import {
 } from '../../api/places.js';
 import { useSession } from '../../api/queries.js';
 import { attribute } from '../../lib/attribution.js';
+import { Avatar, Badge, Button, Card, Select } from '../../ui/index.js';
 import { memberRows } from './member-rows.js';
 
 const ROLES: RoomRole[] = [
@@ -32,7 +33,7 @@ export function Members({ roomId }: { roomId: string }) {
   const [adding, setAdding] = useState('');
 
   if (isNotFound(room.error)) return <p className="p-3 text-sm">Not found or no access</p>;
-  if (!room.data || !session.data) return <p className="p-3 text-sm text-gray-500">Loading…</p>;
+  if (!room.data || !session.data) return <p className="p-3 text-sm text-ink-muted">Loading…</p>;
 
   const myHouse = houses.data?.find((h) => h.id === room.data.houseId);
   const view = memberRows(room.data, {
@@ -54,78 +55,89 @@ export function Members({ roomId }: { roomId: string }) {
           const member = room.data.members.find((m) => m.principal.id === row.principalId);
           const who = member ? attribute(member.principal) : { name: row.name, labels: [] };
           return (
-            <li
-              key={row.principalId}
-              data-testid="member-row"
-              className="rounded border border-gray-200 p-2"
-            >
-              <div>
-                {who.name} {who.labels.map((l) => `· ${l}`).join(' ')}
-                {row.isLead && <span className="ml-2 text-xs">Lead</span>}
-                {row.viaHouse && <span className="ml-2 text-xs text-gray-600">via House</span>}
-              </div>
-              <div className="text-xs text-gray-600">
-                {row.accessLabel}
-                {row.roles.length > 0 ? ` · ${row.roles.join(', ')}` : ''}
-              </div>
-              {row.canEdit && member && (
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  {!row.accessFixed && (
-                    <select
-                      aria-label={`Access for ${row.name}`}
-                      className="rounded border border-gray-300 p-0.5"
-                      value={member.access}
-                      onChange={(e) =>
-                        setMember.mutate({
-                          principalId: row.principalId,
-                          access: e.target.value as RoomAccess,
-                          roles: row.roles,
-                        })
-                      }
+            <li key={row.principalId} data-testid="member-row">
+              <Card className="flex flex-col gap-2 p-3">
+                <div className="flex items-start gap-2">
+                  <Avatar
+                    name={who.name}
+                    kind={
+                      row.kind === 'user' ? 'person' : row.kind === 'system' ? 'system' : 'agent'
+                    }
+                    size={28}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-medium text-ink-strong">{who.name}</span>
+                      {who.labels.map((l) => (
+                        <Badge key={l}>{l}</Badge>
+                      ))}
+                      {row.isLead && <Badge tone="accent">Lead</Badge>}
+                      {row.viaHouse && <Badge>via House</Badge>}
+                    </div>
+                    <div className="text-xs text-ink-muted">
+                      {row.accessLabel}
+                      {row.roles.length > 0 ? ` · ${row.roles.join(', ')}` : ''}
+                    </div>
+                  </div>
+                  {row.canRemove && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={remove.isPending}
+                      onClick={() => remove.mutate(row.principalId)}
                     >
-                      <option value="direct">Direct</option>
-                      <option value="ask_only">Ask only</option>
-                    </select>
+                      Remove {row.name}
+                    </Button>
                   )}
-                  {ROLES.map((role) => (
-                    <label key={role} className="flex items-center gap-1 text-xs">
-                      <input
-                        type="checkbox"
-                        checked={row.roles.includes(role)}
+                </div>
+                {row.canEdit && member && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-2">
+                    {!row.accessFixed && (
+                      <Select
+                        dense
+                        aria-label={`Access for ${row.name}`}
+                        value={member.access}
                         onChange={(e) =>
                           setMember.mutate({
                             principalId: row.principalId,
-                            access: member.access,
-                            roles: e.target.checked
-                              ? [...row.roles, role]
-                              : row.roles.filter((r) => r !== role),
+                            access: e.target.value as RoomAccess,
+                            roles: row.roles,
                           })
                         }
-                      />
-                      {role}
-                    </label>
-                  ))}
-                </div>
-              )}
-              {row.canRemove && (
-                <button
-                  type="button"
-                  className="mt-1 underline disabled:opacity-50"
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate(row.principalId)}
-                >
-                  Remove {row.name}
-                </button>
-              )}
+                      >
+                        <option value="direct">Direct</option>
+                        <option value="ask_only">Ask only</option>
+                      </Select>
+                    )}
+                    {ROLES.map((role) => (
+                      <label key={role} className="flex items-center gap-1 text-xs">
+                        <input
+                          type="checkbox"
+                          checked={row.roles.includes(role)}
+                          onChange={(e) =>
+                            setMember.mutate({
+                              principalId: row.principalId,
+                              access: member.access,
+                              roles: e.target.checked
+                                ? [...row.roles, role]
+                                : row.roles.filter((r) => r !== role),
+                            })
+                          }
+                        />
+                        {role}
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </Card>
             </li>
           );
         })}
       </ul>
       {view.canAdd && (
         <div className="mt-3 flex items-center gap-2">
-          <select
+          <Select
             aria-label="Add member"
-            className="rounded border border-gray-300 p-1"
             value={adding}
             onChange={(e) => setAdding(e.target.value)}
           >
@@ -135,11 +147,10 @@ export function Members({ roomId }: { roomId: string }) {
                 {p.displayName}
               </option>
             ))}
-          </select>
-          <button
-            type="button"
+          </Select>
+          <Button
+            variant="primary"
             disabled={!adding || setMember.isPending}
-            className="rounded bg-gray-900 px-3 py-1 text-white disabled:opacity-50"
             onClick={() =>
               setMember.mutate(
                 { principalId: adding, access: 'direct', roles: [] },
@@ -148,11 +159,11 @@ export function Members({ roomId }: { roomId: string }) {
             }
           >
             Add
-          </button>
+          </Button>
         </div>
       )}
       {error && (
-        <p role="alert" className="mt-2 text-red-700">
+        <p role="alert" className="mt-2 text-danger-ink">
           {error.message}
         </p>
       )}

@@ -1,8 +1,11 @@
 import type { ActionDto } from '@koinos/contracts';
+import { Pause } from 'lucide-react';
 import { useState } from 'react';
 import { ApiError } from '../../api/client.js';
 import { useGrantClearance } from '../../api/releases.js';
 import { useHoldStep, usePlaceHold, type HoldVerb } from '../../api/holds.js';
+import { Button, Field, Input } from '../../ui/index.js';
+import { Dialog } from '../../ui/Dialog.js';
 import { holdRows, reasonReady, type HoldButtonId } from './hold-rows.js';
 
 const VERB: Record<Exclude<HoldButtonId, 'grant_clearance'>, HoldVerb> = {
@@ -15,39 +18,38 @@ const VERB: Record<Exclude<HoldButtonId, 'grant_clearance'>, HoldVerb> = {
 function ReasonDialog({
   label,
   pending,
+  hint,
   onSubmit,
   onCancel,
 }: {
   label: string;
   pending: boolean;
+  hint: string | null;
   onSubmit: (reason: string) => void;
   onCancel: () => void;
 }) {
   const [reason, setReason] = useState('');
   return (
-    <div role="dialog" aria-label={label} className="mt-1 rounded border border-gray-400 p-2">
-      <label className="flex flex-col gap-1">
-        Reason
-        <input
-          className="rounded border border-gray-300 p-1"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-        />
-      </label>
-      <div className="mt-2 flex gap-2">
-        <button
-          type="button"
-          className="rounded border border-gray-400 px-2 py-1 disabled:opacity-50"
+    <Dialog label={label} onClose={onCancel} className="flex flex-col gap-4">
+      <Field label="Reason">
+        <Input value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+      {hint && (
+        <p role="alert" className="text-danger-ink">
+          {hint}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <Button onClick={onCancel}>Close</Button>
+        <Button
+          variant="primary"
           disabled={!reasonReady(reason) || pending}
           onClick={() => onSubmit(reason.trim())}
         >
           Submit
-        </button>
-        <button type="button" className="px-2 py-1 underline" onClick={onCancel}>
-          Close
-        </button>
+        </Button>
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -85,17 +87,30 @@ export function HoldRows({ action }: { action: ActionDto }) {
   const canPlace = action.viewer.canPlaceHold && action.state === 'proposed';
   if (rows.length === 0 && !canPlace) return null;
   return (
-    <div data-testid="holds" className="mt-2 flex flex-col gap-1">
+    <div data-testid="holds" className="flex flex-col gap-2">
       {rows.map((row) => (
-        <div key={row.holdId} data-testid="hold-row" data-kind={row.kind}>
-          <p className="text-gray-800">{row.text}</p>
+        <div
+          key={row.holdId}
+          data-testid="hold-row"
+          data-kind={row.kind}
+          className="rounded-control bg-warning-soft p-2 text-warning-ink"
+        >
+          <p className="flex items-start gap-2">
+            <Pause
+              aria-hidden
+              size={16}
+              strokeWidth={1.5}
+              absoluteStrokeWidth
+              className="mt-0.5 shrink-0"
+            />
+            <span>{row.text}</span>
+          </p>
           {row.buttons.length > 0 && (
-            <div className="mt-1 flex gap-2">
+            <div className="mt-2 flex gap-2">
               {row.buttons.map((b) => (
-                <button
+                <Button
                   key={b.id}
-                  type="button"
-                  className="rounded border border-gray-400 px-2 py-1 disabled:opacity-50"
+                  size="sm"
                   disabled={step.isPending || grant.isPending}
                   onClick={() =>
                     b.needsReason
@@ -104,12 +119,13 @@ export function HoldRows({ action }: { action: ActionDto }) {
                   }
                 >
                   {b.label}
-                </button>
+                </Button>
               ))}
             </div>
           )}
           {open !== null && open !== 'place' && open.holdId === row.holdId && (
             <ReasonDialog
+              hint={hint}
               label={row.buttons.find((b) => b.id === open.id)?.label ?? 'Reason'}
               pending={step.isPending}
               onSubmit={(reason) => run(row.holdId, open.id, reason)}
@@ -120,15 +136,12 @@ export function HoldRows({ action }: { action: ActionDto }) {
       ))}
       {canPlace && (
         <div>
-          <button
-            type="button"
-            className="rounded border border-gray-400 px-2 py-1"
-            onClick={() => setOpen('place')}
-          >
+          <Button size="sm" onClick={() => setOpen('place')}>
             Place hold
-          </button>
+          </Button>
           {open === 'place' && (
             <ReasonDialog
+              hint={hint}
               label="Place hold"
               pending={place.isPending}
               onSubmit={(reason) => {
@@ -140,8 +153,8 @@ export function HoldRows({ action }: { action: ActionDto }) {
           )}
         </div>
       )}
-      {hint && (
-        <p role="status" className="text-gray-700">
+      {hint && open === null && (
+        <p role="status" className="text-ink-muted">
           {hint}
         </p>
       )}

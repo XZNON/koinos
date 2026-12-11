@@ -6,6 +6,7 @@ import { OfferDialog } from './OfferDialog.js';
 import { TransferBanner } from './TransferBanner.js';
 import { controlBarView, type ControlAction } from './control-bar.js';
 import { controlChangedNotice } from './stale-generation.js';
+import { Button } from '../ui/index.js';
 
 /** What the bar takes from a `RoomDto` or `TaskDto`: server fields only. */
 export interface ControlTarget {
@@ -18,8 +19,6 @@ export interface ControlTarget {
   offerControl: boolean;
   openHandoff?: HandoffDto | undefined;
 }
-
-const button = 'rounded border border-gray-400 px-2 py-0.5 text-xs disabled:opacity-50';
 
 /**
  * The control bar of a room header or the Task page (10 §4.5). Its text and buttons come from
@@ -41,34 +40,42 @@ export function ControlBar({ target }: { target: ControlTarget }) {
   };
 
   return (
-    <div data-testid="control-bar" className="border-b border-gray-200 px-4 py-1 text-xs">
+    <div
+      data-testid="control-bar"
+      className="border-b border-line bg-surface px-4 py-2 text-xs text-ink"
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <span data-testid="control-bar-text">{view.text}</span>
+        <span data-testid="control-bar-text" className="font-medium text-ink-strong">
+          {view.text}
+        </span>
         {view.actions.map((action) =>
           action.kind === 'review' && h ? (
-            <Link key={action.kind} className="underline" to={`/handoffs/${h.id}`}>
+            <Link
+              key={action.kind}
+              className="font-medium text-accent-ink underline underline-offset-2"
+              to={`/handoffs/${h.id}`}
+            >
               {action.label}
             </Link>
           ) : (
-            <button
+            <Button
               key={action.kind}
-              type="button"
-              className={button}
+              size="sm"
               disabled={decide.isPending}
               onClick={() => run(action)}
             >
               {action.label}
-            </button>
+            </Button>
           ),
         )}
       </div>
       {notice && (
-        <p role="alert" data-testid="control-changed" className="text-amber-800">
+        <p role="alert" data-testid="control-changed" className="mt-1 text-warning-ink">
           {notice}
         </p>
       )}
       {decide.isError && !notice && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="mt-1 text-danger-ink">
           That did not go through: {decide.error.message}
         </p>
       )}

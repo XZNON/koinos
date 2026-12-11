@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useRoomDetail } from '../api/places.js';
 import { useTaskCommand } from '../api/tasks.js';
 import { attribute } from '../lib/attribution.js';
+import { Button, Field, Input, Select, Textarea } from '../ui/index.js';
 
 /** Room members who can hold a task: those with direct access (the server checks again). */
 export function useAssignees(roomId: string): PrincipalRef[] {
@@ -23,13 +24,8 @@ export function AssigneeSelect({
 }) {
   const people = useAssignees(roomId);
   return (
-    <label className="flex flex-col text-xs">
-      {label}
-      <select
-        className="rounded border border-gray-300 p-1 text-sm"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
+    <Field label={label}>
+      <Select value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">Nobody yet</option>
         {people.map((p) => {
           const who = attribute(p);
@@ -40,8 +36,8 @@ export function AssigneeSelect({
             </option>
           );
         })}
-      </select>
-    </label>
+      </Select>
+    </Field>
   );
 }
 
@@ -65,7 +61,7 @@ export function NewTaskForm({
   return (
     <form
       aria-label="New task"
-      className="flex flex-col gap-2 border-b border-gray-200 p-3 text-sm"
+      className="flex flex-col gap-3 border-b border-line p-3 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
         create.mutate(
@@ -88,57 +84,37 @@ export function NewTaskForm({
         );
       }}
     >
-      <label className="flex flex-col text-xs">
-        Title
-        <input
-          className="rounded border border-gray-300 p-1 text-sm"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          required
-        />
-      </label>
-      <label className="flex flex-col text-xs">
-        Brief
-        <textarea
-          className="rounded border border-gray-300 p-1 text-sm"
-          value={brief}
-          onChange={(e) => setBrief(e.target.value)}
-          required
-        />
-      </label>
-      <label className="flex flex-col text-xs">
-        Expected result
-        <input
-          className="rounded border border-gray-300 p-1 text-sm"
+      <Field label="Title">
+        <Input value={title} onChange={(e) => setTitle(e.target.value)} required />
+      </Field>
+      <Field label="Brief">
+        <Textarea value={brief} onChange={(e) => setBrief(e.target.value)} required />
+      </Field>
+      <Field label="Expected result">
+        <Input
           value={expectedResult}
           onChange={(e) => setExpectedResult(e.target.value)}
           required
         />
-      </label>
-      <label className="flex flex-col text-xs">
-        Kind
-        <select
-          className="rounded border border-gray-300 p-1 text-sm"
+      </Field>
+      <Field label="Kind">
+        <Select
           value={kind}
           onChange={(e) => setKind(e.target.value === 'verify' ? 'verify' : 'work')}
         >
           <option value="work">Work</option>
           <option value="verify">Verify</option>
-        </select>
-      </label>
+        </Select>
+      </Field>
       <AssigneeSelect roomId={roomId} value={assigneeId} onChange={setAssigneeId} />
       {create.isError && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-danger-ink">
           {create.error.message}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={create.isPending}
-        className="self-start rounded bg-gray-900 px-3 py-1 text-white"
-      >
+      <Button type="submit" variant="primary" className="self-start" disabled={create.isPending}>
         Create task
-      </button>
+      </Button>
     </form>
   );
 }

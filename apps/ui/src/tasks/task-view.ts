@@ -1,4 +1,5 @@
 import type { QueuedFor, TaskDto, TaskStatus, TaskSummaryDto } from '@koinos/contracts';
+import type { Tone } from '../ui/tone.js';
 
 /** What a person sees for a status; a waiting task says what it waits for (10 §4.3). */
 export function statusLabel(status: TaskStatus, waiting: TaskDto['waiting']): string {
@@ -96,4 +97,24 @@ export function boardColumns(items: readonly TaskSummaryDto[]): BoardColumn[] {
     status,
     items: items.filter((i) => i.status === status),
   })).filter((c) => c.items.length > 0);
+}
+
+/** The badge tone of a status chip; colour only helps, the label always carries the state. */
+export function statusTone(status: TaskStatus): Tone {
+  switch (status) {
+    case 'active':
+      return 'accent';
+    case 'offered':
+    case 'review':
+      return 'info';
+    case 'waiting':
+    case 'recovering':
+      return 'warning';
+    case 'done':
+      return 'success';
+    case 'failed':
+      return 'danger';
+    default:
+      return 'neutral';
+  }
 }

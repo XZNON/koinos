@@ -1,7 +1,9 @@
+import { Gavel } from 'lucide-react';
 import { useState } from 'react';
 import { isNotFound } from '../../api/client.js';
 import { useDecideRevision, useRoomDecisions, type RevisionVerb } from '../../api/decisions.js';
 import { decisionRows, revisionLine, WHO_CAN_CREATE } from '../../decisions/panel-state.js';
+import { Badge, Button, EmptyState, Panel } from '../../ui/index.js';
 import { RecordDecisionDialog } from '../../decisions/RecordDecisionDialog.js';
 
 const LABEL: Record<RevisionVerb, string> = {
@@ -22,34 +24,44 @@ export function Decisions({ roomId }: { roomId: string }) {
 
   return (
     <div className="flex flex-col gap-3 p-3 text-sm">
-      <p className="text-xs text-gray-600">{WHO_CAN_CREATE}</p>
+      <p className="text-xs text-ink-muted">{WHO_CAN_CREATE}</p>
       <div>
-        <button
-          type="button"
-          className="rounded border border-gray-400 px-2 py-1"
-          onClick={() => setRecording(true)}
-        >
-          Record decision
-        </button>
+        <Button onClick={() => setRecording(true)}>Record decision</Button>
         {recording && <RecordDecisionDialog roomId={roomId} onClose={() => setRecording(false)} />}
       </div>
-      {rows.length === 0 && <p className="text-gray-600">No decisions yet.</p>}
+      {rows.length === 0 && <EmptyState icon={Gavel} title="No decisions yet." />}
       {rows.map((row) => (
-        <section key={row.decision.id} aria-label={row.decision.key} data-testid="decision">
-          <h3 className="font-medium">{row.decision.key}</h3>
-          <p data-testid="decision-head">{row.headLine}</p>
+        <Panel
+          key={row.decision.id}
+          role="region"
+          aria-label={row.decision.key}
+          data-testid="decision"
+          className="flex flex-col gap-2"
+        >
+          <h3 className="flex items-center gap-2 font-semibold text-ink-strong">
+            <Badge tone="accent" className="font-mono">
+              {row.decision.key}
+            </Badge>
+          </h3>
+          <p data-testid="decision-head" className="text-ink-strong">
+            {row.headLine}
+          </p>
           {row.proposed.map(({ revision, buttons }) => (
-            <div key={revision.id} data-testid="decision-proposal" className="mt-1">
+            <div
+              key={revision.id}
+              data-testid="decision-proposal"
+              className="flex flex-col gap-2 rounded-control bg-info-soft p-2 text-info-ink"
+            >
               <p>
                 {revisionLine(revision)}
                 {revision.proposedInRunId ? ' (proposed by an agent run)' : ''}
               </p>
-              <div className="mt-1 flex gap-2">
+              <div className="flex gap-2">
                 {buttons.map((verb) => (
-                  <button
+                  <Button
                     key={verb}
-                    type="button"
-                    className="rounded border border-gray-400 px-2 py-1 disabled:opacity-50"
+                    size="sm"
+                    variant={verb === 'approve' ? 'primary' : 'secondary'}
                     disabled={decide.isPending}
                     onClick={() => {
                       setHint(null);
@@ -67,19 +79,19 @@ export function Decisions({ roomId }: { roomId: string }) {
                     }}
                   >
                     {LABEL[verb]}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
           ))}
           {row.history.length > 0 && (
-            <ul className="mt-1 text-xs text-gray-600">
+            <ul className="flex flex-col gap-1 border-l border-line pl-3 text-xs text-ink-muted">
               {row.history.map((r) => (
                 <li key={r.id}>{revisionLine(r)}</li>
               ))}
             </ul>
           )}
-        </section>
+        </Panel>
       ))}
       {hint && <p role="status">{hint}</p>}
     </div>
