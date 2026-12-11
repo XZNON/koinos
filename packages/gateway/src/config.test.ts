@@ -99,6 +99,24 @@ routes:
     expect(ok.file.routes['judgments.default']?.systemone_adapter).toBe('subq');
   });
 
+  it('the provider of a fallback route is resolved when its key is set, and is simply absent when not', () => {
+    const two = so()
+      .replace(
+        'judgments.fallback: { kind: systemone, provider: p1,',
+        'judgments.fallback: { kind: systemone, provider: p2,',
+      )
+      .replace(
+        'routes:',
+        "  p2: { kind: openai_compatible, base_url_env: P2_URL, base_url_default: 'https://b.test/v1', api_key_env: P2_KEY }\nroutes:",
+      );
+    const inUse = (f: Parameters<typeof routesInUse>[0]) => routesInUse(f, []);
+    const withKey = parseModelsConfig(two, { P1_KEY: 'k', P2_KEY: 'k2' }, { inUse });
+    expect(withKey.providers.get('p2')?.baseUrl).toBe('https://b.test/v1');
+    // A fallback without a key is not configured: boot still succeeds and no call goes to it.
+    const without = parseModelsConfig(two, { P1_KEY: 'k' }, { inUse });
+    expect(without.providers.has('p2')).toBe(false);
+  });
+
   it('routesInUse lists judgments.default and not judgments.fallback', () => {
     const { file } = parseModelsConfig(so(), { P1_KEY: 'k' });
     const used = routesInUse(file, []);

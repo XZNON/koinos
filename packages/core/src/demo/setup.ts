@@ -129,6 +129,8 @@ async function seedWorkspace(
     .execute();
 
   const roomIds = new Map<string, string>();
+  const masterIds = new Map<string, string>();
+  const specialistIds = new Map<string, string>();
   for (const r of seed.rooms) {
     const master = await createAgentFromTemplate(tx, {
       workspaceId: ws,
@@ -154,17 +156,36 @@ async function seedWorkspace(
       })
       .returning('id')
       .executeTakeFirstOrThrow();
+    // 04: members hold a full or explicit grant. The room's agents hold the narrowest one (explicit), which
+    // makes them readers of house-scope decision heads (#37 ruling 3: grant holders plus room readers).
+    await tx
+      .insertInto('house_grant')
+      .values(
+        [master.principalId, specialist.principalId].map((principalId) => ({
+          workspace_id: ws,
+          house_id: houseRow.id,
+          principal_id: principalId,
+          level: 'explicit' as const,
+          is_admin: false,
+        })),
+      )
+      .execute();
     roomIds.set(r.key, room.id);
-    const rows = new Map<string, string[]>(r.members.map((m) => [person(m.who), [...m.roles]]));
-    if (r.lead && !rows.has(person(r.lead))) rows.set(person(r.lead), []);
+    masterIds.set(r.key, master.principalId);
+    specialistIds.set(r.key, specialist.principalId);
+    const rows = new Map<string, { roles: string[]; access: 'direct' | 'ask_only' }>(
+      r.members.map((m) => [person(m.who), { roles: [...m.roles], access: m.access }]),
+    );
+    if (r.lead && !rows.has(person(r.lead)))
+      rows.set(person(r.lead), { roles: [], access: 'direct' });
     await tx
       .insertInto('room_member')
       .values([
-        ...[...rows].map(([principalId, roles]) => ({
+        ...[...rows].map(([principalId, { roles, access }]) => ({
           workspace_id: ws,
           room_id: room.id,
           principal_id: principalId,
-          access: 'direct' as const,
+          access,
           roles,
           added_by: actor.principalId,
         })),
@@ -190,6 +211,48 @@ async function seedWorkspace(
     });
   }
 
+  // A room master that may ask another room is an ask-only member of it (INV-04: the agent needs room.ask too).
+  for (const r of seed.rooms) {
+    for (const from of r.ask_from) {
+      const asker = masterIds.get(from);
+      const target = roomIds.get(r.key);
+      if (!asker || !target)
+        throw new KoinosError('internal', `Seed names an unknown room ${from}`);
+      await tx
+        .insertInto('room_member')
+        .values({
+          workspace_id: ws,
+          room_id: target,
+          principal_id: asker,
+          access: 'ask_only',
+          roles: [],
+          added_by: actor.principalId,
+        })
+        .execute();
+    }
+  }
+
+  // A specialist that works in other rooms is a direct member there (it must read a room to take a task of it).
+  for (const r of seed.rooms) {
+    for (const into of r.specialist_in) {
+      const agent = specialistIds.get(r.key);
+      const target = roomIds.get(into);
+      if (!agent || !target)
+        throw new KoinosError('internal', `Seed names an unknown room ${into}`);
+      await tx
+        .insertInto('room_member')
+        .values({
+          workspace_id: ws,
+          room_id: target,
+          principal_id: agent,
+          access: 'direct',
+          roles: [],
+          added_by: actor.principalId,
+        })
+        .execute();
+    }
+  }
+
   // Decisions go through core/decisions as the persona, with the real caller on the record (INV-29).
   for (const d of seed.decisions) {
     const roomId = roomIds.get(d.room);
@@ -201,7 +264,7 @@ async function seedWorkspace(
         key: d.key,
         value: rev.value,
         rationale: rev.rationale,
-        releaseScope: 'room',
+        releaseScope: d.release_scope,
         sourceMessageIds: [],
         expectedHeadRevNo: head,
       });

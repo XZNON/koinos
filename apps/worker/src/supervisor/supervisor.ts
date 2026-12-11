@@ -107,6 +107,11 @@ export class RunSupervisor implements Supervisor {
       const watch = this.watch(input.runId, entry);
       const exit = await proc.exit;
       watch.cancel();
+      // A process whose token was revoked (a person's stop, the kill switch) can die on its own 401 before
+      // the next poll sees the revocation: the exit is still the revoked run's, not a failure.
+      if (!entry.reason && (await o.status(input.runId).catch(() => null))?.tokenRevoked) {
+        entry.reason = 'revoked';
+      }
       const seen = await observed;
       o.log?.('run process exited', {
         runId: input.runId,

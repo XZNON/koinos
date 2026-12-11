@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { HouseLevel, RoomKind, RoomRole } from './states.js';
+import { HouseLevel, ReleaseScope, RoomAccess, RoomKind, RoomRole } from './states.js';
 
 const Key = z.string().regex(/^[a-z][a-z0-9-]*$/);
 
@@ -17,7 +17,15 @@ const Room = z
     judgments_enabled: z.boolean(),
     master: z.string().min(1),
     specialist: z.object({ team: z.string().min(1), display_name: z.string().min(1) }).strict(),
-    members: z.array(z.object({ who: Key, roles: z.array(RoomRole) }).strict()),
+    /** Other rooms this room's specialist is a direct member of (it must read a room to take a task of it). */
+    specialist_in: z.array(Key).default([]),
+    /** Rooms whose master may ask this room (an ask needs room.ask for the agent as well as the person). */
+    ask_from: z.array(Key).default([]),
+    members: z.array(
+      z
+        .object({ who: Key, roles: z.array(RoomRole), access: RoomAccess.default('direct') })
+        .strict(),
+    ),
   })
   .strict();
 
@@ -26,6 +34,8 @@ const Decision = z
     room: Key,
     key: z.string().min(1),
     by: Key,
+    /** Who may read approved revisions: the room (default) or every member of the House. */
+    release_scope: ReleaseScope.default('room'),
     revisions: z
       .array(
         z
@@ -54,6 +64,8 @@ export const DemoSeed = z
     const bad = (message: string) => ctx.addIssue({ code: 'custom', message });
     for (const r of seed.rooms) {
       if (r.lead && !people.has(r.lead)) bad(`room ${r.key}: unknown lead ${r.lead}`);
+      for (const k of [...r.ask_from, ...r.specialist_in])
+        if (!rooms.has(k)) bad(`room ${r.key}: unknown room ${k}`);
       for (const m of r.members) if (!people.has(m.who)) bad(`room ${r.key}: unknown ${m.who}`);
     }
     for (const d of seed.decisions) {

@@ -31,10 +31,14 @@ rooms:
     kind: private
     lead: ben
     judgments_enabled: true
+    # The Frontend master may ask Backend (10 section 8 step 4): the agent needs ask access as well as Asha.
+    ask_from: [frontend]
     master: Backend master
     specialist: { team: backend, display_name: Backend specialist }
     members:
       - { who: ben, roles: [disclosure_owner, decision_authority] }
+      # Asha may ask Backend but not read it (10 section 8 step 4); a private room needs a row.
+      - { who: asha, roles: [], access: ask_only }
   - key: qa
     name: QA
     kind: room
@@ -42,11 +46,15 @@ rooms:
     master: QA master
     # The QA agent accepts only `verify` tasks: the unsuitable assignee of demo step 2.
     specialist: { team: qa, display_name: QA agent }
+    # The Frontend master delegates verify tasks to it (step 5): it must read Frontend.
+    specialist_in: [frontend]
     members:
       - { who: asha, roles: [] }
 decisions:
   - room: backend
     key: retry-rule
+    # House scope (10 section 8 step 7): the Frontend manifest then carries the rule, so approving v2 marks the draft Stale.
+    release_scope: house
     by: ben
     revisions:
       - value: Retry a failed payment call at most 3 times, with exponential backoff.

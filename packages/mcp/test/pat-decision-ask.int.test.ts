@@ -138,7 +138,66 @@ describe('PAT ask (OQ 8)', () => {
     expect(count.ask_count).toBe(1);
   });
 
-  it('is fenced after release and keeps the refused call as late evidence; an attempt it does not hold is forbidden', async () => {
+  it('is fenced once the lease has expired, and the refused call is kept as late evidence', async () => {
+    const pat = await personWithPat(t.db, { person: r.lead });
+    const { taskId, attemptNo } = await held(pat.token);
+    await t.db
+      .updateTable('attempt')
+      .set({ lease_expires_at: new Date(Date.now() - 1000) })
+      .where('task_id', '=', taskId)
+      .where('attempt_no', '=', attemptNo)
+      .execute();
+    const late = await callTool(web.url, pat.token, 'ask', {
+      command_key: key(),
+      task_id: taskId,
+      attempt_no: attemptNo,
+      room_id: r.backendId,
+      question: 'Is the lease still good?',
+    });
+    expect(code(late)).toBe('fenced');
+    const evidence = await t.db
+      .selectFrom('event')
+      .select('id')
+      .where('subject_id', '=', taskId)
+      .where('kind', '=', 'attempt.late_result')
+      .execute();
+    expect(evidence).toHaveLength(1);
+    const asks = await t.db
+      .selectFrom('task')
+      .select('id')
+      .where('asked_from_task_id', '=', taskId)
+      .execute();
+    expect(asks).toEqual([]);
+  });
+
+  it('an attempt this agent does not hold is forbidden, and nothing is recorded (ruling 3)', async () => {
+    const holder = await personWithPat(t.db, { person: r.lead });
+    const other = await personWithPat(t.db, { person: r.lead });
+    const { taskId, attemptNo } = await held(holder.token);
+    const out = await callTool(web.url, other.token, 'ask', {
+      command_key: key(),
+      task_id: taskId,
+      attempt_no: attemptNo,
+      room_id: r.backendId,
+      question: 'Not mine to ask.',
+    });
+    expect(code(out)).toBe('forbidden');
+    const evidence = await t.db
+      .selectFrom('event')
+      .select('id')
+      .where('subject_id', '=', taskId)
+      .where('kind', '=', 'attempt.late_result')
+      .execute();
+    expect(evidence).toEqual([]);
+    const asks = await t.db
+      .selectFrom('task')
+      .select('id')
+      .where('asked_from_task_id', '=', taskId)
+      .execute();
+    expect(asks).toEqual([]);
+  });
+
+  it('is fenced after release and keeps the refused call as late evidence', async () => {
     const pat = await personWithPat(t.db, { person: r.lead });
     const { taskId, attemptNo } = await held(pat.token);
     expect(

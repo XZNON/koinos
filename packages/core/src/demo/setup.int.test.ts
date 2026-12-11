@@ -129,7 +129,8 @@ describe('DN-14 demo setup', () => {
       'decision_authority',
       'disclosure_owner',
     ]);
-    expect(await rolesIn(be, actor.principalId)).toBeUndefined();
+    // Asha may ask Backend (ask-only row, no roles), the seed's step-4 access; Casey has no row.
+    expect(await rolesIn(be, actor.principalId)).toEqual([]);
     expect(await rolesIn(be, casey.id)).toBeUndefined();
     expect(await rolesIn(qa, actor.principalId)).toEqual([]);
 
@@ -160,7 +161,11 @@ describe('DN-14 demo setup', () => {
       (await roomAccessOf(t.db, workspaceId, principalId, rooms[name]?.id as string)).access !==
       null;
     expect(await sees(ben.id, 'Backend')).toBe(true);
-    expect(await sees(actor.principalId, 'Backend')).toBe(false);
+    // The caller may ask Backend but never read it (INV-04): ask-only, not direct.
+    expect(
+      (await roomAccessOf(t.db, workspaceId, actor.principalId, rooms.Backend?.id as string))
+        .access,
+    ).toBe('ask_only');
     expect(await sees(casey.id, 'Frontend')).toBe(true);
     expect(await sees(casey.id, 'Backend')).toBe(false);
     expect(await sees(actor.principalId, 'Frontend')).toBe(true);
@@ -350,5 +355,70 @@ describe('DN-14 seed config', () => {
       expect(Object.keys(p).sort()).toEqual(['display_name', 'grant', 'key']);
     }
     expect(seed.rooms.every((r) => r.judgments_enabled)).toBe(true);
+  });
+
+  it('the seed gives the caller ask-only access to private Backend, so the journey ask works (10 section 8 step 4)', () => {
+    const backend = loadDemoSeed().rooms.find((r) => r.key === 'backend')!;
+    expect(backend.members.find((m) => m.who === 'asha')).toMatchObject({ access: 'ask_only' });
+    expect(backend.members.find((m) => m.who === 'ben')).toMatchObject({ access: 'direct' });
+    // The ask needs room.ask for the Frontend master as well (INV-04).
+    expect(backend.ask_from).toEqual(['frontend']);
+  });
+
+  it('the seeded rows: agent membership across rooms, agent House grants, decision scopes (journey steps 4, 5, 7)', async () => {
+    const { workspaceId, actor } = await emptyWorkspace();
+    await setupDemo(t.db, actor, input());
+    const rooms = await roomsOf(workspaceId);
+    const fe = rooms.Frontend?.id as string;
+    const be = rooms.Backend?.id as string;
+    const qaRoom = rooms.QA?.id as string;
+
+    const rows = await t.db
+      .selectFrom('room_member as m')
+      .innerJoin('principal as p', 'p.id', 'm.principal_id')
+      .select(['p.display_name', 'm.room_id', 'm.access', 'm.roles'])
+      .where('m.workspace_id', '=', workspaceId)
+      .where('p.kind', '=', 'agent')
+      .execute();
+    const agentsIn = (roomId: string) =>
+      rows
+        .filter((r) => r.room_id === roomId)
+        .map((r) => `${r.display_name}:${r.access}:${r.roles.join(',')}`)
+        .sort();
+    // The Frontend master may ask Backend (room.ask), never read it (INV-04); no other agent row there.
+    expect(agentsIn(be)).toEqual([
+      'Backend master:direct:',
+      'Backend specialist:direct:',
+      'Frontend master:ask_only:',
+    ]);
+    // The QA agent works in Frontend (a verify task is delegated to a reader of the room); no other visitor.
+    expect(agentsIn(fe)).toEqual([
+      'Frontend master:direct:',
+      'Frontend specialist:direct:',
+      'QA agent:direct:',
+    ]);
+    expect(agentsIn(qaRoom)).toEqual(['QA agent:direct:', 'QA master:direct:']);
+
+    // Every room agent holds the narrowest House grant (04: members hold a grant), so it reads house-scope heads.
+    const grants = await t.db
+      .selectFrom('house_grant as g')
+      .innerJoin('principal as p', 'p.id', 'g.principal_id')
+      .select(['p.display_name', 'g.level', 'g.is_admin'])
+      .where('g.workspace_id', '=', workspaceId)
+      .where('p.kind', '=', 'agent')
+      .execute();
+    expect(grants).toHaveLength(6);
+    for (const g of grants) expect(g).toMatchObject({ level: 'explicit', is_admin: false });
+
+    const decisions = await t.db
+      .selectFrom('decision')
+      .select(['key', 'release_scope'])
+      .where('workspace_id', '=', workspaceId)
+      .execute();
+    expect(decisions.length).toBeGreaterThan(0);
+    for (const d of decisions) {
+      expect(d.release_scope).toBe(d.key === 'retry-rule' ? 'house' : 'room');
+    }
+    expect(decisions.some((d) => d.key === 'retry-rule')).toBe(true);
   });
 });

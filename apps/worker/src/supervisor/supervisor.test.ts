@@ -70,3 +70,41 @@ describe('RunSupervisor wall clock', () => {
     expect(reason).toBe('wall_clock');
   });
 });
+
+describe('RunSupervisor revoked token', () => {
+  it('a process that dies on its own after its token was revoked (a 401 before the next poll) exits with reason revoked, not as a failure', async () => {
+    let die!: () => void;
+    const dying: Spawner = () => ({
+      pid: 1,
+      stdout: Readable.from([]),
+      exit: new Promise((resolve) => {
+        die = () => resolve({ code: 1, signal: null });
+      }),
+      signal: () => undefined,
+    });
+    const supervisor = new RunSupervisor({
+      command: ['x'],
+      mcpUrl: 'http://x',
+      gatewayUrl: 'http://x',
+      runsRoot: root,
+      slots: new Slots(1),
+      limits: () => ({ contextWindow: 1000, maxOutputTokens: 100 }),
+      // A person stopped the run: the token is revoked, but no poll has run yet.
+      status: () => Promise.resolve({ state: 'running', tokenRevoked: true }),
+      wallClockMs: 600_000,
+      pollMs: 10_000,
+      isolate: false,
+      spawner: dying,
+    });
+    const run = supervisor.run({
+      runId: 'r2',
+      token: 't',
+      context: 'c',
+      modelRoute: 'turns.default',
+      triggerPrompt: 'p',
+    });
+    while (supervisor.liveRuns === 0) await new Promise((r) => setImmediate(r));
+    die();
+    expect((await run).reason).toBe('revoked');
+  });
+});

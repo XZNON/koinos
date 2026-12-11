@@ -4,6 +4,7 @@
  *
  * Mode `MODE=g7` (default): drives OpenCode through Code Mode (see fake-provider-scripts/g7.ts).
  * Mode `MODE=script`: the attempt script (fake-provider-scripts/attempt.ts), keyed on markers in e2e task text.
+ * Mode `MODE=journey`: the journey script (fake-provider-scripts/journey.ts), keyed on markers in e2e text.
  * Mode `MODE=text`: answers every request with one text and no tool call (plain turns, e2e).
  * The probe log holds tool names, the Code Mode tool results (sandbox probe output) and counters,
  * never prompts or completions of users.
@@ -11,6 +12,7 @@
 import { createServer } from 'node:http';
 import { attemptStep } from './fake-provider-scripts/attempt.js';
 import { g7Step, type ChatBody } from './fake-provider-scripts/g7.js';
+import { journeyStep } from './fake-provider-scripts/journey.js';
 
 const port = Number(process.env.PORT ?? 4010);
 const key = process.env.KOINOS_FAKE_PROVIDER_KEY ?? 'fake-provider-key';
@@ -47,6 +49,15 @@ createServer((req, res) => {
       res.writeHead(204).end();
       return;
     }
+    // Journey mode: this chat double does not speak the Decisions-API shape, so it refuses it (a 4xx), and
+    // the gateway's one fallback call reaches the fake System One (08 section 5). Streaming a chat answer
+    // there would be read as an answer-less 200 and abstain every judgment.
+    if (mode === 'journey' && (req.url ?? '').endsWith('/systemone')) {
+      for await (const c of req) void c;
+      res.writeHead(404, { 'content-type': 'application/json' });
+      res.end('{"error":"not a System One provider"}');
+      return;
+    }
     let raw = '';
     for await (const c of req) raw += String(c);
     let body: ChatBody = {};
@@ -55,7 +66,8 @@ createServer((req, res) => {
     } catch {
       /* empty */
     }
-    const scripted = mode === 'script' ? attemptStep(body) : null;
+    const scripted =
+      mode === 'script' ? attemptStep(body) : mode === 'journey' ? journeyStep(body) : null;
     const next = mode === 'g7' ? g7Step(body) : null;
     const results = (body.messages ?? []).filter((m) => m.role === 'tool');
     const lastResult = results.at(-1);
@@ -85,6 +97,8 @@ createServer((req, res) => {
       res.write(chunk({ content: 'Working on it. ' }));
       return;
     }
+    const delayMs = scripted && 'delayMs' in scripted ? Number(scripted.delayMs) : 0;
+    if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
     const step = scripted ?? next?.step ?? { kind: 'text' as const, text: 'Here is the answer.' };
     if (step.kind === 'tool') {
       if ('say' in step && step.say) res.write(chunk({ content: step.say }));
