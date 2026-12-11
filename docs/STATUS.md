@@ -17,6 +17,7 @@ Updated 2026-12-11 by the orchestrator. Coordination state, not a changelog; his
 - S8 #43 #52 #66. S14a #67. S9 #42 #51. S10 #54 #57 #61. S11 #59 #62 #63.
 - S12 #55 #60. S13 #56 #58 #65. S14 #67 #68 #71 #78.
 - UI redesign (#83 note 4): #86 tokens, primitives and shell (#93); #87 chat, Room, Home (#96); #88 Task, Draft, send card, panels (#97); #89 sign-in, Inbox, House, Settings, Admin (#95); #90 Help center, guided tour, welcome card, info tips (#98, #100). Rules for UI work: the "Design system" and "Help" sections of apps/ui/README.md, and the project skills `.claude/skills/better-ui` and `.claude/skills/animate` (untracked in the main checkout until committed).
+- D24 agent model (#84, research note PR #85, spec PR #94): S15 agent roles created by people (#91, PR #99); S16 task-scoped helpers through `delegate` (#92, PR #101).
 - Fixes: #70 test flakes, #73 race harness, #75 run lock order and attempt revoke job, #77 UI request rate, #80 revoked run on an ended attempt.
 
 ## Open work
@@ -28,7 +29,7 @@ Updated 2026-12-11 by the orchestrator. Coordination state, not a changelog; his
 
 Start prompt: "You are the orchestrator for Koinos. Read docs/STATUS.md, AGENTS.md and docs/spec/README.md, then continue from STATUS."
 
-- Live checklist results: the user reports item IDs (F1 to F12, P1 to P9, M1 to M4, D1 to D6) from [docs/ops/live-checklist.md](ops/live-checklist.md). Record each result on the issue or PR the checklist names. Each failure becomes an issue and a slice lane, as usual.
+- Live checklist results: the user reports item IDs (F1 to F12, P1 to P9, M1 to M4, D1 to D6, R1 to R3) from [docs/ops/live-checklist.md](ops/live-checklist.md). Record each result on the issue or PR the checklist names. Each failure becomes an issue and a slice lane, as usual.
 - Rulings made during the build are issue comments, not entries in DECISIONS.md. The S14 rulings are on #49: the plan, "Orchestrator rulings (S14)", the tunnel edge, the house-scope retry rule in the demo seed, and Casey's transfer back to Asha at step 13.
 - The CI `stack` job runs the full journey (steps 0 to 14) on every PR. The real 10-minute lease wait runs on main pushes and `workflow_dispatch`.
 - Agent briefs: give each agent a private scratchpad subdirectory and its own compose project name. It runs only scripts it wrote, commits and pushes as it goes (60-turn limit), and stops every process it started. Never stop the shared `koinos-dev-postgres-1`.
