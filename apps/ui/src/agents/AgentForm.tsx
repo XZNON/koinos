@@ -108,7 +108,7 @@ export function AgentForm(props: {
       {!agent && (
         <Field label="Template">
           <select
-            className={fieldClass}
+            className={fieldClass()}
             value={templateKey}
             onChange={(e) => {
               setTemplateKey(e.target.value as 'worker' | 'reviewer');
@@ -127,7 +127,7 @@ export function AgentForm(props: {
       )}
       <Field label="Name" error={fieldError(error, 'name')}>
         <input
-          className={fieldClass}
+          className={fieldClass()}
           maxLength={40}
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -135,7 +135,7 @@ export function AgentForm(props: {
       </Field>
       <Field label="What is this agent for?" error={fieldError(error, 'duty')}>
         <textarea
-          className={fieldClass}
+          className={fieldClass()}
           maxLength={2000}
           value={duty}
           onChange={(e) => setDuty(e.target.value)}
@@ -174,7 +174,7 @@ export function AgentForm(props: {
       </fieldset>
       <Field label="Model route" error={fieldError(error, 'modelRoute')}>
         <select
-          className={fieldClass}
+          className={fieldClass()}
           value={routeValue}
           onChange={(e) => setRoute(e.target.value)}
         >
@@ -187,7 +187,7 @@ export function AgentForm(props: {
       </Field>
       <Field label="Team (optional)">
         <input
-          className={fieldClass}
+          className={fieldClass()}
           maxLength={40}
           value={team}
           onChange={(e) => setTeam(e.target.value)}
