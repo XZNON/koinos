@@ -131,10 +131,8 @@ function TourCard({ state, api }: { state: TourState; api: TourApi }) {
   return (
     <aside
       aria-label="Guided tour"
-      className={cx(
-        'fixed right-4 bottom-4 z-40 w-80 max-w-[calc(100vw-2rem)]',
-        leaving ? 'help-exit' : 'help-enter',
-      )}
+      data-state={leaving ? 'closed' : 'open'}
+      className={cx('fixed right-4 bottom-4 z-40 w-80 max-w-[calc(100vw-2rem)]', 'help-card')}
     >
       <Card className="p-4 shadow-raised">
         <p className="text-xs font-medium text-ink-muted">

@@ -98,7 +98,7 @@ export const topics: readonly Topic[] = [
     title: 'Tasks and attempts',
     summary: 'Delegated work with one owner, one assignee and numbered attempts.',
     body: [
-      'A task is the unit of delegated work: one accountable owner, one assignee doing it and one live attempt at a time. Kinds are work, verify and ask. A task can link a Jira issue and shows its current summary and status.',
+      'A task is the unit of delegated work: one accountable owner, one assignee doing it and one live attempt at a time. Kinds are work, verify and ask. A task can link a Jira issue. In Jira the task shows the current summary and status of the linked issue; in the standalone app it shows the issue key and Open in Jira only.',
       'Assignment is checked by code: the agent must accept the task kind and be a direct member of the room, and teams must match when both name one. An unsuitable assignment shows "Queued for <owner/lead>: <reason>".',
       'Each try at a task is a numbered attempt with checkpoints. Only the current attempt may change the task; a late result from an older attempt is kept as "Late result · evidence only". A stop is confirmed before a restart.',
       'A task can wait for input or for another task, and the reply it waits for wakes the same task. An external agent claims a task under a renewable lease; when the lease expires the attempt is fenced and the task can be reassigned.',
@@ -112,7 +112,7 @@ export const topics: readonly Topic[] = [
     body: [
       'A draft is a Markdown artifact with revisions. People edit it and agents save revisions; a save names the revision it is based on, so nobody overwrites newer work.',
       'The send card is the one place a send is handled. It shows the target Jira issue, who can see the result, the revision it points to, its holds, its approval and only the buttons you may use.',
-      'After Confirm, the card says Sending… and then Posted, Failed or Not sent. If Koinos cannot tell whether Jira applied a send, a red bar stays on every screen for the publisher with Check again and Send again; Koinos never resends by itself.',
+      'After Confirm, the card says Sending… and then Posted, Failed or Not sent. If Koinos cannot tell whether Jira applied a send, a red bar stays on every screen for the publisher with Check again (Check in Jira in the standalone app) and Send again; Koinos never resends by itself.',
     ],
   },
   {
@@ -133,7 +133,7 @@ export const topics: readonly Topic[] = [
     summary: 'Keyed, versioned statements approved by the decision authority.',
     body: [
       'A decision is a keyed, scoped, versioned statement. A message can be recorded with Record decision, and an agent can propose one; the member with the decision authority role approves it against the current head.',
-      'When a new version is approved, drafts and tasks based on the old one are marked Stale and pending sends are held. Agents that notice a conflict add an advisory note: "May conflict with <decision key> vN". Advisory notes never change a state.',
+      'When a new version is approved, drafts and tasks based on the old one are marked Stale and pending sends are held. Koinos may add an advisory note to a draft or plan it judges to conflict with an approved decision: "May conflict with <decision key> vN". The note is advice only and never changes a state.',
       'A "Record?" button on a message offers to record it as a decision when it looks like one. It never records by itself.',
     ],
   },
@@ -213,7 +213,7 @@ export const topics: readonly Topic[] = [
     body: ["Tasks live on the room's task board."],
     steps: [
       'Open the room and choose the tasks tab.',
-      'Create a task with an expected result. Optionally link a Jira issue; its summary and status show on the task.',
+      'Create a task with an expected result. Optionally link a Jira issue; in Jira its summary and status show on the task, in the standalone app only the issue key and Open in Jira.',
       'Assign it to a person or an agent. If the agent does not accept the task kind or is not a member of the room, the task shows "Queued for <owner/lead>: <reason>".',
       'Open the task page to follow its attempts, waiting banners and result. A person assignee accepts and reports the result there.',
     ],
@@ -229,7 +229,7 @@ export const topics: readonly Topic[] = [
       'Look at the send card: the target issue, who can see the result, the revision and any holds. Clear or resolve each hold.',
       'A publisher chooses Approve revision N. Any later change retires the approval.',
       'Confirm the send. In Jira the card calls Confirm send; in the standalone app it shows Confirm in Jira, which opens the Koinos page in Jira.',
-      'The card ends at "Posted · open in Jira". If the outcome is unknown, use Check again. Send again repeats a duplicate warning and needs a new approval; Koinos never resends by itself.',
+      'The card ends at "Posted · open in Jira". If the outcome is unknown, use Check again (Check in Jira in the standalone app). Send again repeats a duplicate warning and needs a new approval; Koinos never resends by itself.',
     ],
   },
   {

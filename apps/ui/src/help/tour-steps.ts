@@ -18,7 +18,7 @@ export type TourStep = {
 export const tourSteps: readonly TourStep[] = [
   {
     id: 'home',
-    title: 'Home',
+    title: 'Your private room',
     text: 'Home is your own private room with your personal agent. Nothing flows into or out of it without you.',
     target: 'nav-home',
     where: { kind: 'path', path: '/home' },
@@ -46,21 +46,21 @@ export const tourSteps: readonly TourStep[] = [
   },
   {
     id: 'task-board',
-    title: 'The task board',
+    title: 'Delegated work',
     text: 'Delegated work lives here: one owner, one assignee and numbered attempts for each task.',
     target: 'task-board',
     where: { kind: 'room', panel: 'tasks' },
   },
   {
     id: 'send-card',
-    title: 'The send card',
+    title: 'Approval before Jira',
     text: "A send to Jira needs a publisher's approval of the exact revision. The card shows holds, approval and only the buttons you may use.",
     target: 'send-card',
     where: { kind: 'room', panel: 'drafts' },
   },
   {
     id: 'inbox',
-    title: 'Inbox',
+    title: 'Notifications',
     text: 'Notifications arrive here by priority, P0 first. Offers of control and waiting work show up here too.',
     target: 'inbox',
     where: { kind: 'path', path: '/inbox' },

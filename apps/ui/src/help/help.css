@@ -3,42 +3,17 @@
  * exit: 150 ms. Under reduced motion only the opacity part runs. Hidden state is in the `from`
  * keyframe, so an element whose animation never runs stays visible.
  */
+/* One-shot staggered entrance (welcome card). */
 .help-enter {
   animation: help-fade-in 300ms var(--ease-out) both;
-}
-.help-exit {
-  animation: help-fade-out 150ms var(--ease-out) both;
-}
-.help-pop-enter {
-  animation: help-fade-in 150ms var(--ease-out) both;
-}
-.help-pop-exit {
-  animation: help-fade-out 150ms var(--ease-out) both;
 }
 @media (prefers-reduced-motion: no-preference) {
   .help-enter {
     animation-name: help-rise-in;
   }
-  .help-exit {
-    animation-name: help-rise-out;
-  }
-  .help-pop-enter {
-    animation-name: help-pop-in;
-    transform-origin: top left;
-  }
-  .help-pop-exit {
-    animation-name: help-pop-out;
-    transform-origin: top left;
-  }
 }
-
 @keyframes help-fade-in {
   from {
-    opacity: 0;
-  }
-}
-@keyframes help-fade-out {
-  to {
     opacity: 0;
   }
 }
@@ -49,23 +24,62 @@
     filter: blur(4px);
   }
 }
-@keyframes help-rise-out {
-  to {
+
+/*
+ * Toggled surfaces use transitions (they can reverse), driven by data-state. Enter comes from
+ * @starting-style. Reduced motion: opacity only.
+ */
+.help-pop,
+.help-card {
+  opacity: 0;
+  transition-property: opacity;
+  transition-timing-function: var(--ease-out);
+}
+.help-pop {
+  transform-origin: top left;
+  transition-duration: 150ms;
+}
+.help-card {
+  transition-duration: 150ms;
+}
+.help-pop[data-state='open'],
+.help-card[data-state='open'] {
+  opacity: 1;
+}
+.help-card[data-state='open'] {
+  transition-duration: 300ms;
+}
+@starting-style {
+  .help-pop[data-state='open'],
+  .help-card[data-state='open'] {
     opacity: 0;
-    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .help-pop {
+    scale: 0.97;
+    transition-property: opacity, scale;
+  }
+  .help-pop[data-state='open'] {
+    scale: 1;
+  }
+  .help-card {
+    translate: 0 12px;
     filter: blur(4px);
+    transition-property: opacity, translate, filter;
   }
-}
-@keyframes help-pop-in {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
+  .help-card[data-state='open'] {
+    translate: 0 0;
+    filter: blur(0);
   }
-}
-@keyframes help-pop-out {
-  to {
-    opacity: 0;
-    transform: scale(0.97);
+  @starting-style {
+    .help-pop[data-state='open'] {
+      scale: 0.97;
+    }
+    .help-card[data-state='open'] {
+      translate: 0 12px;
+      filter: blur(4px);
+    }
   }
 }
 

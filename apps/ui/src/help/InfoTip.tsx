@@ -64,11 +64,12 @@ export function InfoTip({
       {mounted && (
         <div
           id={id}
+          data-state={leaving ? 'closed' : 'open'}
           role="group"
           aria-label={`About ${screen}`}
           className={cx(
             'absolute top-full left-0 z-30 mt-2 w-72 max-w-[calc(100vw-2rem)] overscroll-contain rounded-card border border-transparent bg-surface p-3 text-sm font-normal text-ink shadow-raised',
-            leaving ? 'help-pop-exit' : 'help-pop-enter',
+            'help-pop',
           )}
         >
           <p>{children}</p>
