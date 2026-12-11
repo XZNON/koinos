@@ -1,10 +1,12 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { cloneElement, useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { cx } from './cx.js';
+import { describedBy } from './describedBy.js';
 import { fieldClass } from './fieldClass.js';
 
 /**
- * A label that wraps its control, so `getByLabel` and screen readers find it by the label text.
- * Pass the control as the child (`Input`, `Textarea`, `Select`).
+ * A label wrapping only its text and the control, so `getByLabel` and screen readers name the control
+ * by the label text alone. Hint and error sit outside the label and are linked with
+ * `aria-describedby`. Pass one control element as the child (`Input`, `Textarea`, `Select`).
  */
 export function Field({
   label,
@@ -17,19 +19,35 @@ export function Field({
   hint?: ReactNode;
   error?: ReactNode;
   className?: string;
-  children: ReactNode;
+  children: ReactElement<{ 'aria-describedby'?: string; 'aria-invalid'?: boolean }>;
 }) {
+  const id = useId();
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
   return (
-    <label className={cx('flex flex-col gap-1 text-sm', className)}>
-      <span className="font-medium text-ink-strong">{label}</span>
-      {children}
-      {hint && <span className="text-xs text-ink-muted">{hint}</span>}
+    <div className={cx('flex flex-col gap-1 text-sm', className)}>
+      <label className="flex flex-col gap-1">
+        <span className="font-medium text-ink-strong">{label}</span>
+        {cloneElement(children, {
+          'aria-describedby': describedBy(
+            children.props['aria-describedby'],
+            hint ? hintId : false,
+            error ? errorId : false,
+          ),
+          'aria-invalid': error ? true : children.props['aria-invalid'],
+        })}
+      </label>
+      {hint && (
+        <span id={hintId} className="text-xs text-ink-muted">
+          {hint}
+        </span>
+      )}
       {error && (
-        <span role="alert" className="text-xs text-danger-ink">
+        <span id={errorId} role="alert" className="text-xs text-danger-ink">
           {error}
         </span>
       )}
-    </label>
+    </div>
   );
 }
 

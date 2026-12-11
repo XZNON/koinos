@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cx } from './cx.js';
+import { describedBy } from './describedBy.js';
 import { fieldClass } from './fieldClass.js';
 import { initials } from './initials.js';
 import { tabClass } from './tabs.js';
@@ -53,5 +54,12 @@ describe('class helpers', () => {
   it('fields keep a visible border', () => {
     expect(fieldClass()).toContain('border-field-line');
     expect(fieldClass(true)).toContain('text-xs');
+  });
+});
+
+describe('describedBy', () => {
+  it('joins present ids and is undefined when none', () => {
+    expect(describedBy('a', false, 'b')).toBe('a b');
+    expect(describedBy(false, undefined)).toBeUndefined();
   });
 });
