@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react';
 import { useSession } from '../api/queries.js';
 import { amberBarText } from '../lib/persona.js';
 
@@ -10,8 +11,15 @@ export function AmberBar() {
     <p
       role="status"
       data-testid="amber-bar"
-      className="border-b border-amber-300 bg-amber-100 px-4 py-1 text-sm text-amber-900"
+      className="flex items-center gap-2 border-b border-amber-300 bg-amber-100 px-4 py-1.5 text-sm text-amber-900"
     >
+      <TriangleAlert
+        aria-hidden
+        size={16}
+        strokeWidth={1.5}
+        absoluteStrokeWidth
+        className="shrink-0"
+      />
       {text}
     </p>
   );

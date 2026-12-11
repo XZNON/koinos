@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { useApiClient } from '../api/context.js';
 import { sessionKey, useSession } from '../api/queries.js';
 import { isForge } from '../lib/runtime.js';
+import { Select } from '../ui/index.js';
 
 /**
  * Header switcher between the workspaces of the signed-in account (10 §1), shown only standalone and
@@ -26,8 +27,8 @@ export function WorkspaceSwitcher() {
   return (
     <label className="flex items-center gap-1 text-sm">
       <span className="sr-only">Workspace</span>
-      <select
-        className="rounded border border-gray-300 p-1"
+      <Select
+        dense
         value={data.workspace.id}
         disabled={switchTo.isPending}
         onChange={(e) => switchTo.mutate(e.target.value)}
@@ -37,7 +38,7 @@ export function WorkspaceSwitcher() {
             {w.name}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }

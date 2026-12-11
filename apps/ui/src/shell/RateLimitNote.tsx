@@ -1,3 +1,4 @@
+import { Clock } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { throttle } from '../lib/throttle.js';
 
@@ -23,7 +24,11 @@ export function RateLimitNote() {
   const seconds = Math.ceil(throttle.waitMs() / 1000);
   if (seconds <= 0) return null;
   return (
-    <div role="status" className="bg-yellow-100 px-4 py-1 text-xs">
+    <div
+      role="status"
+      className="flex items-center gap-2 border-b border-line bg-warning-soft px-4 py-1.5 text-xs text-warning-ink"
+    >
+      <Clock aria-hidden size={14} strokeWidth={1.5} absoluteStrokeWidth className="shrink-0" />
       Slow down, retrying in {seconds}s
     </div>
   );
