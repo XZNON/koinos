@@ -332,6 +332,17 @@ export function createRoomCommand(
         realPrincipalId: actor.realPrincipalId,
         payload: { roomId: room.id, kind: body.kind, name: body.name },
       });
+      // 05 Agent definition: the master's creation is written after `room.created`, which stays seq 1.
+      await appendEvent(tx, {
+        workspaceId: actor.workspaceId,
+        roomId: room.id,
+        kind: 'agent.created',
+        subjectKind: 'agent',
+        subjectId: master,
+        actorPrincipalId: actor.principalId,
+        realPrincipalId: actor.realPrincipalId,
+        payload: { principalId: master, scope: 'room', templateKey: 'room-master' },
+      });
       return {
         status: 201,
         body: await buildRoomDto(tx, actor.workspaceId, actor.principalId, room.id),

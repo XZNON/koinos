@@ -9,7 +9,7 @@ import type { Db, Tx } from '@koinos/db';
 import { endRunInTx } from '../runs/end.js';
 import { emitReplyRequestEvent } from '../chat/reply-requests.js';
 import type { Actor } from '../authz/actor.js';
-import { authorizeHouse } from '../authz/load.js';
+import { authorizeHouse, authorizeRoom } from '../authz/load.js';
 import { runCommand, type CommandOutcome } from '../commands/receipts.js';
 import { KoinosError } from '../errors.js';
 import { appendEvent } from '../feed/append.js';
@@ -127,15 +127,9 @@ export function createRoomAgentCommand(
   const authorize = async (d: Db): Promise<void> => {
     const room = await loadRoom(d, actor, roomId);
     if (!actor.isAdmin) {
-      const readable = await d
-        .selectFrom('room_member')
-        .select('principal_id')
-        .where('room_id', '=', roomId)
-        .where('principal_id', '=', actor.principalId)
-        .executeTakeFirst();
-      const lead = await mayAddToRoom(d, actor, roomId);
-      if (!readable && !lead) throw notFound();
-      if (!lead) throw forbidden();
+      // INV-02: the same read check as every room route (rows and House grants), then the lead check.
+      await authorizeRoom(d, actor, roomId, 'room.read');
+      if (!(await mayAddToRoom(d, actor, roomId))) throw forbidden();
     }
     if (room.kind === 'home') throw new KoinosError('validation_failed', 'A Home has no agents');
   };

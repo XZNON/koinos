@@ -378,4 +378,146 @@ describe('boot repair of room masters (08 section 9, INV-03)', () => {
       .executeTakeFirstOrThrow();
     expect(again.master_agent_id).toBe(room.master_agent_id);
   });
+
+  it('a room whose master is a specialist with two versions gets exactly one new master', async () => {
+    const f = await roomWithMaster(t.db);
+    const old = await t.db
+      .insertInto('principal')
+      .values({ workspace_id: f.workspaceId, kind: 'agent', display_name: 'Old specialist' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    for (const version of [1, 2]) {
+      await t.db
+        .insertInto('agent_definition')
+        .values({
+          workspace_id: f.workspaceId,
+          principal_id: old.id,
+          version,
+          kind: 'specialist',
+          template_key: 'worker',
+          scope: 'room',
+          room_id: f.roomId,
+          model_route: 'turns.default',
+          tool_grant: ['get'],
+          system_prompt: 'p',
+        })
+        .execute();
+    }
+    await t.db
+      .updateTable('room')
+      .set({ master_agent_id: old.id })
+      .where('id', '=', f.roomId)
+      .execute();
+    await t.db
+      .updateTable('room_member')
+      .set({ access: 'direct' })
+      .where('room_id', '=', f.roomId)
+      .execute();
+    const worker = loadAgentTemplates(DEFAULT_AGENTS_DIR).find((x) => x.key === 'worker');
+    if (!worker) throw new Error('template');
+    await syncAgentDefinitions(t.db, [worker]);
+    const room = await t.db
+      .selectFrom('room')
+      .select(['master_agent_id', 'name'])
+      .where('id', '=', f.roomId)
+      .executeTakeFirstOrThrow();
+    expect(room.master_agent_id).not.toBe(old.id);
+    const masters = await t.db
+      .selectFrom('agent_definition')
+      .select('principal_id')
+      .where('room_id', '=', f.roomId)
+      .where('template_key', '=', 'room-master')
+      .where('workspace_id', '=', f.workspaceId)
+      .execute();
+    // The fixture's own master plus exactly one new one; the old specialist stays a plain member.
+    expect(masters.map((m) => m.principal_id).filter((id) => id !== f.masterAgentId)).toEqual([
+      room.master_agent_id,
+    ]);
+    const stays = await t.db
+      .selectFrom('room_member')
+      .select('principal_id')
+      .where('room_id', '=', f.roomId)
+      .where('principal_id', '=', old.id)
+      .execute();
+    expect(stays.length).toBeLessThanOrEqual(1);
+  });
+
+  it('a personal agent found in a shared room loses that row and keeps its Home row (INV-31)', async () => {
+    const f = await roomWithMaster(t.db);
+    const personal = await t.db
+      .insertInto('principal')
+      .values({
+        workspace_id: f.workspaceId,
+        kind: 'agent',
+        display_name: 'Stray personal',
+        acts_for_principal_id: f.person.principalId,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await t.db
+      .insertInto('agent_definition')
+      .values({
+        workspace_id: f.workspaceId,
+        principal_id: personal.id,
+        version: 1,
+        kind: 'personal',
+        template_key: 'personal',
+        scope: 'room',
+        room_id: f.person.homeRoomId,
+        model_route: 'turns.default',
+        tool_grant: ['get'],
+        system_prompt: 'p',
+      })
+      .execute();
+    await t.db
+      .insertInto('room_member')
+      .values(
+        [f.roomId, f.person.homeRoomId].map((room_id) => ({
+          workspace_id: f.workspaceId,
+          room_id,
+          principal_id: personal.id,
+          access: 'direct',
+          added_by: f.person.principalId,
+        })),
+      )
+      .execute();
+    const worker = loadAgentTemplates(DEFAULT_AGENTS_DIR).find((x) => x.key === 'worker');
+    if (!worker) throw new Error('template');
+    await syncAgentDefinitions(t.db, [worker]);
+    const rows = await t.db
+      .selectFrom('room_member')
+      .select('room_id')
+      .where('principal_id', '=', personal.id)
+      .execute();
+    expect(rows.map((r) => r.room_id)).toEqual([f.person.homeRoomId]);
+  });
+});
+
+describe('who may add (INV-02)', () => {
+  it('a full-grant House reader who is not the lead gets forbidden, a stranger not_found', async () => {
+    const f = await roomWithMaster(t.db, { extraMembers: 2 });
+    const [reader, stranger] = f.extraMembers;
+    if (!reader || !stranger) throw new Error('fixture');
+    await t.db
+      .insertInto('house_grant')
+      .values({
+        workspace_id: f.workspaceId,
+        house_id: f.houseId,
+        principal_id: reader.principalId,
+        level: 'full',
+        is_admin: false,
+      })
+      .execute();
+    await t.db
+      .deleteFrom('room_member')
+      .where('room_id', '=', f.roomId)
+      .where('principal_id', 'in', [reader.principalId, stranger.principalId])
+      .execute();
+    await expect(
+      createRoomAgentCommand(t.db, reader.actor, f.roomId, body(), ROUTES),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      createRoomAgentCommand(t.db, stranger.actor, f.roomId, body(), ROUTES),
+    ).rejects.toMatchObject({ code: 'not_found' });
+  });
 });

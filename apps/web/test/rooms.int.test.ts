@@ -92,12 +92,17 @@ describe('rooms', () => {
 
   it('INV-23 room.created is the room seq 1 event, committed with the room', async () => {
     const dto = RoomDto.parse((await create('houseAdmin', { kind: 'room', name: 'Evented' })).body);
-    expect(dto.lastSeq).toBe(1);
+    expect(dto.lastSeq).toBe(2);
     const feed = events(
       await api(s.app, 'GET', `/rooms/${dto.id}/events`, { session: sessions.houseAdmin! }),
     );
-    expect(feed.items).toHaveLength(1);
+    expect(feed.items).toHaveLength(2);
     expect(feed.items[0]).toMatchObject({ seq: 1, kind: 'room.created', subjectId: dto.id });
+    expect(feed.items[1]).toMatchObject({
+      seq: 2,
+      kind: 'agent.created',
+      subjectId: dto.master?.id,
+    });
     expect(feed.items[0]?.actor.id).toBe(f.houseAdmin.principalId);
   });
 

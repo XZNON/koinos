@@ -8,6 +8,7 @@ import {
 } from '@koinos/contracts';
 import type { Db, Tx } from '@koinos/db';
 import { withTx } from '@koinos/db';
+import { sql } from 'kysely';
 import { parse } from 'yaml';
 import { KoinosError } from '../errors.js';
 import { getSystemPrincipalId } from '../places/workspaces.js';
@@ -293,7 +294,15 @@ export async function repairRoomMasters(tx: Tx): Promise<number> {
   const rooms = await tx
     .selectFrom('room as r')
     .leftJoin('agent_definition as d', (j) =>
-      j.onRef('d.principal_id', '=', 'r.master_agent_id').on('d.status', '<>', 'retired'),
+      j
+        .onRef('d.principal_id', '=', 'r.master_agent_id')
+        .on('d.status', '<>', 'retired')
+        // Only the latest version: one row per room, however many versions the master has.
+        .on(
+          'd.version',
+          '=',
+          sql<number>`(SELECT max(v.version) FROM agent_definition v WHERE v.principal_id = d.principal_id)`,
+        ),
     )
     .select(['r.id', 'r.workspace_id', 'r.name', 'd.template_key'])
     .where('r.status', '=', 'active')
