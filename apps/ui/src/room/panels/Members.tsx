@@ -1,5 +1,6 @@
 import type { RoomAccess, RoomRole } from '@koinos/contracts';
 import { useState } from 'react';
+import { AgentsList } from '../../agents/AgentsList.js';
 import { isNotFound } from '../../api/client.js';
 import {
   useHouse,
@@ -44,7 +45,7 @@ export function Members({ roomId }: { roomId: string }) {
   // Only holders of a House grant, and the House's agents, can join a room (ruling 5).
   const candidates = [
     ...(house.data?.grants.map((g) => g.principal) ?? []),
-    ...(house.data?.agents ?? []),
+    ...(house.data?.agents.map((a) => a.principal) ?? []),
   ].filter((p) => !present.has(p.id));
   const error = setMember.error ?? remove.error;
 
@@ -167,6 +168,7 @@ export function Members({ roomId }: { roomId: string }) {
           {error.message}
         </p>
       )}
+      <AgentsList roomId={roomId} />
     </div>
   );
 }

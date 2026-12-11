@@ -1,0 +1,49 @@
+import type { HouseDto } from '@koinos/contracts';
+import { useState } from 'react';
+import { attribute } from '../lib/attribution.js';
+import { AgentCard } from './AgentCard.js';
+import { AgentForm } from './AgentForm.js';
+
+/** House agent roster (10 section 4.7): each House agent with its rooms; House admins add agents and add them to rooms. */
+export function HouseRoster({ house, isHouseAdmin }: { house: HouseDto; isHouseAdmin: boolean }) {
+  const [adding, setAdding] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const card = house.agents.find((a) => a.principal.id === open);
+  return (
+    <div>
+      <h2 className="mb-2 font-medium">Agents</h2>
+      {house.agents.length === 0 ? (
+        <p className="text-sm text-gray-600">No agents in this House.</p>
+      ) : (
+        <ul className="text-sm">
+          {house.agents.map((a) => {
+            const who = attribute(a.principal);
+            return (
+              <li key={a.principal.id} data-testid="house-agent">
+                <button type="button" className="underline" onClick={() => setOpen(a.principal.id)}>
+                  {who.name}
+                </button>{' '}
+                {who.labels.map((l) => `· ${l}`).join(' ')}
+                <span className="ml-2 text-xs text-gray-600">
+                  {a.rooms.map((r) => r.name).join(', ') || 'no rooms'}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {card && <AgentCard agent={card} houseRooms={house.rooms} onClose={() => setOpen(null)} />}
+      {isHouseAdmin && !adding && (
+        <button type="button" className="mt-2 underline" onClick={() => setAdding(true)}>
+          Add agent
+        </button>
+      )}
+      {adding && (
+        <AgentForm
+          target={{ houseId: house.id, rooms: house.rooms }}
+          onDone={() => setAdding(false)}
+        />
+      )}
+    </div>
+  );
+}

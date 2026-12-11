@@ -1,4 +1,5 @@
 import { Lock } from 'lucide-react';
+import { HouseRoster } from '../agents/HouseRoster.js';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
@@ -135,28 +136,7 @@ export function House() {
         )}
       </div>
 
-      <div className="flex flex-col gap-3">
-        <SectionHeader title="Agents" />
-        {data.agents.length === 0 ? (
-          <p className="text-sm text-ink-muted">No agents in this House.</p>
-        ) : (
-          <Card>
-            <ul className="divide-y divide-line text-sm">
-              {data.agents.map((a) => {
-                const who = attribute(a);
-                return (
-                  <li key={a.id} className="flex items-center gap-2 px-3 py-2 text-ink-strong">
-                    <Avatar name={who.name} kind="agent" size={24} />
-                    <span>
-                      {who.name} {who.labels.map((l) => `· ${l}`).join(' ')}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </Card>
-        )}
-      </div>
+      <HouseRoster house={data} isHouseAdmin={isHouseAdmin} />
 
       {isHouseAdmin && (
         <>

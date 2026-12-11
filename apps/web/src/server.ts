@@ -47,6 +47,8 @@ export interface ServerOptions {
   };
   /** Model routes (`KOINOS_MODELS_CONFIG`); undefined leaves `/gateway` unmounted. */
   models?: ModelsConfig;
+  /** Routes a person may choose for an agent role (D24); defaults to the `selectable` routes of `models`. */
+  selectableRoutes?: readonly string[];
   /** Daily ceilings (micro-USD) and the kill switch; defaults are DN-12 (5 / 25 USD) and off. */
   spend?: { workspaceCeilingMicrousd: number; globalCeilingMicrousd: number; killSwitch: boolean };
   /** Pause and backoff of the gateway (08 §5); tests inject a fast sleep. */
@@ -186,6 +188,11 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       ...(opts.gateway ? { pause: opts.gateway } : {}),
     });
   }
+  const selectableRoutes =
+    opts.selectableRoutes ??
+    Object.entries(opts.models?.file.routes ?? {})
+      .filter(([, r]) => r.selectable)
+      .map(([name]) => name);
   await app.register(
     (api, _opts, done) => {
       for (const register of API_ROUTES) {
@@ -199,6 +206,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
           killSwitch: opts.spend?.killSwitch ?? false,
           demoAllowed: demoModeAllowed,
           faults,
+          selectableRoutes,
         });
       }
       // Unknown API paths are 404 envelopes, never the SPA.

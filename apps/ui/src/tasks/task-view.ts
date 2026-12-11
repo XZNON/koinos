@@ -27,7 +27,11 @@ export function statusLabel(status: TaskStatus, waiting: TaskDto['waiting']): st
 
 /** "Queued for <lead>: <agent> does not accept <kind> for team <team>" from `TaskDto.queuedFor`. */
 export function queuedLine(q: QueuedFor): string {
-  const why = `${q.agent.displayName} does not accept ${q.kind}${q.team ? ` for team ${q.team}` : ''}`;
+  const name = q.agent.displayName;
+  const why =
+    q.reason === 'not_member'
+      ? `${name} is not a member of this room`
+      : `${name} does not accept ${q.kind}${q.reason === 'team' && q.team ? ` for team ${q.team}` : ''}`;
   return q.principal ? `Queued for ${q.principal.displayName}: ${why}` : `Queued: ${why}`;
 }
 

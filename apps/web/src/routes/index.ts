@@ -1,4 +1,5 @@
 // Append-only registry (11, shared-file rules): each slice adds its route file here.
+import { agentRoutes } from './agents.js';
 import { accountLinkRoutes } from './account-links.js';
 import { actionRoutes } from './actions.js';
 import { artifactRoutes } from './artifacts.js';
@@ -58,6 +59,7 @@ export const API_ROUTES: readonly RouteRegistrar[] = [
   judgmentRoutes,
   demoRoutes,
   tokenRoutes,
+  agentRoutes,
 ];
 
 export type { RouteDeps, RouteRegistrar } from './types.js';
