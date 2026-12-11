@@ -109,11 +109,30 @@ export function runStartHandler(deps: RunStartDeps): JobHandler {
             .innerJoin('attempt as a', (j) =>
               j.onRef('a.task_id', '=', 'r.task_id').onRef('a.attempt_no', '=', 'r.attempt_no'),
             )
-            .select('a.state')
+            .select(['a.state', 'a.outcome'])
             .where('r.id', '=', runId)
             .executeTakeFirst();
           if (stopping?.state === 'stopping' || stopping?.state === 'unresolved') {
             await withTx(db, (tx) => confirmAttemptStop(tx, runId, exit));
+            return;
+          }
+          // The attempt already ended (its end revoked the token but left this run live): the exit
+          // ends the run, `stopped` when the attempt ended `stopped`, else by the process exit
+          // (INV-30). `endRun` locks run, task, room in order and leaves the attempt as it is.
+          if (stopping?.state === 'ended') {
+            const by =
+              stopping.outcome === 'stopped'
+                ? ({ outcome: 'stopped' } as const)
+                : outcomeOf({ code: exit.code, signal: exit.signal });
+            if (by) {
+              await endRun(db, {
+                runId,
+                outcome: by.outcome,
+                ...('error' in by && by.error ? { error: by.error } : {}),
+                exit: { code: exit.code, signal: exit.signal },
+                ...(exit.tail ? { lateTail: exit.tail } : {}),
+              });
+            }
             return;
           }
         }
