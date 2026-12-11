@@ -1,21 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { cardSide } from './tour-placement.js';
+import { cardPosition } from './tour-placement.js';
 
 const viewport = { width: 1280, height: 720 };
+const H = 200;
 
-describe('cardSide', () => {
-  it('keeps bottom-right without a target', () => {
-    expect(cardSide(null, viewport, 200)).toBe('right');
+describe('cardPosition', () => {
+  it('stays bottom-right without target or composer', () => {
+    expect(cardPosition(null, null, viewport, H)).toEqual({ left: 944, top: 504 });
   });
-  it('keeps bottom-right when the target is elsewhere', () => {
-    expect(cardSide({ left: 0, top: 0, right: 200, bottom: 40 }, viewport, 200)).toBe('right');
+  it('lifts above a visible composer when there is no target', () => {
+    const composer = { left: 300, top: 640, right: 1260, bottom: 710 };
+    expect(cardPosition(null, composer, viewport, H)).toEqual({ left: 944, top: 432 });
   });
-  it('moves bottom-left when the target sits under the card', () => {
-    expect(cardSide({ left: 900, top: 600, right: 1270, bottom: 700 }, viewport, 200)).toBe('left');
+  it('ignores a composer that is off screen', () => {
+    const composer = { left: 300, top: 900, right: 1260, bottom: 960 };
+    expect(cardPosition(null, composer, viewport, H)).toEqual({ left: 944, top: 504 });
   });
-  it('does not move for a target just above the card', () => {
-    expect(cardSide({ left: 900, top: 100, right: 1270, bottom: 500 }, viewport, 200)).toBe(
-      'right',
-    );
+  it('anchors below a target in the upper half, right-aligned', () => {
+    const tabs = { left: 250, top: 50, right: 700, bottom: 90 };
+    expect(cardPosition(tabs, null, viewport, H)).toEqual({ left: 380, top: 98 });
+  });
+  it('anchors above a target in the lower half', () => {
+    const target = { left: 300, top: 600, right: 1000, bottom: 680 };
+    expect(cardPosition(target, null, viewport, H)).toEqual({ left: 680, top: 392 });
+  });
+  it('clamps inside the viewport with a 16 px margin', () => {
+    const target = { left: 0, top: 0, right: 100, bottom: 20 };
+    expect(cardPosition(target, null, viewport, H)).toEqual({ left: 16, top: 28 });
+    const low = { left: 1200, top: 700, right: 1400, bottom: 740 };
+    const pos = cardPosition(low, null, viewport, H);
+    expect(pos.left).toBe(944);
+    expect(pos.top).toBe(492);
   });
 });

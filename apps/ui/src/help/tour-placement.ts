@@ -1,32 +1,47 @@
 export type Rect = { left: number; top: number; right: number; bottom: number };
+export type Size = { width: number; height: number };
+export type Point = { left: number; top: number };
 
-export type CardSide = 'right' | 'left';
-
-/** Tour card geometry: `fixed right-4 bottom-4 w-80` (16 px margins, 320 px wide). */
 const MARGIN = 16;
+const GAP = 8;
 const CARD_WIDTH = 320;
 
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
+
 /**
- * Where the tour card sits. Bottom-right by default; bottom-left when the step's target would be
- * covered there. A missing target keeps the default.
+ * Where the fixed tour card sits (px from the viewport's top-left). With a target on screen the
+ * card anchors to it: below it when the target is in the upper half of the viewport, above it
+ * otherwise, aligned to the target's right edge and clamped inside the viewport (16 px margin).
+ * Without a target it stays bottom-right, lifted above the composer when that is visible.
  */
-export function cardSide(
+export function cardPosition(
   target: Rect | null,
-  viewport: { width: number; height: number },
+  composer: Rect | null,
+  viewport: Size,
   cardHeight: number,
-): CardSide {
-  if (!target) return 'right';
+): Point {
   const width = Math.min(CARD_WIDTH, viewport.width - 2 * MARGIN);
-  const card: Rect = {
-    left: viewport.width - MARGIN - width,
-    right: viewport.width - MARGIN,
-    top: viewport.height - MARGIN - cardHeight,
-    bottom: viewport.height - MARGIN,
-  };
-  const overlaps =
-    target.left < card.right &&
-    target.right > card.left &&
-    target.top < card.bottom &&
-    target.bottom > card.top;
-  return overlaps ? 'left' : 'right';
+  const maxLeft = viewport.width - MARGIN - width;
+  const maxTop = viewport.height - MARGIN - cardHeight;
+  const place = (left: number, top: number): Point => ({
+    left: clamp(left, MARGIN, Math.max(MARGIN, maxLeft)),
+    top: clamp(top, MARGIN, Math.max(MARGIN, maxTop)),
+  });
+  if (target) {
+    const upper = (target.top + target.bottom) / 2 < viewport.height / 2;
+    const top = upper ? target.bottom + GAP : target.top - GAP - cardHeight;
+    return place(target.right - width, top);
+  }
+  const visible =
+    composer !== null &&
+    composer.bottom > 0 &&
+    composer.top < viewport.height &&
+    composer.right > 0 &&
+    composer.left < viewport.width;
+  if (composer && visible && composer.top < viewport.height - MARGIN) {
+    const overlaps =
+      composer.left < maxLeft + width && composer.right > maxLeft && composer.bottom > maxTop;
+    if (overlaps) return place(maxLeft, composer.top - GAP - cardHeight);
+  }
+  return place(maxLeft, maxTop);
 }

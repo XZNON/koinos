@@ -2,10 +2,10 @@ import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useS
 import type { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useHome } from '../api/places.js';
-import { Button, Card, cx } from '../ui/index.js';
+import { Button, Card } from '../ui/index.js';
 import './help.css';
 import { usePresence } from './presence.js';
-import { cardSide, type CardSide } from './tour-placement.js';
+import { cardPosition, type Point } from './tour-placement.js';
 import {
   stepPath,
   tourIdle,
@@ -128,30 +128,40 @@ function TourCard({ state, api }: { state: TourState; api: TourApi }) {
   const targetEl = useTourTarget(state.active ? step?.target : undefined);
   const found = targetEl !== null;
   const card = useRef<HTMLElement>(null);
-  const [side, setSide] = useState<CardSide>('right');
+  const [pos, setPos] = useState<Point | null>(null);
   useEffect(() => {
-    if (!targetEl) {
-      setSide('right');
-      return;
-    }
+    if (!state.active) return;
+    let frame = 0;
     const place = () => {
-      const r = targetEl.getBoundingClientRect();
-      setSide(
-        cardSide(
-          { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
-          { width: window.innerWidth, height: window.innerHeight },
-          card.current?.offsetHeight ?? 200,
-        ),
+      frame = 0;
+      const box = (el: Element | null) => {
+        const r = el?.getBoundingClientRect();
+        return r ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null;
+      };
+      const next = cardPosition(
+        box(targetEl),
+        box(document.querySelector('[data-tour="composer"]')),
+        { width: window.innerWidth, height: window.innerHeight },
+        card.current?.offsetHeight ?? 200,
       );
+      setPos((old) => (old && old.left === next.left && old.top === next.top ? old : next));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(place);
     };
     place();
-    window.addEventListener('resize', place);
-    document.addEventListener('scroll', place, true);
+    window.addEventListener('resize', schedule);
+    document.addEventListener('scroll', schedule, true);
+    // The composer or the target can appear after the step shows.
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, { childList: true, subtree: true });
     return () => {
-      window.removeEventListener('resize', place);
-      document.removeEventListener('scroll', place, true);
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener('resize', schedule);
+      document.removeEventListener('scroll', schedule, true);
+      observer.disconnect();
     };
-  }, [targetEl, state.index]);
+  }, [targetEl, state.active, state.index, mounted]);
 
   if (!mounted || !step) return null;
   const last = state.index >= tourSteps.length - 1 && state.active;
@@ -160,11 +170,8 @@ function TourCard({ state, api }: { state: TourState; api: TourApi }) {
       ref={card}
       aria-label="Guided tour"
       data-state={leaving ? 'closed' : 'open'}
-      className={cx(
-        'fixed bottom-4 z-40 w-80 max-w-[calc(100vw-2rem)]',
-        side === 'right' ? 'right-4' : 'left-4',
-        'help-card',
-      )}
+      style={pos ? { left: pos.left, top: pos.top } : { right: 16, bottom: 16 }}
+      className="fixed z-40 w-80 max-w-[calc(100vw-2rem)] help-card"
     >
       <Card className="p-4 shadow-raised">
         <p className="text-xs font-medium text-ink-muted">
