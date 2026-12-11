@@ -1,6 +1,7 @@
 import { useActAs, usePersonas } from '../api/demo.js';
 import { useSession } from '../api/queries.js';
 import { switcherOptions, switcherVisible } from '../lib/persona.js';
+import { Select } from '../ui/index.js';
 
 /** Header persona switcher (10 §7); rendered only when the server says it is available (INV-29). */
 export function PersonaSwitcher() {
@@ -12,9 +13,10 @@ export function PersonaSwitcher() {
   return (
     <label className="flex items-center gap-1 text-sm">
       <span className="sr-only">Act as</span>
-      <select
+      <Select
+        dense
         data-testid="persona-switcher"
-        className="rounded border border-gray-300 p-1"
+
         value={options.find((o) => o.selected)?.id ?? ''}
         disabled={actAs.isPending}
         onChange={(e) => actAs.mutate(e.target.value === '' ? null : e.target.value)}
@@ -24,7 +26,7 @@ export function PersonaSwitcher() {
             {o.label}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }

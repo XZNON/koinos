@@ -1,1 +1,152 @@
 @import 'tailwindcss';
+
+/*
+ * Design tokens (issue #86). Light only; every colour is a CSS variable so a dark theme can
+ * redefine them later. One accent hue (indigo-violet). Names become Tailwind utilities, for example
+ * `bg-surface`, `text-ink-muted`, `rounded-card`, `shadow-border`, `ease-out`.
+ * `static` keeps the variables in the output even when no utility uses them yet.
+ */
+@theme static {
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'Noto Sans', sans-serif;
+
+  /* Surfaces */
+  --color-app: oklch(0.985 0.003 270);
+  --color-surface: oklch(1 0 0);
+  --color-sunken: oklch(0.966 0.005 270);
+  --color-line: oklch(0.925 0.006 270);
+  /* Input borders need 3:1 against white (non-text contrast). */
+  --color-field-line: oklch(0.66 0.01 270);
+
+  /* Text */
+  --color-ink-strong: oklch(0.21 0.02 270);
+  --color-ink: oklch(0.33 0.016 270);
+  --color-ink-muted: oklch(0.5 0.016 270);
+
+  /* Accent */
+  --color-accent: oklch(0.54 0.2 277);
+  --color-accent-strong: oklch(0.47 0.21 277);
+  --color-accent-soft: oklch(0.955 0.032 277);
+  --color-accent-ink: oklch(0.42 0.18 277);
+
+  /* Semantic tones: a soft background and a strong text colour each. */
+  --color-info-soft: oklch(0.96 0.025 240);
+  --color-info-ink: oklch(0.4 0.12 245);
+  --color-success-soft: oklch(0.96 0.035 155);
+  --color-success-ink: oklch(0.39 0.1 155);
+  --color-warning-soft: oklch(0.965 0.05 90);
+  --color-warning-ink: oklch(0.4 0.09 70);
+  --color-danger: oklch(0.55 0.2 25);
+  --color-danger-strong: oklch(0.48 0.2 25);
+  --color-danger-soft: oklch(0.96 0.03 20);
+  --color-danger-ink: oklch(0.44 0.17 25);
+
+  /* Concentric radii: outer = inner + padding (control 8, card 12, container 16). */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-container: 16px;
+
+  /* Shadow rings stand in for gray borders on elevated surfaces. Keep `border: 1px solid transparent`. */
+  --shadow-border:
+    0px 0px 0px 1px oklch(0 0 0 / 0.06), 0px 1px 2px -1px oklch(0 0 0 / 0.06),
+    0px 2px 4px 0px oklch(0 0 0 / 0.04);
+  --shadow-border-hover:
+    0px 0px 0px 1px oklch(0 0 0 / 0.08), 0px 1px 2px -1px oklch(0 0 0 / 0.08),
+    0px 2px 4px 0px oklch(0 0 0 / 0.06);
+  --shadow-raised:
+    0px 0px 0px 1px oklch(0 0 0 / 0.07), 0px 2px 4px -1px oklch(0 0 0 / 0.08),
+    0px 8px 24px -4px oklch(0 0 0 / 0.14);
+
+  /* Easing (animate skill). */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background-color: var(--color-app);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  button,
+  a,
+  select,
+  summary,
+  input,
+  textarea,
+  [role='button'] {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/*
+ * One shared class for a native <dialog> (modal). Enter: opacity and scale 0.96 to 1 over 200 ms;
+ * exit 150 ms; the backdrop fades. Reduced motion keeps opacity only. No transform origin: modals
+ * are not anchored to a trigger.
+ */
+@layer components {
+  .koinos-dialog {
+    border: 1px solid transparent;
+    border-radius: var(--radius-container);
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-raised);
+    padding: 20px;
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    opacity: 0;
+    transition-property: opacity, display, overlay;
+    transition-duration: 150ms;
+    transition-timing-function: var(--ease-out);
+    transition-behavior: allow-discrete;
+  }
+  .koinos-dialog[open] {
+    opacity: 1;
+    transition-duration: 200ms;
+  }
+  .koinos-dialog::backdrop {
+    background-color: oklch(0.2 0.02 270 / 0);
+    transition-property: background-color, display, overlay;
+    transition-duration: 150ms;
+    transition-timing-function: var(--ease-out);
+    transition-behavior: allow-discrete;
+  }
+  .koinos-dialog[open]::backdrop {
+    background-color: oklch(0.2 0.02 270 / 0.4);
+    transition-duration: 200ms;
+  }
+  @starting-style {
+    .koinos-dialog[open] {
+      opacity: 0;
+    }
+    .koinos-dialog[open]::backdrop {
+      background-color: oklch(0.2 0.02 270 / 0);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .koinos-dialog {
+      scale: 0.96;
+      transition-property: opacity, scale, display, overlay;
+    }
+    .koinos-dialog[open] {
+      scale: 1;
+    }
+    @starting-style {
+      .koinos-dialog[open] {
+        scale: 0.96;
+      }
+    }
+  }
+}
