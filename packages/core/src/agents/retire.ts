@@ -12,10 +12,7 @@ export interface AgentEventWho {
 }
 
 export type AgentEventKind =
-  | 'agent.created'
-  | 'agent.updated'
-  | 'agent.rooms_changed'
-  | 'agent.retired';
+  'agent.created' | 'agent.updated' | 'agent.rooms_changed' | 'agent.retired';
 
 /** Writes one agent event into each room, locking the rooms in sorted ID order first (04 Lock order). */
 export async function emitAgentEvent(

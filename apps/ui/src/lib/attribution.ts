@@ -21,6 +21,11 @@ export function attribute(p: PrincipalRef): Attribution {
       };
     case 'agent':
       labels.unshift('Agent');
+      if (p.helper) {
+        // 10 section 4.7 (S16): "<name> · helper by <creator>", and "· retired" once its task ended.
+        const by = p.helper.by ? ` · helper by ${p.helper.by.displayName}` : ' · helper';
+        return { name: `${p.displayName}${by}${p.helper.retired ? ' · retired' : ''}`, labels };
+      }
       return {
         name: p.actsFor ? `${p.actsFor.displayName}'s agent` : p.displayName,
         labels,

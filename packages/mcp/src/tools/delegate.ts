@@ -16,7 +16,8 @@ export const delegateTool: Tool = {
       assignee_id: { type: 'string', format: 'uuid' },
       helper: {
         type: 'object',
-        description: 'A new helper for this task only. Give its name and what it should do; nothing else.',
+        description:
+          'A new helper for this task only. Give its name and what it should do; nothing else.',
         properties: {
           name: { type: 'string', minLength: 1, maxLength: 40 },
           duty: { type: 'string', minLength: 1, maxLength: 2000 },

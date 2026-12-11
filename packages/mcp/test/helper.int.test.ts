@@ -4,6 +4,7 @@ import {
   claimRun,
   createTaskCommand,
   failTaskCommand,
+  getAgent,
   postMessageCommand,
 } from '@koinos/core';
 import { memberWithHome, taskRoom, type TaskRoom } from '@koinos/testkit';
@@ -275,7 +276,9 @@ describe('the helper limit (INV-08)', () => {
       .where('kind', '=', 'limit_exceeded.helper_limit')
       .execute();
     expect(notes).toEqual([{ priority: 1, principal_id: r.person.principalId }]);
-    expect(await t.db.selectFrom('task').select('id').where('title', '=', 'Limited 3').execute()).toHaveLength(0);
+    expect(
+      await t.db.selectFrom('task').select('id').where('title', '=', 'Limited 3').execute(),
+    ).toHaveLength(0);
 
     await cancelTaskCommand(t.db, r.person.actor, made[0] ?? '', { commandKey: key() });
     const fifth = await delegateHelper(token, { title: 'Limited 4' });
@@ -369,7 +372,11 @@ describe('helper end (INV-31)', () => {
       .set({ state: 'ended', outcome: 'failed' })
       .where('task_id', '=', task.id)
       .execute();
-    await t.db.updateTable('task').set({ status: 'recovering' }).where('id', '=', task.id).execute();
+    await t.db
+      .updateTable('task')
+      .set({ status: 'recovering' })
+      .where('id', '=', task.id)
+      .execute();
     const out = await assignTaskCommand(t.db, r.person.actor, task.id, {
       commandKey: key(),
       controlGeneration: task.control_generation,
@@ -427,8 +434,11 @@ describe('a person creates a task with a helper (POST /rooms/:id/tasks)', () => 
       created_by: r.person.principalId,
       direction: 'Paint the form',
     });
+    const card = await getAgent(t.db, r.person.actor, row.assignee_principal_id ?? '');
+    expect(card.task).toEqual({ id: task.id, title: 'Build' });
+    expect(card.scope).toBe('task');
     expect(task.assignee?.helper).toEqual({
-      by: { id: r.person.principalId, displayName: expect.any(String) },
+      by: { id: r.person.principalId, displayName: String(task.owner.displayName) },
       retired: false,
     });
   });

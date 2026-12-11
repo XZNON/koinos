@@ -51,7 +51,9 @@ export function planHelper(input: {
     templateKey: t.key as 'worker' | 'reviewer',
     accepts: [input.kind],
     modelRoute: input.callerRoute ?? t.model_route,
-    toolGrant: [...new Set([...granted.filter((x) => !ATTEMPT_ONLY_TOOLS.includes(x)), ...structural])],
+    toolGrant: [
+      ...new Set([...granted.filter((x) => !ATTEMPT_ONLY_TOOLS.includes(x)), ...structural]),
+    ],
     systemPrompt: t.system_prompt,
   };
 }
@@ -220,10 +222,8 @@ export async function retireHelperOnTaskChange(
   const ended = TERMINAL.includes(after.status);
   if (!ended && after.assignee_principal_id === helperId) return;
   if (!(await liveHelperOf(tx, helperId, before.id))) return;
-  await retireAgentInTx(
-    tx,
-    { workspaceId: before.workspace_id, ...who },
-    helperId,
-    { skipLockedRuns: true, extraRoomIds: [before.room_id] },
-  );
+  await retireAgentInTx(tx, { workspaceId: before.workspace_id, ...who }, helperId, {
+    skipLockedRuns: true,
+    extraRoomIds: [before.room_id],
+  });
 }

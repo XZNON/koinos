@@ -74,7 +74,8 @@ export const patDelegateTool: PatTool = {
       assignee_id: id,
       helper: {
         type: 'object',
-        description: 'A new helper for this task only. Give its name and what it should do; nothing else.',
+        description:
+          'A new helper for this task only. Give its name and what it should do; nothing else.',
         properties: {
           name: { type: 'string', minLength: 1, maxLength: 40 },
           duty: { type: 'string', minLength: 1, maxLength: 2000 },
@@ -87,15 +88,7 @@ export const patDelegateTool: PatTool = {
       depends_on: { type: 'array', items: id },
       tool_grant: { type: 'array', items: { type: 'string' } },
     },
-    required: [
-      'command_key',
-      'task_id',
-      'attempt_no',
-      'title',
-      'brief',
-      'expected_result',
-      'kind',
-    ],
+    required: ['command_key', 'task_id', 'attempt_no', 'title', 'brief', 'expected_result', 'kind'],
   },
   call: ({ db, auth, args, now }) => patDelegate(db, auth, PatDelegateInput.parse(args), now),
 };

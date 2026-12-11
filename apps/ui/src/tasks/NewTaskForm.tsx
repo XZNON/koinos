@@ -11,17 +11,25 @@ export function useAssignees(roomId: string): PrincipalRef[] {
   return (room.data?.members ?? []).filter((m) => m.access === 'direct').map((m) => m.principal);
 }
 
+/** The value of the "New helper…" choice in the create picker (10 section 4.7, S16). */
+export const NEW_HELPER = '__new_helper__';
+
 export function AssigneeSelect({
   roomId,
   value,
   onChange,
   label = 'Assignee',
+  allowNewHelper = false,
 }: {
   roomId: string;
   value: string;
   onChange: (id: string) => void;
   label?: string;
+  /** Only the create picker, and not in a Home. */
+  allowNewHelper?: boolean;
 }) {
+  const room = useRoomDetail(roomId);
+  const offerHelper = allowNewHelper && room.data !== undefined && room.data.kind !== 'home';
   const people = useAssignees(roomId);
   return (
     <Field label={label}>
@@ -36,6 +44,7 @@ export function AssigneeSelect({
             </option>
           );
         })}
+        {offerHelper && <option value={NEW_HELPER}>New helper…</option>}
       </Select>
     </Field>
   );
@@ -54,6 +63,9 @@ export function NewTaskForm({
   const [expectedResult, setExpectedResult] = useState('');
   const [kind, setKind] = useState<'work' | 'verify'>('work');
   const [assigneeId, setAssigneeId] = useState('');
+  const [helperName, setHelperName] = useState('');
+  const [helperDuty, setHelperDuty] = useState('');
+  const newHelper = assigneeId === NEW_HELPER;
   const create = useTaskCommand((api, commandKey, input) =>
     api.post(`/rooms/${encodeURIComponent(roomId)}/tasks`, { commandKey, ...input }),
   );
@@ -71,7 +83,11 @@ export function NewTaskForm({
             title,
             brief,
             expectedResult,
-            ...(assigneeId ? { assigneeId } : {}),
+            ...(newHelper
+              ? { helper: { name: helperName, duty: helperDuty } }
+              : assigneeId
+                ? { assigneeId }
+                : {}),
           },
           {
             onSuccess: () => {
@@ -79,6 +95,8 @@ export function NewTaskForm({
               setBrief('');
               setExpectedResult('');
               setAssigneeId('');
+              setHelperName('');
+              setHelperDuty('');
             },
           },
         );
@@ -106,7 +124,27 @@ export function NewTaskForm({
           <option value="verify">Verify</option>
         </Select>
       </Field>
-      <AssigneeSelect roomId={roomId} value={assigneeId} onChange={setAssigneeId} />
+      <AssigneeSelect roomId={roomId} value={assigneeId} onChange={setAssigneeId} allowNewHelper />
+      {newHelper && (
+        <>
+          <Field label="Helper name">
+            <Input
+              value={helperName}
+              maxLength={40}
+              onChange={(e) => setHelperName(e.target.value)}
+              required
+            />
+          </Field>
+          <Field label="What should this helper do?">
+            <Textarea
+              value={helperDuty}
+              maxLength={2000}
+              onChange={(e) => setHelperDuty(e.target.value)}
+              required
+            />
+          </Field>
+        </>
+      )}
       {create.isError && (
         <p role="alert" className="text-danger-ink">
           {create.error.message}
