@@ -30,6 +30,8 @@ const RouteShape = z.object({
   price_usd_per_call: z.number().nonnegative().optional(),
   /** Extra request fields the provider needs, e.g. upstream pinning; merged into the body. */
   request_extra: z.record(z.string(), z.unknown()).optional(),
+  /** A person may choose this route for an agent role (D24, 08 section 5); `chat` routes only, default false. */
+  selectable: z.boolean().default(false),
   /** A route to use when this one is unavailable (08 §5). */
   fallback: z.string().min(1).optional(),
   /** How a System One route talks to its provider (default `chat_json`; 08 §5). */
@@ -42,6 +44,10 @@ const Route = RouteShape.refine(
   .refine((r) => r.kind !== 'systemone' || r.timeout_ms !== undefined, {
     message: 'a systemone route requires timeout_ms',
     path: ['timeout_ms'],
+  })
+  .refine((r) => r.kind === 'chat' || !r.selectable, {
+    message: 'selectable applies to chat routes only',
+    path: ['selectable'],
   })
   .refine((r) => r.kind === 'systemone' || r.systemone_adapter === undefined, {
     message: 'systemone_adapter applies to systemone routes only',

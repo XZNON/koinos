@@ -54,6 +54,19 @@ export async function roomWithMaster(
     .values({ workspace_id: workspaceId, kind: 'agent', display_name: `Master ${suffix}` })
     .returning('id')
     .executeTakeFirstOrThrow();
+  const room = await db
+    .insertInto('room')
+    .values({
+      workspace_id: workspaceId,
+      house_id: house.id,
+      kind: options.private ? 'private' : 'room',
+      name: options.name ?? 'Checkout',
+      master_agent_id: master.id,
+      lead_principal_id: person.principalId,
+      controller_principal_id: person.principalId,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
   const definition = await db
     .insertInto('agent_definition')
     .values({
@@ -61,6 +74,9 @@ export async function roomWithMaster(
       principal_id: master.id,
       version: 1,
       kind: 'room_master',
+      template_key: 'room-master',
+      scope: 'room',
+      room_id: room.id,
       model_route: 'turns.default',
       tool_grant: options.toolGrant ?? [
         'get',
@@ -74,19 +90,6 @@ export async function roomWithMaster(
       ],
       system_prompt: 'You are the room master.',
       direction: 'Be brief.',
-    })
-    .returning('id')
-    .executeTakeFirstOrThrow();
-  const room = await db
-    .insertInto('room')
-    .values({
-      workspace_id: workspaceId,
-      house_id: house.id,
-      kind: options.private ? 'private' : 'room',
-      name: options.name ?? 'Checkout',
-      master_agent_id: master.id,
-      lead_principal_id: person.principalId,
-      controller_principal_id: person.principalId,
     })
     .returning('id')
     .executeTakeFirstOrThrow();

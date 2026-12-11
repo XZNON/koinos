@@ -97,8 +97,8 @@ test('under a lease the lead gets a Read-only answer; a transfer waits for a run
   psql(
     `WITH r AS (SELECT id, workspace_id, lead_principal_id FROM room WHERE id = '${roomId}'),
 p AS (INSERT INTO principal (workspace_id, kind, display_name) SELECT workspace_id, 'agent', 'Master ${run}' FROM r RETURNING id, workspace_id),
-d AS (INSERT INTO agent_definition (workspace_id, principal_id, version, kind, model_route, tool_grant, system_prompt, direction)
-  SELECT workspace_id, id, 1, 'room_master', 'turns.default', ARRAY['get','reply'], 'You are the room master.', 'Be brief.' FROM p),
+d AS (INSERT INTO agent_definition (workspace_id, principal_id, version, kind, template_key, scope, room_id, model_route, tool_grant, system_prompt, direction)
+  SELECT p.workspace_id, p.id, 1, 'room_master', 'room-master', 'room', r.id, 'turns.default', ARRAY['get','reply'], 'You are the room master.', 'Be brief.' FROM p, r),
 u AS (UPDATE room SET master_agent_id = (SELECT id FROM p) WHERE id = '${roomId}')
 INSERT INTO room_member (workspace_id, room_id, principal_id, access, added_by)
   SELECT r.workspace_id, r.id, p.id, 'direct', r.lead_principal_id FROM r, p;`,

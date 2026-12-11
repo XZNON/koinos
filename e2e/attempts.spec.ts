@@ -19,8 +19,8 @@ const password = 'e2e-password-123';
 function addAgent(roomName: string, agentName: string, accepts: string) {
   const sql = `WITH r AS (SELECT id, workspace_id, lead_principal_id FROM room WHERE name = '${roomName}'),
 p AS (INSERT INTO principal (workspace_id, kind, display_name) SELECT workspace_id, 'agent', '${agentName}' FROM r RETURNING id, workspace_id),
-d AS (INSERT INTO agent_definition (workspace_id, principal_id, version, kind, accepts, model_route, tool_grant, system_prompt)
-  SELECT workspace_id, id, 1, 'specialist', ARRAY['${accepts}'], 'turns.default', ARRAY['get','reply','report','checkpoint','request_input'], 'You are a specialist.' FROM p)
+d AS (INSERT INTO agent_definition (workspace_id, principal_id, version, kind, template_key, scope, room_id, accepts, model_route, tool_grant, system_prompt)
+  SELECT p.workspace_id, p.id, 1, 'specialist', 'worker', 'room', r.id, ARRAY['${accepts}'], 'turns.default', ARRAY['get','reply','report','checkpoint','request_input'], 'You are a specialist.' FROM p, r)
 INSERT INTO room_member (workspace_id, room_id, principal_id, access, added_by)
   SELECT r.workspace_id, r.id, p.id, 'direct', r.lead_principal_id FROM r, p;`;
   execFileSync('docker', [
@@ -43,8 +43,8 @@ INSERT INTO room_member (workspace_id, room_id, principal_id, access, added_by)
 function addMaster(roomName: string, agentName: string) {
   const sql = `WITH r AS (SELECT id, workspace_id, lead_principal_id FROM room WHERE name = '${roomName}'),
 p AS (INSERT INTO principal (workspace_id, kind, display_name) SELECT workspace_id, 'agent', '${agentName}' FROM r RETURNING id),
-d AS (INSERT INTO agent_definition (workspace_id, principal_id, version, kind, model_route, tool_grant, system_prompt, direction)
-  SELECT r.workspace_id, p.id, 1, 'room_master', 'turns.default', ARRAY['get','reply','direct_task'], 'You are the room master.', 'Be brief.' FROM r, p),
+d AS (INSERT INTO agent_definition (workspace_id, principal_id, version, kind, template_key, scope, room_id, model_route, tool_grant, system_prompt, direction)
+  SELECT r.workspace_id, p.id, 1, 'room_master', 'room-master', 'room', r.id, 'turns.default', ARRAY['get','reply','direct_task'], 'You are the room master.', 'Be brief.' FROM r, p),
 m AS (INSERT INTO room_member (workspace_id, room_id, principal_id, access, added_by)
   SELECT r.workspace_id, r.id, p.id, 'direct', r.lead_principal_id FROM r, p)
 UPDATE room SET master_agent_id = (SELECT id FROM p) WHERE name = '${roomName}';`;

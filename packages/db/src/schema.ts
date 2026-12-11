@@ -50,14 +50,20 @@ export interface Action {
 
 export interface AgentDefinition {
   accepts: Generated<string[]>;
+  created_by: string | null;
   direction: Generated<string>;
+  house_id: string | null;
   id: Generated<string>;
   kind: string;
   model_route: string;
   principal_id: string;
+  room_id: string | null;
+  scope: string;
   status: Generated<string>;
   system_prompt: string;
+  task_id: string | null;
   team: string | null;
+  template_key: string;
   tool_grant: string[];
   version: number;
   workspace_id: string;
