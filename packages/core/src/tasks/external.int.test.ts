@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { claim as claimJob, complete, withTx } from '@koinos/db';
 import { createTestDb, type TestDb } from '@koinos/db/testing';
 import { personWithPat, taskRoom, type TaskRoom } from '@koinos/testkit';
@@ -292,7 +293,7 @@ describe('INV-21 lease expiry and late results', () => {
     // The job fires (made due) while the lease still runs: its own claim goes back to queued.
     await t.db
       .updateTable('job')
-      .set({ run_at: new Date(Date.now() - 1000) })
+      .set({ run_at: sql<Date>`now() - interval '1 second'` })
       .where('id', '=', job.id)
       .execute();
     const claimed = (await claimJob(t.db, 'worker', 1000)).filter((j) => j.id === job.id);

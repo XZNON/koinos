@@ -1,29 +1,39 @@
 # Status
 
-Updated 2026-12-10 by the orchestrator.
+Updated 2026-12-11 by the orchestrator. Coordination state, not a changelog; history is in the issues and PRs.
 
 ## Phase
-0 · Workflow setup: done (#1, PR #3).
-1 · Build spec (Q-14): approved December 9 with DN-1…DN-18 as recommended (PR #5, issue #2; [build decisions](spec/README.md#build-decisions)).
-2 · Walking skeleton S0 (#6): done December 10 (PRs #10, #12, #14, #11). Acceptance: two browsers, one admin, Home room, both see messages in server order within 3 s (local Playwright, real Postgres 18); `commandKey` replay returns the same message.
-3 · Lanes running (plans and rulings on each issue): lane A S1a (#7), lane B S3a (#9), lane C S2a (#8).
 
-## Open
-- #4 guard-main: honour `cd <path>` for branch lookup (workaround: `git -C <path>`).
+- 0 Workflow setup: done (#1, PR #3).
+- 1 Build spec: done (PR #5); DN-1 to DN-18 approved.
+- 2 Walking skeleton S0 (#6): done (PRs #10 to #15).
+- 3 Slices S1 to S13: all merged. Now in S14 (deploy and journey, #49).
+- 4 Three-account run and polish: Dec 18 onward.
 
-## Atlassian (ready December 10)
-- `koinos-dev.atlassian.net`: users Asha, Ben, Casey; Jira space "Checkout App", key `CKO`; demo issue `CKO-1` "Guest checkout form" (replaces `CHK-12` in the spec; demo seed and UI copy use `CKO-1`).
-- `koinos-test.atlassian.net`: second site for the two-site install test (admin only).
-- `forge login` done on the user's machine.
-- Tunnel `koinos-dev`: `https://koinos-dev.xznon.online` → `http://127.0.0.1:3000`. Production host: `koinos.xznon.online`.
+## Slices done (PRs)
+
+- S0 #10 #12 #14 #11. S1 #18 #22 #32 #29. S2 #17 #20 #27. S3 #16 #19 #21.
+- S4 #30 #38 #53. S5 #31 #34 #41. S6 #28 #33 #39. S7 #40 #44 #50 #64.
+- S8 #43 #52 #66. S14a #67. S9 #42 #51. S10 #54 #57 #61. S11 #59 #62 #63.
+- S12 #55 #60. S13 #56 #58 #65.
+
+## Open work
+
+- Test-flake fix in progress, then S14b journey steps 1 to 7, S14c steps 8 to 14. S14d (this file and `docs/ops/live-checklist.md`) is in review.
+- Open issues: #4 guard-main `cd` handling; #9 (S3 live checks); #49 (S14). #35, #36, #46, #47 and #48 are closed: record their live-check results on those issues or their PRs, as the checklist says.
 
 ## Needed from the user
-- Forge credentials visible to agent processes: `forge whoami` from the orchestrator's PowerShell still reports "Not logged in" (the CLI falls back to its file credential store). Set `FORGE_EMAIL` and `FORGE_API_TOKEN` as user environment variables and restart Claude Code. Needed before S3a's live check.
-- Forge app registered (`forge register` or developer console); app ID in `.env` as `FORGE_APP_ID`. Before S3a's live check.
-- Optional: a second Atlassian account and a CKO issue it cannot see (live "no Jira permission" check, S3c).
-- Review of AGENTS.md (orchestrator draft).
-- The VM by December 15 (domain: xznon.online).
-- SubQ unlimited key ends about December 16; judging needs a funded key or OpenRouter. Snap 1.2 was shut down December 7; judgments use `subq-snap-1.3` by configuration (D20, #7 ruling 15).
+
+- Run the live checklist: [docs/ops/live-checklist.md](ops/live-checklist.md).
+- SubQ funding: the unlimited key ends about Dec 16; judgments (`subq-snap-1.3`) then bill. `OPENROUTER_API_KEY` is also required (turns and judgment fallback).
+- Off-VM backup destination (`KOINOS_BACKUP_REMOTE`, optional).
+- The VM and the deploy, including production `forge deploy`. Agents never deploy.
+
+## Atlassian
+
+- `koinos-dev.atlassian.net` (Asha, Ben, Casey; space CKO; demo issue CKO-1) and `koinos-test.atlassian.net` (second site). The Forge CLI works from PowerShell only.
+- Tunnel `koinos-dev`: `https://koinos-dev.xznon.online` to `http://127.0.0.1:3000`. Production host `koinos.xznon.online`.  Production runs through the Cloudflare named tunnel (decided 2026-12-11, #49).
 
 ## Dates
-Internal target December 21; cutoff December 22, 2026, noon Pacific. Feature freeze December 17 (11-slices).
+
+Feature freeze Dec 17. Internal target Dec 21. Cutoff Dec 22, 2026, noon Pacific.

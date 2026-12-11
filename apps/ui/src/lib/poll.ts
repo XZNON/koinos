@@ -1,3 +1,5 @@
+import { throttle } from './throttle.js';
+
 /** Polling policy of 10 §5 and 02: 2 s while visible, 15 s hidden, back off on errors, stop on 404. */
 export const VISIBLE_INTERVAL_MS = 2_000;
 export const HIDDEN_INTERVAL_MS = 15_000;
@@ -31,6 +33,21 @@ export interface PollerOptions {
   isNotFound(error: unknown): boolean;
   onStatus(status: PollStatus): void;
   timers?: Timers;
+  /** Poll right away on `start` instead of after one interval. */
+  immediate?: boolean;
+}
+
+/**
+ * The `refetchInterval` of a plain query: `ms` while visible, never sooner than the 429 back-off
+ * allows. TanStack does not refetch a hidden tab by itself, so a hidden tab sends nothing unless
+ * the query sets `refetchIntervalInBackground` and passes `hiddenMs`.
+ */
+export function queryPollMs(
+  ms: number,
+  hiddenMs: number = ms,
+  isVisible: () => boolean = () => document.visibilityState === 'visible',
+): () => number {
+  return () => Math.max(isVisible() ? ms : hiddenMs, throttle.waitMs());
 }
 
 const realTimers: Timers = {
@@ -49,7 +66,9 @@ export function createPoller(options: PollerOptions): { start(): void; stop(): v
 
   const schedule = () => {
     if (stopped) return;
-    handle = timers.set(() => void tick(), nextDelayMs(options.isVisible(), failures));
+    // After a 429 nothing polls until the throttle says so (issue #76).
+    const delay = Math.max(nextDelayMs(options.isVisible(), failures), throttle.waitMs());
+    handle = timers.set(() => void tick(), delay);
   };
 
   const tick = async () => {
@@ -75,7 +94,8 @@ export function createPoller(options: PollerOptions): { start(): void; stop(): v
       if (!stopped) return;
       stopped = false;
       failures = 0;
-      schedule();
+      if (options.immediate) void tick();
+      else schedule();
     },
     stop() {
       stopped = true;

@@ -1,6 +1,7 @@
 import { DecisionDto, DecisionRevisionDto, listOf, type DecideBody } from '@koinos/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useApiClient } from './context.js';
+import { queryPollMs } from '../lib/poll.js';
 import { useSendCommand } from './sends.js';
 
 const enc = encodeURIComponent;
@@ -23,7 +24,7 @@ export function useRoomDecisions(roomId: string) {
         })
       ).items,
     retry: false,
-    refetchInterval: POLL_MS,
+    refetchInterval: queryPollMs(POLL_MS),
   });
 }
 

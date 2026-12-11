@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { createCommandKeys } from '../lib/command-key.js';
 import { useApiClient } from './context.js';
+import { queryPollMs } from '../lib/poll.js';
 import { notificationsKey } from './places.js';
 
 const enc = encodeURIComponent;
@@ -33,7 +34,7 @@ export function useArtifacts(roomId: string) {
         })
       ).items,
     retry: false,
-    refetchInterval: POLL_MS,
+    refetchInterval: queryPollMs(POLL_MS),
   });
 }
 
@@ -45,7 +46,7 @@ export function useArtifact(id: string) {
     queryFn: () =>
       client.call({ method: 'GET', path: `/artifacts/${enc(id)}`, schema: ArtifactDto }),
     retry: false,
-    refetchInterval: POLL_MS,
+    refetchInterval: queryPollMs(POLL_MS),
   });
 }
 
@@ -55,7 +56,7 @@ export function useAction(id: string) {
     queryKey: actionKey(id),
     queryFn: () => client.call({ method: 'GET', path: `/actions/${enc(id)}`, schema: ActionDto }),
     retry: false,
-    refetchInterval: POLL_MS,
+    refetchInterval: queryPollMs(POLL_MS),
   });
 }
 

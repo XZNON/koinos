@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { createCommandKeys } from '../lib/command-key.js';
 import type { ApiClient } from './client.js';
 import { useApiClient } from './context.js';
+import { queryPollMs } from '../lib/poll.js';
 import { homeKey } from './places.js';
 
 const enc = encodeURIComponent;
@@ -31,7 +32,7 @@ export function useTaskBoard(roomId: string) {
     queryKey: taskBoardKey(roomId),
     queryFn: () => tasksApi(client).board(roomId),
     retry: false,
-    refetchInterval: TASKS_POLL_MS,
+    refetchInterval: queryPollMs(TASKS_POLL_MS),
   });
 }
 
@@ -41,7 +42,7 @@ export function useTask(taskId: string) {
     queryKey: taskKey(taskId),
     queryFn: () => tasksApi(client).task(taskId),
     retry: false,
-    refetchInterval: TASKS_POLL_MS,
+    refetchInterval: queryPollMs(TASKS_POLL_MS),
   });
 }
 

@@ -316,7 +316,10 @@ describe('Q10 race: settle vs the recipient losing access (task, then room)', ()
   });
 
   it('20 concurrent pairs: no deadlock, and exactly one of accepted or cancelled', async () => {
-    for (let i = 0; i < 20; i++) {
+    // Each pair is independent, so its fixtures (about a dozen serial commands) are built in
+    // batches of 4, then the batch's pairs race together (4 pairs, 8 connections).
+    // Serial fixtures made the test scale with CPU load (#72); the raced operations are unchanged.
+    const prepare = async () => {
       const r = await taskRoom(t.db);
       await publisherApproval(r);
       const x = await taskWithLiveAttempt(r, 'X');
@@ -330,13 +333,21 @@ describe('Q10 race: settle vs the recipient losing access (task, then room)', ()
         })
       ).body.id;
       await acceptRoom(r.assignee.actor, id);
-      const end = () => withTx(t.db, (tx) => finish(r, tx, x));
-      const drop = () =>
-        removeMemberCommand(t.db, r.person.actor, r.roomId, r.assignee.principalId, key());
-      const both = i % 2 === 0 ? [end(), drop()] : [drop(), end()];
-      const settled = await Promise.allSettled(both);
-      for (const s of settled) expect(s.status).toBe('fulfilled');
-      expect(['accepted', 'cancelled']).toContain(await stateOf(id));
+      return { r, x, id };
+    };
+    for (let batch = 0; batch < 5; batch++) {
+      const pairs = await Promise.all([prepare(), prepare(), prepare(), prepare()]);
+      await Promise.all(
+        pairs.map(async ({ r, x, id }, j) => {
+          const end = () => withTx(t.db, (tx) => finish(r, tx, x));
+          const drop = () =>
+            removeMemberCommand(t.db, r.person.actor, r.roomId, r.assignee.principalId, key());
+          const both = (batch * 4 + j) % 2 === 0 ? [end(), drop()] : [drop(), end()];
+          const settled = await Promise.allSettled(both);
+          for (const s of settled) expect(s.status).toBe('fulfilled');
+          expect(['accepted', 'cancelled']).toContain(await stateOf(id));
+        }),
+      );
     }
   }, 120_000);
 });
