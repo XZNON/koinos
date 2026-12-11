@@ -15,6 +15,7 @@ import {
   SignInBody,
   SwitchWorkspaceBody,
 } from '@koinos/contracts';
+import { parseRetryAfter, throttle } from '../lib/throttle.js';
 
 /** The zod schemas of the contracts all satisfy this. */
 interface Parser<T> {
@@ -73,6 +74,8 @@ export interface ApiCall<T> {
 /** What a transport hands back: enough to tell success from the error envelope. */
 export interface TransportResponse {
   status: number;
+  /** Present on `fetch` responses; read for `Retry-After` on a 429. */
+  headers?: { get(name: string): string | null };
   json(): Promise<unknown>;
 }
 
@@ -113,6 +116,11 @@ export function createClient(transport: Transport): ApiClient {
     body?: unknown,
   ): Promise<T> {
     const response = await transport(method, path, body);
+    if (response.status === 429) {
+      throttle.limited(parseRetryAfter(response.headers?.get('retry-after')));
+    } else if (response.status >= 200 && response.status < 300) {
+      throttle.ok();
+    }
     if (!(response.status >= 200 && response.status < 300)) throw await toApiError(response);
     if (schema === null) return undefined as T;
     return schema.parse(await response.json());
