@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CommandKey, IsoTimestamp, PrincipalRef, Uuid } from './common.js';
 import { StaleBasisDto } from './decisions.js';
 import { HandoffDto } from './handoffs.js';
+import { HelperInput } from './mcp.js';
 import {
   AttemptExecutorKind,
   AttemptOutcome,
@@ -57,7 +58,7 @@ export type AttemptDto = z.infer<typeof AttemptDto>;
 
 /** Why an agent assignee did not take the task (D05); shown as "Queued for <lead>: ...". */
 /** `kind`: not accepted; `team`: teams differ; `not_member`: no `direct` access to the room (D24). */
-export const UnsuitableReason = z.enum(['kind', 'team', 'not_member']);
+export const UnsuitableReason = z.enum(['kind', 'team', 'not_member', 'helper']);
 export type UnsuitableReason = z.infer<typeof UnsuitableReason>;
 
 export const QueuedFor = z.object({
@@ -161,6 +162,8 @@ export const CreateTaskBody = z.object({
     .array(z.enum(['work', 'artifact_approval', 'external_receipt']))
     .default(['work']),
   assigneeId: Uuid.optional(),
+  /** S16 (D24): a new task-scoped helper instead of an assignee; a person writes only `name` and `duty`. */
+  helper: HelperInput.optional(),
   reviewerId: Uuid.optional(),
   team: Text(60).optional(),
   dependsOn: z.array(Uuid).max(20).default([]),

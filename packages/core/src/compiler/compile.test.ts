@@ -23,6 +23,7 @@ const snapshot = (over: Partial<CompileSnapshot> = {}): CompileSnapshot => ({
     version: 3,
     systemPrompt: 'You are the master.',
     direction: 'Be brief.',
+    dutyHeading: 'Duty (from template room-master)',
   },
   actingFor: { id: 'p1', displayName: 'Asha' },
   readOnly: false,
@@ -106,6 +107,23 @@ describe('compile', () => {
     expect(r.context).toContain('[src:decision_revision:dr-1@1]');
     expect(r.context).toContain('<untrusted>Asha: earlier</untrusted>');
     expect(r.sources.map((s) => s.reason)).toEqual(['direction', 'frame', 'decisions', 'history']);
+  });
+
+  it('S16 section 1 labels the duty with who wrote it, outside <untrusted>', () => {
+    const r = compile(
+      snapshot({
+        definition: {
+          id: 'def-2',
+          version: 1,
+          systemPrompt: 'You are a helper.',
+          direction: 'Check the form.',
+          dutyHeading: 'Duty (written by Asha)',
+        },
+      }),
+    );
+    if (!r.ok) throw new Error('compile failed');
+    expect(r.context).toContain('Duty (written by Asha)\nCheck the form.');
+    expect(r.context).not.toContain('<untrusted>Check the form.');
   });
 
   it('the digest is the SHA-256 of the rendered context', () => {

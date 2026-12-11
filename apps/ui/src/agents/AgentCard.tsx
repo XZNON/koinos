@@ -36,7 +36,7 @@ export function AgentCard({
     >
       <div className="font-medium">
         {who.name} {who.labels.map((l) => `· ${l}`).join(' ')}
-        {agent.status === 'retired' && ' · retired'}
+        {agent.status === 'retired' && !agent.principal.helper && ' · retired'}
       </div>
       <div className="mt-1 text-xs text-ink-muted">
         {agent.createdBy
@@ -51,6 +51,7 @@ export function AgentCard({
         <div>Accepts {agent.accepts.join(', ') || 'nothing'}</div>
         <div>Tools {agent.toolGrant.join(', ')}</div>
         <div>Route {agent.modelRoute}</div>
+        {agent.task && <div>Task {agent.task.title}</div>}
         <div>Rooms {agent.rooms.map((r) => r.name).join(', ') || 'none'}</div>
         <div>Status {agent.status}</div>
       </dl>

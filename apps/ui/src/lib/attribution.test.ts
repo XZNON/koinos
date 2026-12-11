@@ -15,6 +15,14 @@ describe('attribute', () => {
     expect(attribute(base)).toEqual({ name: 'Asha', labels: [] });
     expect(attribute({ ...base, kind: 'system', displayName: 'system' }).name).toBe('Koinos');
   });
+  it('S16 names a helper with its creator, and retired after its task ends', () => {
+    const helper = { by: { id: base.id, displayName: 'Asha' }, retired: false };
+    const p: PrincipalRef = { ...base, kind: 'agent', displayName: 'Form checker', helper };
+    expect(attribute(p)).toEqual({ name: 'Form checker · helper by Asha', labels: ['Agent'] });
+    expect(attribute({ ...p, helper: { ...helper, retired: true } }).name).toBe(
+      'Form checker · helper by Asha · retired',
+    );
+  });
   it('labels agents, personal agents, external agents and personas', () => {
     expect(attribute({ ...base, kind: 'agent', displayName: 'Scribe' })).toEqual({
       name: 'Scribe',

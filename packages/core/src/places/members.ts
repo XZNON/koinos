@@ -172,6 +172,20 @@ export function removeMemberCommand(
           current: { state: 'lead' },
         });
       }
+      // INV-31: a helper's one row goes only with the end of its task, never by hand.
+      const helper = await tx
+        .selectFrom('agent_definition')
+        .select('id')
+        .where('principal_id', '=', principalId)
+        .where('scope', '=', 'task')
+        .where('status', '<>', 'retired')
+        .limit(1)
+        .executeTakeFirst();
+      if (helper) {
+        throw new KoinosError('conflict', 'A helper leaves when its task ends', {
+          current: { state: 'helper' },
+        });
+      }
       const removed = await tx
         .deleteFrom('room_member')
         .where('room_id', '=', roomId)

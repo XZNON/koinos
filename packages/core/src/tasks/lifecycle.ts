@@ -11,6 +11,7 @@ import { writeNotification } from '../notifications/write.js';
 import { createAttemptRun } from '../runs/create.js';
 import { canStartAttempt, startInternalAttempt } from './attempt-start.js';
 import { lockTask, type TaskRow } from './guard.js';
+import { retireHelperOnTaskChange } from './helpers.js';
 import { nextStatus, type TaskEvent } from './rules.js';
 
 /** Who a transition is attributed to. */
@@ -42,7 +43,7 @@ export async function loadPrincipal(
 export async function latestDefinition(db: Db | Tx, principalId: string) {
   return db
     .selectFrom('agent_definition')
-    .select(['id', 'accepts', 'team', 'tool_grant'])
+    .select(['id', 'accepts', 'team', 'tool_grant', 'scope', 'task_id'])
     .where('principal_id', '=', principalId)
     .orderBy('version', 'desc')
     .limit(1)
@@ -120,6 +121,8 @@ export async function setStatus(
       ...change.payload,
     },
   });
+  // INV-31: a helper ends in the transaction that ends its task or hands it to another principal.
+  await retireHelperOnTaskChange(tx, task, updated, who);
   return updated;
 }
 
@@ -226,10 +229,17 @@ export async function acceptTask(tx: Tx, task: TaskRow, who: Who): Promise<TaskR
 export async function unsuitableReason(
   tx: Db | Tx,
   agentId: string,
-  definition: { accepts: readonly string[]; team: string | null },
-  task: { kind: string; team: string | null; workspace_id: string; room_id: string },
-): Promise<'kind' | 'team' | 'not_member' | null> {
+  definition: {
+    accepts: readonly string[];
+    team: string | null;
+    scope?: string;
+    task_id?: string | null;
+  },
+  task: { id?: string; kind: string; team: string | null; workspace_id: string; room_id: string },
+): Promise<'kind' | 'team' | 'not_member' | 'helper' | null> {
   if (!definition.accepts.includes(task.kind)) return 'kind';
+  // D24: a helper is suitable only for its own task.
+  if (definition.scope === 'task' && definition.task_id !== task.id) return 'helper';
   const loaded = await loadRoomFacts(tx, task.workspace_id, agentId, task.room_id);
   if (!loaded || decideRoomAccess(loaded.facts).access !== 'direct') return 'not_member';
   if (task.team !== null && definition.team !== null && definition.team !== task.team)

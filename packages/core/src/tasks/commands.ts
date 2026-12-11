@@ -16,6 +16,7 @@ import { authorizeRoom } from '../places/rooms.js';
 import { assertController, lockRoomGeneration } from '../sends/guards.js';
 import { stopLiveAttemptOnClose } from './attempt-stop.js';
 import { hasLiveAttempt } from './recovery.js';
+import { assertHelperAllowed, attachHelper, createHelperPrincipal, planHelper } from './helpers.js';
 import { escalateLimit } from './escalate.js';
 import {
   assertOwnerOrLead,
@@ -103,6 +104,9 @@ export function createTaskCommand(
           .where('id', '=', body.parentTaskId)
           .where('workspace_id', '=', actor.workspaceId)
           .where('room_id', '=', roomId)
+          // Lock order (04): task before room. The parent is locked here, before `lockRoomGeneration`, so a
+          // parent attempt run that holds the task and waits for the room cannot deadlock with this command.
+          .forUpdate()
           .executeTakeFirst();
         if (!parent)
           throw new KoinosError('validation_failed', 'The parent task is not in this room');
@@ -134,9 +138,36 @@ export function createTaskCommand(
       if (body.jiraIssueKey !== undefined && !ISSUE_KEY.test(body.jiraIssueKey)) {
         throw new KoinosError('validation_failed', 'jiraIssueKey must look like ABC-123');
       }
-      const assignee = body.assigneeId
-        ? await requireReader(tx, actor.workspaceId, roomId, body.assigneeId, 'assignee')
-        : null;
+      if (body.helper && body.assigneeId) {
+        throw new KoinosError('validation_failed', 'Give an assignee or a helper, not both');
+      }
+      // S16 (D24): a person's helper has the template's default route and grant (and the parent task's grant).
+      const plan = body.helper
+        ? planHelper({
+            kind: body.kind,
+            requested: undefined,
+            callerGrant: parent?.tool_grant ?? null,
+            callerRoute: null,
+          })
+        : undefined;
+      if (body.helper) {
+        await assertHelperAllowed(db, tx, {
+          workspaceId: actor.workspaceId,
+          roomId,
+          ownerId: parent?.owner_principal_id ?? actor.principalId,
+          commandKey: body.commandKey,
+          parentTaskId: parent?.id ?? null,
+          replyRequestId: null,
+        });
+      }
+      const helperId = body.helper
+        ? await createHelperPrincipal(tx, actor.workspaceId, body.helper)
+        : undefined;
+      const assignee = helperId
+        ? { id: helperId, kind: 'agent' as const }
+        : body.assigneeId
+          ? await requireReader(tx, actor.workspaceId, roomId, body.assigneeId, 'assignee')
+          : null;
       if (body.reviewerId) {
         const reviewer = await requireReader(
           tx,
@@ -166,11 +197,12 @@ export function createTaskCommand(
       let toolGrant: string[] | null = null;
       if (parent?.tool_grant) {
         const definition =
-          assignee && assignee.kind !== 'user'
+          assignee && assignee.kind !== 'user' && !plan
             ? await latestDefinition(tx, assignee.id)
             : undefined;
-        toolGrant = definition
-          ? childGrant(undefined, parent.tool_grant, definition.tool_grant)
+        const assigneeGrant = plan ? plan.toolGrant : definition?.tool_grant;
+        toolGrant = assigneeGrant
+          ? childGrant(undefined, parent.tool_grant, assigneeGrant)
           : parent.tool_grant;
       }
       const row = await tx
@@ -198,6 +230,16 @@ export function createTaskCommand(
         })
         .returningAll()
         .executeTakeFirstOrThrow();
+      if (body.helper && helperId && plan) {
+        await attachHelper(tx, {
+          workspaceId: actor.workspaceId,
+          principalId: helperId,
+          task: row,
+          plan,
+          helper: body.helper,
+          createdBy: actor.principalId,
+        });
+      }
       if (deps.length > 0) {
         await tx
           .insertInto('task_dependency')

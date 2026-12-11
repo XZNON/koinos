@@ -13,8 +13,11 @@ import { parse } from 'yaml';
 import { KoinosError } from '../errors.js';
 import { getSystemPrincipalId } from '../places/workspaces.js';
 
-/** Where an agent belongs (04 S15): a room (its master, a personal agent's Home, a room role) or a House. */
-export type AgentPlace = { scope: 'room'; roomId: string } | { scope: 'house'; houseId: string };
+/** Where an agent belongs (04 S15): a room (its master, a personal agent's Home, a room role), a House or, for a helper (S16), one task. */
+export type AgentPlace =
+  | { scope: 'room'; roomId: string }
+  | { scope: 'house'; houseId: string }
+  | { scope: 'task'; taskId: string };
 
 /** Reads and validates every `*.yaml` file of `dir` (`config/agents`). The `key` must be the file name. */
 export function loadAgentTemplates(dir: string): AgentDefinitionFile[] {
@@ -106,6 +109,7 @@ export async function insertVersion(
       scope: f.place.scope,
       room_id: f.place.scope === 'room' ? f.place.roomId : null,
       house_id: f.place.scope === 'house' ? f.place.houseId : null,
+      task_id: f.place.scope === 'task' ? f.place.taskId : null,
       created_by: f.createdBy,
       team: f.team,
       accepts: f.accepts,
@@ -199,6 +203,18 @@ export async function createRoomMaster(
   return principalId;
 }
 
+/** The place a stored definition version belongs to, to copy it into the next version. */
+export function placeOf(d: {
+  scope: string;
+  room_id: string | null;
+  house_id: string | null;
+  task_id: string | null;
+}): AgentPlace {
+  if (d.scope === 'task' && d.task_id) return { scope: 'task', taskId: d.task_id };
+  if (d.scope === 'house' && d.house_id) return { scope: 'house', houseId: d.house_id };
+  return { scope: 'room', roomId: d.room_id ?? '' };
+}
+
 const intersect = (a: readonly string[], b: readonly string[]): string[] =>
   a.filter((x) => b.includes(x));
 
@@ -260,10 +276,7 @@ export async function syncAgentDefinitions(
             toolGrant: grant,
             systemPrompt: t.system_prompt,
             direction: d.direction,
-            place:
-              d.scope === 'house' && d.house_id
-                ? { scope: 'house', houseId: d.house_id }
-                : { scope: 'room', roomId: d.room_id ?? '' },
+            place: placeOf(d),
             createdBy: d.created_by,
           },
           d.status === 'suspended' ? 'suspended' : 'ready',

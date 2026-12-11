@@ -124,13 +124,21 @@ export const ProposeSendOutput = z.object({
   holds: z.array(z.object({ kind: z.string(), reason: z.string() })),
 });
 export type ProposeSendOutput = z.infer<typeof ProposeSendOutput>;
-export const DelegateInput = z
+/** A helper's `name` and `duty` are the only fields a model or a person writes (INV-31); any other field is refused. */
+export const HelperInput = z
+  .object({ name: z.string().trim().min(1).max(40), duty: z.string().trim().min(1).max(2_000) })
+  .strict();
+export type HelperInput = z.infer<typeof HelperInput>;
+
+export const DelegateFields = z
   .object({
     title: z.string().min(1).max(200),
     brief: z.string().min(1).max(MCP_BODY_MAX),
     expected_result: z.string().min(1).max(4_000),
     kind: z.enum(['work', 'verify']),
-    assignee_id: z.string().uuid(),
+    assignee_id: z.string().uuid().optional(),
+    /** S16 (D24): a new task-scoped helper. The model writes only these two fields; code sets the rest (INV-31). */
+    helper: HelperInput.optional(),
     reviewer_id: z.string().uuid().optional(),
     completion_requires: z
       .array(z.enum(['work', 'artifact_approval', 'external_receipt']))
@@ -140,6 +148,11 @@ export const DelegateInput = z
     tool_grant: z.array(z.string().min(1).max(40)).max(20).optional(),
   })
   .strict();
+
+export const exactlyOne = (v: { assignee_id?: string | undefined; helper?: unknown }): boolean =>
+  (v.assignee_id === undefined) !== (v.helper === undefined);
+export const EXACTLY_ONE = { message: 'Give exactly one of assignee_id and helper' };
+export const DelegateInput = DelegateFields.refine(exactlyOne, EXACTLY_ONE);
 export type DelegateInput = z.infer<typeof DelegateInput>;
 
 /** `status` is the task's status after the acceptance check (07 `delegate`). */

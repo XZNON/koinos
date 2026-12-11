@@ -20,6 +20,7 @@ const snapshot = (over: Partial<CompileSnapshot> = {}): CompileSnapshot => ({
     version: 3,
     systemPrompt: 'You are the master.',
     direction: 'Be brief.',
+    dutyHeading: 'Duty (from template room-master)',
   },
   actingFor: { id: 'p1', displayName: 'Asha' },
   readOnly: false,

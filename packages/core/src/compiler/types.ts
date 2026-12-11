@@ -51,7 +51,14 @@ export interface CompileSnapshot {
   /** Every principal who can read the audience room, plus the run's agent and acting-for person. */
   audiencePrincipalIds: readonly string[];
   tokenBudget: number;
-  definition: { id: string; version: number; systemPrompt: string; direction: string };
+  definition: {
+    id: string;
+    version: number;
+    systemPrompt: string;
+    direction: string;
+    /** "Duty (written by <creator>)" or "Duty (from template <key>)" (08 section 2, section 1). */
+    dutyHeading: string;
+  };
   actingFor: { id: string; displayName: string };
   readOnly: boolean;
   toolGrant: readonly string[];

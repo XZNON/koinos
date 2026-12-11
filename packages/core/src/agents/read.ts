@@ -139,6 +139,14 @@ export async function buildAgentDtos(
       }
       house = { id: d.house_id, name: houseNames.get(d.house_id) ?? '' };
     }
+    // A helper's card shows its task (10 section 4.7, S16).
+    const helperTask = d.task_id
+      ? await db
+          .selectFrom('task')
+          .select(['id', 'title'])
+          .where('id', '=', d.task_id)
+          .executeTakeFirst()
+      : undefined;
     const retired = d.status === 'retired';
     const editable = manages && !retired && d.scope !== 'task' && d.template_key !== 'personal';
     const isMaster =
@@ -157,6 +165,7 @@ export async function buildAgentDtos(
       scope: AgentScope.parse(d.scope),
       ...(room ? { room } : {}),
       ...(house ? { house } : {}),
+      ...(helperTask ? { task: helperTask } : {}),
       team: d.team,
       accepts: d.accepts,
       toolGrant: d.tool_grant,

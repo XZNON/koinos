@@ -5,7 +5,7 @@ import type { Tool } from './index.js';
 export const delegateTool: Tool = {
   name: 'delegate',
   description:
-    'Hand a piece of work (kind "work") or a check (kind "verify") to another agent or a person of this room. The child never gets more authority than you have. Returns the task ID and its status.',
+    'Hand a piece of work (kind "work") or a check (kind "verify") to another agent or a person of this room (assignee_id), or to a new helper that exists only for this task (helper: its name and what it should do; give exactly one of the two). The child never gets more authority than you have. Returns the task ID and its status.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -14,12 +14,23 @@ export const delegateTool: Tool = {
       expected_result: { type: 'string' },
       kind: { type: 'string', enum: ['work', 'verify'] },
       assignee_id: { type: 'string', format: 'uuid' },
+      helper: {
+        type: 'object',
+        description:
+          'A new helper for this task only. Give its name and what it should do; nothing else.',
+        properties: {
+          name: { type: 'string', minLength: 1, maxLength: 40 },
+          duty: { type: 'string', minLength: 1, maxLength: 2000 },
+        },
+        required: ['name', 'duty'],
+        additionalProperties: false,
+      },
       reviewer_id: { type: 'string', format: 'uuid' },
       completion_requires: { type: 'array', items: { type: 'string' } },
       depends_on: { type: 'array', items: { type: 'string', format: 'uuid' } },
       tool_grant: { type: 'array', items: { type: 'string' } },
     },
-    required: ['title', 'brief', 'expected_result', 'kind', 'assignee_id'],
+    required: ['title', 'brief', 'expected_result', 'kind'],
   },
   call: ({ db, auth, args, callId }) => bridgeDelegate(db, auth, DelegateInput.parse(args), callId),
 };

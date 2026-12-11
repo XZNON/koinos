@@ -2,7 +2,9 @@ import { z } from 'zod';
 import { Uuid } from './common.js';
 import {
   AskInput,
-  DelegateInput,
+  DelegateFields,
+  EXACTLY_ONE,
+  exactlyOne,
   ProposeDecisionInput,
   ProposeSendInput,
   SaveDraftInput,
@@ -39,9 +41,10 @@ export const PatDelegateInput = z
     command_key: PatCommandKey,
     task_id: Uuid,
     attempt_no: z.number().int().min(1),
-    ...DelegateInput.shape,
+    ...DelegateFields.shape,
   })
-  .strict();
+  .strict()
+  .refine(exactlyOne, EXACTLY_ONE);
 export type PatDelegateInput = z.infer<typeof PatDelegateInput>;
 
 /** PAT `propose_decision` (07): the run form plus `command_key` and the `direct` room. Never approves (INV-25). */

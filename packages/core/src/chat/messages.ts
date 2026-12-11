@@ -303,6 +303,24 @@ async function routeMessage(
     .select(['p.id', 'p.kind'])
     .where('m.room_id', '=', room.id)
     .execute();
+  // 08 R1, R2 (D24): a helper (scope `task`) is never activated by a message, so it is neither a member the
+  // router counts nor an agent a message can name.
+  const helpers = new Set(
+    members.length === 0
+      ? []
+      : (
+          await tx
+            .selectFrom('agent_definition')
+            .select('principal_id')
+            .where('scope', '=', 'task')
+            .where(
+              'principal_id',
+              'in',
+              members.map((m) => m.id),
+            )
+            .execute()
+        ).map((d) => d.principal_id),
+  );
   let replyToAuthor: { id: string; kind: PrincipalKind } | null = null;
   if (message.replyToId) {
     const parent = await tx
@@ -311,7 +329,9 @@ async function routeMessage(
       .select(['p.id', 'p.kind'])
       .where('m.id', '=', message.replyToId)
       .executeTakeFirst();
-    if (parent) replyToAuthor = { id: parent.id, kind: PrincipalKind.parse(parent.kind) };
+    if (parent && !helpers.has(parent.id)) {
+      replyToAuthor = { id: parent.id, kind: PrincipalKind.parse(parent.kind) };
+    }
   }
   const isHomeOwner = room.kind === 'home' && room.owner_principal_id === actor.principalId;
   const personalAgentId =
@@ -326,7 +346,7 @@ async function routeMessage(
     {
       authorId: actor.principalId,
       authorKind: actor.kind,
-      addressedIds: message.addressedIds,
+      addressedIds: message.addressedIds.filter((id) => !helpers.has(id)),
       replyToAuthor,
       threadRootId: message.threadRootId,
     },
@@ -336,7 +356,9 @@ async function routeMessage(
       masterAgentId: room.master_agent_id,
       // Ruling 2 on #24: the effective controller is the controller, else the lead.
       controllerId: room.controller_principal_id ?? room.lead_principal_id,
-      members: members.map((m) => ({ principalId: m.id, kind: PrincipalKind.parse(m.kind) })),
+      members: members
+        .filter((m) => !helpers.has(m.id))
+        .map((m) => ({ principalId: m.id, kind: PrincipalKind.parse(m.kind) })),
       personalAgentId,
     },
     waitingTasks,
