@@ -7,6 +7,7 @@ import { useApiClient } from '../api/context.js';
 import { useExternalLink } from '../lib/open-external.js';
 import { isForge } from '../lib/runtime.js';
 import { PatSection } from '../settings/PatSection.js';
+import { InfoTip } from '../help/index.js';
 import { Button, Panel } from '../ui/index.js';
 
 function LinkOpener({ url }: { url: string }) {
@@ -86,8 +87,15 @@ function UseOutsideJira() {
 /** Settings (10 §2): personal access tokens (S11) and, in Forge, linking an outside account. */
 export function Settings() {
   return (
-    <div className="mx-auto max-w-3xl p-6">
-      <h1 className="text-lg font-semibold text-ink-strong">Settings</h1>
+    <div className="mx-auto w-full max-w-4xl p-6">
+      <div className="flex items-center gap-2">
+        <h1 className="text-lg font-semibold text-ink-strong">Settings</h1>
+        <InfoTip screen="access tokens" topic="tokens">
+          A personal access token lets your own MCP client, such as Claude Code, join as an external
+          agent acting for you. The token and its configuration are shown once, and you can revoke a
+          token here at any time.
+        </InfoTip>
+      </div>
       {isForge && <UseOutsideJira />}
       <PatSection />
     </div>

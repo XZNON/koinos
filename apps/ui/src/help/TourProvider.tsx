@@ -2,9 +2,10 @@ import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useS
 import type { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useHome } from '../api/places.js';
-import { Button, Card, cx } from '../ui/index.js';
+import { Button, Card } from '../ui/index.js';
 import './help.css';
 import { usePresence } from './presence.js';
+import { cardPosition, type Point } from './tour-placement.js';
 import {
   stepPath,
   tourIdle,
@@ -60,11 +61,11 @@ export function TourProvider({ children }: { children: ReactNode }) {
 }
 
 /** Marks the step's `data-tour` element with `data-tour-active` (CSS outline) while the step shows. */
-function useTourTarget(target: string | undefined): boolean {
-  const [found, setFound] = useState(false);
+function useTourTarget(target: string | undefined): Element | null {
+  const [found, setFound] = useState<Element | null>(null);
   useEffect(() => {
     if (!target) {
-      setFound(false);
+      setFound(null);
       return;
     }
     let marked: Element | null = null;
@@ -77,7 +78,7 @@ function useTourTarget(target: string | undefined): boolean {
         el.setAttribute('data-tour-active', '');
         el.scrollIntoView?.({ block: 'nearest' });
       }
-      setFound(el !== null);
+      setFound(el);
     };
     apply();
     const observer = new MutationObserver(apply);
@@ -85,7 +86,7 @@ function useTourTarget(target: string | undefined): boolean {
     return () => {
       observer.disconnect();
       marked?.removeAttribute('data-tour-active');
-      setFound(false);
+      setFound(null);
     };
   }, [target]);
   return found;
@@ -124,15 +125,53 @@ function TourCard({ state, api }: { state: TourState; api: TourApi }) {
     if (`${now.pathname}${now.search}` !== path) void navigate(path);
   }, [state.active, step, firstRoomId, navigate]);
 
-  const found = useTourTarget(state.active ? step?.target : undefined);
+  const targetEl = useTourTarget(state.active ? step?.target : undefined);
+  const found = targetEl !== null;
+  const card = useRef<HTMLElement>(null);
+  const [pos, setPos] = useState<Point | null>(null);
+  useEffect(() => {
+    if (!state.active) return;
+    let frame = 0;
+    const place = () => {
+      frame = 0;
+      const box = (el: Element | null) => {
+        const r = el?.getBoundingClientRect();
+        return r ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null;
+      };
+      const next = cardPosition(
+        box(targetEl),
+        box(document.querySelector('[data-tour="composer"]')),
+        { width: window.innerWidth, height: window.innerHeight },
+        card.current?.offsetHeight ?? 200,
+      );
+      setPos((old) => (old && old.left === next.left && old.top === next.top ? old : next));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(place);
+    };
+    place();
+    window.addEventListener('resize', schedule);
+    document.addEventListener('scroll', schedule, true);
+    // The composer or the target can appear after the step shows.
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener('resize', schedule);
+      document.removeEventListener('scroll', schedule, true);
+      observer.disconnect();
+    };
+  }, [targetEl, state.active, state.index, mounted]);
 
   if (!mounted || !step) return null;
   const last = state.index >= tourSteps.length - 1 && state.active;
   return (
     <aside
+      ref={card}
       aria-label="Guided tour"
       data-state={leaving ? 'closed' : 'open'}
-      className={cx('fixed right-4 bottom-4 z-40 w-80 max-w-[calc(100vw-2rem)]', 'help-card')}
+      style={pos ? { left: pos.left, top: pos.top } : { right: 16, bottom: 16 }}
+      className="fixed z-40 w-80 max-w-[calc(100vw-2rem)] help-card"
     >
       <Card className="p-4 shadow-raised">
         <p className="text-xs font-medium text-ink-muted">

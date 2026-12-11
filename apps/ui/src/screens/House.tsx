@@ -8,6 +8,7 @@ import { InviteForm } from '../admin/InviteForm.js';
 import { isNotFound } from '../api/client.js';
 import { useCreateRoom, useHouse } from '../api/places.js';
 import { useSession } from '../api/queries.js';
+import { InfoTip } from '../help/index.js';
 import { Badge, Button, Card, Field, Input, Panel, SectionHeader } from '../ui/index.js';
 import { NotFound } from './NotFound.js';
 
@@ -66,8 +67,15 @@ export function House() {
   const isHouseAdmin = Boolean(data.myGrant?.isAdmin) || Boolean(session.data?.isAdmin);
 
   return (
-    <section className="mx-auto flex max-w-5xl flex-col gap-6 p-4">
-      <h1 className="text-lg font-semibold text-ink-strong">{data.name}</h1>
+    <section className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-6">
+      <div className="flex items-center gap-2">
+        <h1 className="text-lg font-semibold text-ink-strong">{data.name}</h1>
+        <InfoTip screen="this House" topic="house">
+          A House is a project or group: members with grants, rooms, shared decisions and an agent
+          roster. A full grant covers every non-private room of the House, including rooms created
+          later.
+        </InfoTip>
+      </div>
 
       {data.decisionHeads.length > 0 && (
         <div className="flex flex-col gap-2">

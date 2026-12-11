@@ -18,6 +18,7 @@ import {
 } from '../api/places.js';
 import { useSession } from '../api/queries.js';
 import { attribute } from '../lib/attribution.js';
+import { InfoTip } from '../help/index.js';
 import { demoTabVisible } from '../lib/persona.js';
 import {
   Avatar,
@@ -222,8 +223,14 @@ export function Admin() {
   const tab =
     wanted === 'houses' || wanted === 'ops' || (wanted === 'demo' && showDemo) ? wanted : 'people';
   return (
-    <section className="p-4">
-      <h1 className="mb-3 text-lg font-semibold text-ink-strong">Admin</h1>
+    <section className="mx-auto w-full max-w-4xl p-6">
+      <div className="mb-3 flex items-center gap-2">
+        <h1 className="text-lg font-semibold text-ink-strong">Admin</h1>
+        <InfoTip screen="this screen" topic="overview">
+          Here you manage the people and agents of this workspace, its Houses and invitations.
+          Koinos works without any connector; Jira is the first connector.
+        </InfoTip>
+      </div>
       <div role="tablist" className={`${tabListClass} mb-5`}>
         {tabs.map((t) => (
           <Link

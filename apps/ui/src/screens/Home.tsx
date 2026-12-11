@@ -1,4 +1,5 @@
 import { useSession } from '../api/queries.js';
+import { WelcomeCard } from '../help/index.js';
 import { HomePanels } from '../home/HomePanels.js';
 import { RoomChat } from './Room.js';
 
@@ -8,8 +9,11 @@ export function Home() {
   if (!session.data) return null;
   return (
     <div className="flex h-full">
-      <div className="min-w-0 flex-1">
-        <RoomChat key={session.data.homeRoomId} roomId={session.data.homeRoomId} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <WelcomeCard />
+        <div className="min-h-0 flex-1">
+          <RoomChat key={session.data.homeRoomId} roomId={session.data.homeRoomId} />
+        </div>
       </div>
       <HomePanels />
     </div>

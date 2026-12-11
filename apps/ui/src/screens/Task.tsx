@@ -25,6 +25,7 @@ import {
 } from '../tasks/task-view.js';
 import { AttemptsPanel } from '../tasks/AttemptsPanel.js';
 import { PageSubjectNote } from '../judgments/SubjectNote.js';
+import { InfoTip } from '../help/index.js';
 import { Avatar, Badge, Panel, type AvatarKind } from '../ui/index.js';
 import { NotFound } from './NotFound.js';
 
@@ -72,7 +73,7 @@ export function Task() {
   const result = t.result as { summary?: string; details?: string | null } | null;
 
   return (
-    <article className="mx-auto flex max-w-3xl flex-col gap-4 p-6 text-sm text-ink">
+    <article className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6 text-sm text-ink">
       <header className="flex flex-col gap-2">
         <Link
           className="inline-flex w-fit items-center gap-1 text-xs text-ink-muted transition-[color] duration-150 ease-out hover:text-ink-strong"
@@ -81,7 +82,14 @@ export function Task() {
           <ArrowLeft aria-hidden size={16} strokeWidth={1.5} absoluteStrokeWidth />
           Back to the room
         </Link>
-        <h1 className="text-xl font-semibold text-ink-strong">{t.title}</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-semibold text-ink-strong">{t.title}</h1>
+          <InfoTip screen="this page" topic="tasks">
+            A task is delegated work with one accountable owner, one assignee and numbered attempts.
+            Only the current attempt can change the task; a late result from an older attempt is
+            kept as evidence only.
+          </InfoTip>
+        </div>
         <p>
           <Badge data-testid="task-status" tone={statusTone(t.status)} className="text-sm">
             {statusLabel(t.status, t.waiting)} · {t.kind}
