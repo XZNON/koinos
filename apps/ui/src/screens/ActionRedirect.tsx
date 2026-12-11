@@ -8,12 +8,12 @@ export function ActionRedirect() {
   const { actionId } = useParams();
   const action = useAction(actionId ?? '');
   if (!actionId) return <NotFound />;
-  if (action.isPending) return <p className="p-6 text-sm text-gray-500">Loading…</p>;
+  if (action.isPending) return <p className="p-6 text-sm text-ink-muted">Loading…</p>;
   if (action.isError) {
     return isNotFound(action.error) ? (
       <NotFound />
     ) : (
-      <p className="p-6 text-sm text-red-700">Could not load this send. Reload to retry.</p>
+      <p className="p-6 text-sm text-danger-ink">Could not load this send. Reload to retry.</p>
     );
   }
   return (

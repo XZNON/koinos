@@ -1,9 +1,11 @@
+import { FileText } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuditEvents, useRoomDetail } from '../../api/places.js';
 import { useSession } from '../../api/queries.js';
 import { useArtifacts, useCreateDraft } from '../../api/sends.js';
 import { isController } from '../../sends/controller.js';
+import { Button, Card, EmptyState, Field, Input, Textarea } from '../../ui/index.js';
 import { renderEvent } from '../event-renderers/index.js';
 
 /** The controller starts a draft here; everyone else only reads (10 §2). */
@@ -18,7 +20,7 @@ function NewDraft({ roomId }: { roomId: string }) {
   const generation = room.data.controlGeneration;
   return (
     <form
-      className="mb-3 flex flex-col gap-1"
+      className="mb-4 flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         create.mutate(
@@ -27,31 +29,22 @@ function NewDraft({ roomId }: { roomId: string }) {
         );
       }}
     >
-      <label className="flex flex-col">
-        Draft title
-        <input
-          className="rounded border border-gray-300 p-1"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-      </label>
-      <label className="flex flex-col">
-        Draft text
-        <textarea
-          className="rounded border border-gray-300 p-1"
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-        />
-      </label>
-      <button
+      <Field label="Draft title">
+        <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+      <Field label="Draft text">
+        <Textarea value={body} onChange={(e) => setBody(e.target.value)} />
+      </Field>
+      <Button
         type="submit"
-        className="self-start rounded border border-gray-400 px-2 py-1 disabled:opacity-50"
+        variant="primary"
+        className="self-start"
         disabled={create.isPending || title.trim() === '' || body.trim() === ''}
       >
         Create draft
-      </button>
+      </Button>
       {create.isError && (
-        <span role="status" className="text-red-700">
+        <span role="status" className="text-danger-ink">
           The draft was not created.
         </span>
       )}
@@ -74,32 +67,48 @@ export function Drafts({ roomId }: { roomId: string }) {
     <div className="p-3 text-sm">
       <NewDraft roomId={roomId} />
       {drafts.isPending ? (
-        <p className="text-gray-500">Loading…</p>
+        <p className="text-ink-muted">Loading…</p>
       ) : drafts.data.length === 0 ? (
-        <p className="text-gray-600">No drafts yet.</p>
+        <EmptyState icon={FileText} title="No drafts yet." />
       ) : (
-        <ul className="flex flex-col gap-1">
+        <ul className="flex flex-col gap-2">
           {drafts.data.map((d) => (
             <li key={d.id} data-testid="draft-row">
-              <Link className="underline" to={`/rooms/${roomId}/artifacts/${d.id}`}>
-                {d.title}
-              </Link>{' '}
-              <span className="text-xs text-gray-600">revision {d.headRevNo}</span>
+              <Card interactive className="flex items-center gap-2 p-3">
+                <FileText
+                  aria-hidden
+                  size={16}
+                  strokeWidth={1.5}
+                  absoluteStrokeWidth
+                  className="shrink-0 text-ink-muted"
+                />
+                <Link
+                  className="min-w-0 flex-1 truncate font-medium text-ink-strong underline-offset-2 hover:underline"
+                  to={`/rooms/${roomId}/artifacts/${d.id}`}
+                >
+                  {d.title}
+                </Link>{' '}
+                <span className="text-xs text-ink-muted">revision {d.headRevNo}</span>
+              </Card>
             </li>
           ))}
         </ul>
       )}
       {lines.length > 0 && (
         <>
-          <h2 className="mt-4 text-xs font-semibold uppercase text-gray-600">Sends</h2>
-          <ul className="mt-1 flex flex-col gap-1">
+          <h2 className="mt-5 mb-2 text-xs font-semibold text-ink-muted">Sends</h2>
+          <ol className="flex flex-col border-l border-line pl-3">
             {lines.map(({ seq, at, line }) => (
-              <li key={seq} data-testid="send-event">
-                <time className="mr-2 text-xs text-gray-600" dateTime={at}>
+              <li key={seq} data-testid="send-event" className="relative py-1">
+                <span
+                  aria-hidden
+                  className="absolute top-2.5 -left-[17px] size-2 rounded-full bg-field-line"
+                />
+                <time className="mr-2 text-xs text-ink-muted tabular-nums" dateTime={at}>
                   {new Date(at).toLocaleTimeString()}
                 </time>
                 {line?.to ? (
-                  <Link className="underline" to={line.to}>
+                  <Link className="text-accent-ink underline underline-offset-2" to={line.to}>
                     {line.text}
                   </Link>
                 ) : (
@@ -107,7 +116,7 @@ export function Drafts({ roomId }: { roomId: string }) {
                 )}
               </li>
             ))}
-          </ul>
+          </ol>
         </>
       )}
     </div>

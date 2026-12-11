@@ -148,3 +148,41 @@ export function sendCardView(action: ActionDto, ctx: CardContext): CardView {
   }
   return { status, buttons, lines, needsPublisher };
 }
+
+export type SendStepId = 'holds' | 'approval' | 'confirm' | 'result';
+
+export interface SendStep {
+  id: SendStepId;
+  label: string;
+  state: 'done' | 'current' | 'todo';
+}
+
+const STEP_LABELS: Record<SendStepId, string> = {
+  holds: 'Holds',
+  approval: 'Approval',
+  confirm: 'Confirm',
+  result: 'Result',
+};
+
+/**
+ * Where the send is on its way: holds, approval, confirm, result. Read only from the fields the card
+ * already shows (`state`, `holds`, `approval`); it grants nothing. A cancelled send has no way left.
+ */
+export function sendSteps(action: ActionDto): SendStep[] | null {
+  if (action.state === 'cancelled') return null;
+  let current = 3;
+  let finished = false;
+  if (action.state === 'proposed') {
+    if (action.holds.some((h) => h.state === 'active')) current = 0;
+    else if (action.approval?.state === 'active') current = 2;
+    else current = 1;
+  } else if (action.state !== 'dispatching' && action.state !== 'unknown') {
+    finished = true;
+  }
+  const ids: SendStepId[] = ['holds', 'approval', 'confirm', 'result'];
+  return ids.map((id, i) => ({
+    id,
+    label: STEP_LABELS[id],
+    state: i < current || (finished && i === current) ? 'done' : i === current ? 'current' : 'todo',
+  }));
+}

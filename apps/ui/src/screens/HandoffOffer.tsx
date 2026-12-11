@@ -6,6 +6,7 @@ import { attribute } from '../lib/attribution.js';
 import { TransferBanner } from '../control/TransferBanner.js';
 import { clockTime } from '../control/control-bar.js';
 import { controlChangedNotice } from '../control/stale-generation.js';
+import { Badge, Button, Panel, type Tone } from '../ui/index.js';
 import { NotFound } from './NotFound.js';
 
 const STATE_LINE: Record<HandoffDto['state'], string> = {
@@ -20,8 +21,17 @@ const STATE_LINE: Record<HandoffDto['state'], string> = {
   expired: 'Expired',
 };
 
-const button = 'rounded border border-gray-500 px-3 py-1 disabled:opacity-50';
-
+const STATE_TONE: Record<HandoffDto['state'], Tone> = {
+  offered: 'info',
+  active: 'accent',
+  pending_checkpoint: 'warning',
+  accepted: 'success',
+  declined: 'neutral',
+  cancelled: 'neutral',
+  returned: 'neutral',
+  revoked: 'neutral',
+  expired: 'neutral',
+};
 function lengthLine(h: HandoffDto): string {
   if (h.kind === 'transfer')
     return 'Permanent. Ownership moves; pending sends need a fresh approval.';
@@ -41,8 +51,8 @@ export function HandoffOffer() {
   );
   if (!handoffId || isNotFound(handoff.error)) return <NotFound />;
   if (handoff.isError)
-    return <p className="p-6 text-sm text-red-700">Could not load this offer.</p>;
-  if (!handoff.data) return <p className="p-6 text-sm text-gray-500">Loading…</p>;
+    return <p className="p-6 text-sm text-danger-ink">Could not load this offer.</p>;
+  if (!handoff.data) return <p className="p-6 text-sm text-ink-muted">Loading…</p>;
   const h = handoff.data;
   const can = h.viewerCan;
   const notice = controlChangedNotice(accept.error) ?? controlChangedNotice(decide.error);
@@ -51,96 +61,81 @@ export function HandoffOffer() {
   const targetPath = h.target.kind === 'task' ? `/tasks/${h.target.id}` : `/rooms/${h.roomId}`;
 
   return (
-    <article className="mx-auto flex max-w-xl flex-col gap-3 p-6 text-sm">
-      <h1 className="text-lg font-semibold">
+    <article className="mx-auto flex max-w-xl flex-col gap-4 p-6 text-sm text-ink">
+      <h1 className="text-xl font-semibold text-ink-strong">
         {h.kind === 'lease' ? 'Control lease' : 'Transfer of ownership'}
       </h1>
-      <dl className="grid grid-cols-[8rem_1fr] gap-1">
-        <dt className="text-gray-500">For</dt>
-        <dd>
-          <Link className="underline" to={targetPath}>
-            {h.target.name}
-          </Link>{' '}
-          ({h.target.kind})
-        </dd>
-        <dt className="text-gray-500">From</dt>
-        <dd>{attribute(h.from).name}</dd>
-        <dt className="text-gray-500">To</dt>
-        <dd>{attribute(h.to).name}</dd>
-        <dt className="text-gray-500">Length</dt>
-        <dd data-testid="handoff-length">{lengthLine(h)}</dd>
-        <dt className="text-gray-500">Offer expires</dt>
-        <dd>{clockTime(h.offerExpiresAt)}</dd>
-        <dt className="text-gray-500">State</dt>
-        <dd data-testid="handoff-state">{STATE_LINE[h.state]}</dd>
-      </dl>
+      <Panel>
+        <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-2">
+          <dt className="text-ink-muted">For</dt>
+          <dd>
+            <Link className="text-accent-ink underline underline-offset-2" to={targetPath}>
+              {h.target.name}
+            </Link>{' '}
+            ({h.target.kind})
+          </dd>
+          <dt className="text-ink-muted">From</dt>
+          <dd>{attribute(h.from).name}</dd>
+          <dt className="text-ink-muted">To</dt>
+          <dd>{attribute(h.to).name}</dd>
+          <dt className="text-ink-muted">Length</dt>
+          <dd data-testid="handoff-length">{lengthLine(h)}</dd>
+          <dt className="text-ink-muted">Offer expires</dt>
+          <dd>{clockTime(h.offerExpiresAt)}</dd>
+          <dt className="text-ink-muted">State</dt>
+          <dd>
+            <Badge tone={STATE_TONE[h.state]} data-testid="handoff-state">
+              {STATE_LINE[h.state]}
+            </Badge>
+          </dd>
+        </dl>
+      </Panel>
 
       {h.state === 'pending_checkpoint' && <TransferBanner handoff={h} />}
       {accept.isSuccess && h.state === 'pending_checkpoint' && (
         <p role="status">Waiting for running work. The transfer completes by itself.</p>
       )}
       {notice && (
-        <p role="alert" data-testid="control-changed" className="text-amber-800">
+        <p role="alert" data-testid="control-changed" className="text-warning-ink">
           {notice} This offer was made against an earlier state, so it can no longer be accepted:
           decline it and ask for a new one.
         </p>
       )}
       {failure && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-danger-ink">
           That did not go through: {failure.message}
         </p>
       )}
 
       <div className="flex flex-wrap gap-2">
         {can.accept && (
-          <button
-            type="button"
-            className={button}
+          <Button
+            variant="primary"
             disabled={accept.isPending}
             onClick={() => accept.mutate({ expectedGeneration: h.expectedGeneration })}
           >
             Accept
-          </button>
+          </Button>
         )}
         {can.decline && (
-          <button
-            type="button"
-            className={button}
-            disabled={decide.isPending}
-            onClick={() => decide.mutate({ verb: 'decline' })}
-          >
+          <Button disabled={decide.isPending} onClick={() => decide.mutate({ verb: 'decline' })}>
             Decline
-          </button>
+          </Button>
         )}
         {can.cancel && (
-          <button
-            type="button"
-            className={button}
-            disabled={decide.isPending}
-            onClick={() => decide.mutate({ verb: 'cancel' })}
-          >
+          <Button disabled={decide.isPending} onClick={() => decide.mutate({ verb: 'cancel' })}>
             Cancel offer
-          </button>
+          </Button>
         )}
         {can.return && (
-          <button
-            type="button"
-            className={button}
-            disabled={decide.isPending}
-            onClick={() => decide.mutate({ verb: 'return' })}
-          >
+          <Button disabled={decide.isPending} onClick={() => decide.mutate({ verb: 'return' })}>
             Return
-          </button>
+          </Button>
         )}
         {can.revoke && (
-          <button
-            type="button"
-            className={button}
-            disabled={decide.isPending}
-            onClick={() => decide.mutate({ verb: 'revoke' })}
-          >
+          <Button disabled={decide.isPending} onClick={() => decide.mutate({ verb: 'revoke' })}>
             Take back
-          </button>
+          </Button>
         )}
       </div>
     </article>

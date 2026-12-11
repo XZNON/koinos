@@ -1,9 +1,11 @@
 import type { ActionDto } from '@koinos/contracts';
+import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { useActionStep, type ActionVerb } from '../api/sends.js';
 import { ApiError } from '../api/client.js';
 import { isForge } from '../lib/runtime.js';
-import { sendCardView, type CardButtonId } from './card-state.js';
+import { Badge, Button, Panel, cx, type Tone } from '../ui/index.js';
+import { sendCardView, sendSteps, type CardButtonId } from './card-state.js';
 import { HoldRows } from './holds/HoldRows.js';
 import { SendAgainDialog } from './SendAgainDialog.js';
 
@@ -13,6 +15,55 @@ const VERB: Partial<Record<CardButtonId, ActionVerb>> = {
   cancel: 'cancel',
   check_again: 'check-again',
 };
+
+const STATE_TONE: Record<ActionDto['state'], Tone> = {
+  proposed: 'info',
+  dispatching: 'info',
+  posted: 'success',
+  failed: 'danger',
+  unknown: 'warning',
+  retried: 'neutral',
+  cancelled: 'neutral',
+};
+
+/** Holds, approval, confirm, result: done steps carry a check, the current one a ring (and aria-current). */
+function Steps({ action }: { action: ActionDto }) {
+  const steps = sendSteps(action);
+  if (!steps) return null;
+  return (
+    <ol className="flex items-center gap-1 text-xs">
+      {steps.map((step, i) => (
+        <li
+          key={step.id}
+          aria-current={step.state === 'current' ? 'step' : undefined}
+          className={cx(
+            'flex items-center gap-1.5',
+            step.state === 'todo' ? 'text-ink-muted' : 'text-ink-strong',
+            step.state === 'current' && 'font-semibold',
+          )}
+        >
+          {i > 0 && <span aria-hidden className="mx-1 h-px w-4 bg-line" />}
+          <span
+            aria-hidden
+            className={cx(
+              'flex size-5 items-center justify-center rounded-full text-[11px] font-semibold',
+              step.state === 'done' && 'bg-success-soft text-success-ink',
+              step.state === 'current' && 'bg-accent text-white',
+              step.state === 'todo' && 'bg-sunken text-ink-muted',
+            )}
+          >
+            {step.state === 'done' ? (
+              <Check size={12} strokeWidth={2} absoluteStrokeWidth />
+            ) : (
+              i + 1
+            )}
+          </span>
+          {step.label}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 /**
  * The Send card (10 §4.4): state, lines and only the buttons `action.viewer` allows. Approving and
@@ -55,39 +106,43 @@ export function SendCard({ action, names }: { action: ActionDto; names?: Map<str
   };
 
   return (
-    <section
+    <Panel
+      role="region"
       aria-label="Send"
       data-testid="send-card"
       data-state={action.state}
-      className="rounded border border-gray-300 p-3 text-sm"
+      className="flex flex-col gap-3 text-sm"
     >
-      <p className="font-medium">
-        Send to {action.target.issueKey}: <span data-testid="send-status">{view.status}</span>
+      <p className="flex flex-wrap items-center gap-2 font-semibold text-ink-strong">
+        <span>Send to {action.target.issueKey}:</span>
+        <Badge tone={STATE_TONE[action.state]} data-testid="send-status" className="text-sm">
+          {view.status}
+        </Badge>
       </p>
+      <Steps action={action} />
       {view.lines.map((line) => (
-        <p key={line} className="mt-1 text-gray-700">
+        <p key={line} className="text-ink-muted">
           {line}
         </p>
       ))}
       <HoldRows action={action} />
       {view.buttons.length > 0 && (
-        <div className="mt-2 flex gap-2">
+        <div className="flex flex-wrap gap-2 border-t border-line pt-3">
           {view.buttons.map((b) => (
-            <button
+            <Button
               key={b.id}
-              type="button"
-              className="rounded border border-gray-400 px-2 py-1 disabled:opacity-50"
+              variant={b.id === 'approve' || b.id === 'confirm' ? 'primary' : 'secondary'}
               disabled={b.disabled || step.isPending}
               title={b.reason}
               onClick={() => click(b.id)}
             >
               {b.label}
-            </button>
+            </Button>
           ))}
         </div>
       )}
       {hint && (
-        <p role="status" className="mt-2 text-gray-700">
+        <p role="status" className="text-ink-muted">
           {hint}
         </p>
       )}
@@ -101,6 +156,6 @@ export function SendCard({ action, names }: { action: ActionDto; names?: Map<str
           }}
         />
       )}
-    </section>
+    </Panel>
   );
 }
