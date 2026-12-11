@@ -7,6 +7,7 @@ import { finishAttempt, parkOnOpenWork } from '../tasks/attempt-end.js';
 import { lockTask } from '../tasks/guard.js';
 import { writeLateResult } from '../tasks/late-result.js';
 import { hasOpenWork, notifyTask } from '../tasks/lifecycle.js';
+import { lockRooms } from '../sends/locks.js';
 import { attemptEffectOf } from '../tasks/recovery.js';
 import { createAttemptRun, startNextForAttempt, startNextForPair } from './create.js';
 
@@ -190,13 +191,30 @@ export async function cancelQueuedRuns(
   workspaceId: string,
   reason: RunError,
 ): Promise<number> {
+  // Lock order (04): run (sorted), then task (sorted), then room (sorted), the order claim and
+  // `endRunInTx` take them in, so `endRunInTx` below finds every lock already held.
   const runs = await tx
     .selectFrom('run')
-    .select('id')
+    .select(['id', 'task_id', 'room_id'])
     .where('workspace_id', '=', workspaceId)
     .where('state', '=', 'queued')
+    .orderBy('id')
     .forUpdate()
     .execute();
+  const taskIds = [...new Set(runs.flatMap((r) => (r.task_id ? [r.task_id] : [])))].sort();
+  if (taskIds.length) {
+    await tx
+      .selectFrom('task')
+      .select('id')
+      .where('id', 'in', taskIds)
+      .orderBy('id')
+      .forUpdate()
+      .execute();
+  }
+  await lockRooms(
+    tx,
+    runs.map((r) => r.room_id),
+  );
   for (const r of runs) await endRunInTx(tx, { runId: r.id, outcome: 'failed', error: reason });
   return runs.length;
 }
