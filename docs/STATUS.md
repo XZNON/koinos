@@ -23,6 +23,17 @@ Updated 2026-12-11 by the orchestrator. Coordination state, not a changelog; his
 - No code lanes open. Next: support the deploy and live checklist; fix what they find.
 - Open issues: #4 guard-main `cd` handling; #9 (S3 live checks); #49 (S14). #35, #36, #46, #47 and #48 are closed: record their live-check results on those issues or their PRs, as the checklist says.
 
+## Resume in a new session
+
+Start prompt: "You are the orchestrator for Koinos. Read docs/STATUS.md, AGENTS.md and docs/spec/README.md, then continue from STATUS."
+
+- Live checklist results: the user reports item IDs (F1 to F12, P1 to P9, M1 to M4, D1 to D6) from [docs/ops/live-checklist.md](ops/live-checklist.md). Record each result on the issue or PR the checklist names. Each failure becomes an issue and a slice lane, as usual.
+- Rulings made during the build are issue comments, not entries in DECISIONS.md. The S14 rulings are on #49: the plan, "Orchestrator rulings (S14)", the tunnel edge, the house-scope retry rule in the demo seed, and Casey's transfer back to Asha at step 13.
+- The CI `stack` job runs the full journey (steps 0 to 14) on every PR. The real 10-minute lease wait runs on main pushes and `workflow_dispatch`.
+- Agent briefs: give each agent a private scratchpad subdirectory and its own compose project name. It runs only scripts it wrote, commits and pushes as it goes (60-turn limit), and stops every process it started. Never stop the shared `koinos-dev-postgres-1`.
+- Merge: `gh pr update-branch`, wait for CI on the new head, then `gh pr merge --squash --match-head-commit <sha>`.
+- Hook workaround (#4): run git as `git -C <literal path>`; the guard-main hook does not follow `cd`.
+
 ## Needed from the user
 
 - Run the live checklist: [docs/ops/live-checklist.md](ops/live-checklist.md).
