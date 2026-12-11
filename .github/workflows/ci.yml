@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -54,7 +55,7 @@ jobs:
 
   stack:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       KOINOS_DOMAIN: localhost
       COMPOSE: >-
@@ -95,8 +96,10 @@ jobs:
       - uses: pnpm/action-setup@v4
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - name: Journey steps 1 to 7
+      - name: Journey steps 0 to 14
         env:
+          # The real 10-minute lease wait of step 14: main pushes and manual runs only (ruling 4 on #49).
+          KOINOS_JOURNEY_LEASE_WAIT: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
           KOINOS_E2E_URL: http://localhost:3000
           KOINOS_JOURNEY_FORGE_URL: http://127.0.0.1:4020
         run: |
