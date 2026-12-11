@@ -148,11 +148,11 @@ export function Task() {
 
       <Panel className="flex flex-col gap-4">
         <div>
-          <h2 className="mb-1 text-xs font-medium text-ink-muted">Brief</h2>
+          <p className="mb-1 text-xs font-medium text-ink-muted">Brief</p>
           <p className="whitespace-pre-wrap text-ink-strong">{t.brief}</p>
         </div>
         <div>
-          <h2 className="mb-1 text-xs font-medium text-ink-muted">Expected result</h2>
+          <p className="mb-1 text-xs font-medium text-ink-muted">Expected result</p>
           <p className="whitespace-pre-wrap text-ink-strong">{t.expectedResult}</p>
         </div>
       </Panel>

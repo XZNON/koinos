@@ -18,21 +18,27 @@ const VERB: Record<Exclude<HoldButtonId, 'grant_clearance'>, HoldVerb> = {
 function ReasonDialog({
   label,
   pending,
+  hint,
   onSubmit,
   onCancel,
 }: {
   label: string;
   pending: boolean;
+  hint: string | null;
   onSubmit: (reason: string) => void;
   onCancel: () => void;
 }) {
   const [reason, setReason] = useState('');
   return (
     <Dialog label={label} onClose={onCancel} className="flex flex-col gap-4">
-      <h2 className="text-base font-semibold text-ink-strong">{label}</h2>
       <Field label="Reason">
         <Input value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
+      {hint && (
+        <p role="alert" className="text-danger-ink">
+          {hint}
+        </p>
+      )}
       <div className="flex justify-end gap-2">
         <Button onClick={onCancel}>Close</Button>
         <Button
@@ -119,6 +125,7 @@ export function HoldRows({ action }: { action: ActionDto }) {
           )}
           {open !== null && open !== 'place' && open.holdId === row.holdId && (
             <ReasonDialog
+              hint={hint}
               label={row.buttons.find((b) => b.id === open.id)?.label ?? 'Reason'}
               pending={step.isPending}
               onSubmit={(reason) => run(row.holdId, open.id, reason)}
@@ -134,6 +141,7 @@ export function HoldRows({ action }: { action: ActionDto }) {
           </Button>
           {open === 'place' && (
             <ReasonDialog
+              hint={hint}
               label="Place hold"
               pending={place.isPending}
               onSubmit={(reason) => {
@@ -145,7 +153,7 @@ export function HoldRows({ action }: { action: ActionDto }) {
           )}
         </div>
       )}
-      {hint && (
+      {hint && open === null && (
         <p role="status" className="text-ink-muted">
           {hint}
         </p>
