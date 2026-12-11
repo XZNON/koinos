@@ -9,7 +9,7 @@ Not normative (S14 ruling 12). The specs in `docs/spec/` decide behaviour; this 
 - The Forge CLI works only from PowerShell, at the repo root. The orchestrator may run dev rows (#9 ruling 8); production Forge deploys are yours only.
 - Dev setup for most rows: `docker compose -f ops/compose.dev.yaml up -d postgres`, then `pnpm db:migrate`. Build and start web on `127.0.0.1:3000`: `$env:KOINOS_PUBLIC_URL='https://koinos-dev.xznon.online'; $env:KOINOS_COOKIE_SECURE='true'; pnpm build`, then start from `dist`. Run the tunnel: `cloudflared tunnel run koinos-dev`. Port 3000 is shared with `pnpm dev`; run one at a time.
 - Sites: `koinos-dev.atlassian.net` (Asha, Ben, Casey; space CKO; issue CKO-1) and `koinos-test.atlassian.net` (second site, admin only).
-- Row IDs: F Forge and Jira, P providers, M MCP client, D deploy.
+- Row IDs: F Forge and Jira, P providers, M MCP client, D deploy, R agent roles and helpers.
 
 ## A. Forge and Jira (S3, S5, S6, S8, S13)
 
@@ -79,6 +79,16 @@ Run after S14a (PR #67) merges. Steps are in `docs/ops/runbook.md` and 12 §9.
 | D5  | Production edge (tunnel mode, decided 2026-12-11) | Compose with `-f ops/compose.yaml -f ops/compose.tunnel.yaml`; `cloudflared` named tunnel forwards `koinos.xznon.online` to `http://127.0.0.1:3000` | The edge answers over HTTPS through the tunnel; no inbound 80/443 | #49 |
 | D6  | Journey with real providers  | On `koinos.xznon.online`, demo mode, CKO-1: steps 1 to 14 of 10 §8 with one account; a three-account run on Dec 18 | The journey completes; record deviations. Production Forge deploy is yours       | #49       |
 
+## F. Agent roles and helpers (S15, S16, D24)
+
+Run on the dev compose with keys (as P7), in a standalone workspace that is not a demo workspace, then in the demo workspace.
+
+| ID  | Check | Steps | Expected | Record on |
+| --- | ----- | ----- | -------- | --------- |
+| R1  | Room master and Add agent (S15, PR #99) | Create a room in a fresh standalone workspace. Room → Members → Agents → Add agent (worker, a name, a duty). @mention the room master, then the new agent | The room lists "<room name> master" first. Both agents answer. The agent card shows duty, version 1, template and creator | #91 |
+| R2  | New helper form (S16, PR #101) | Room → Tasks → New task, assign "New helper…" with a name and a duty | The task is accepted by the helper, which shows "<name> · helper by <you>". When the task is done, the helper leaves the room's Agents list | #92 |
+| R3  | Helper from a real model (S16) | Ask the room master to get a helper for a small piece of work, e.g. "get a helper to list the open decisions" | Observational: whether the model calls `delegate` with `helper`. Record the helper's name, the task outcome and whether the duty heading appears in Why?. No prompt tuning | #92 |
+
 ## Counts
 
-Forge and Jira 12 (F1 to F12), real providers 9 (P1 to P9), MCP client 4 (M1 to M4), deploy 6 (D1 to D6). That is 31 checks; the six Forge UI rows (LC1 to LC6) only map onto F rows.
+Forge and Jira 12 (F1 to F12), real providers 9 (P1 to P9), MCP client 4 (M1 to M4), deploy 6 (D1 to D6), agent roles and helpers 3 (R1 to R3). That is 34 checks; the six Forge UI rows (LC1 to LC6) only map onto F rows.
