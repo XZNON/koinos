@@ -80,6 +80,7 @@ function Editor({ artifact }: { artifact: ArtifactDto }) {
         <p className="flex items-center gap-2 text-xs text-ink-muted" data-testid="draft-meta">
           <Avatar
             name={author.name}
+            id={artifact.revision.author.id}
             kind={artifact.revision.author.kind === 'user' ? 'person' : 'agent'}
             size={20}
           />

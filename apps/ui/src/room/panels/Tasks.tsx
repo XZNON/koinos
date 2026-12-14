@@ -79,6 +79,7 @@ export function Tasks({ roomId }: { roomId: string }) {
                       {t.assignee && (
                         <Avatar
                           name={attribute(t.assignee).name}
+                          id={t.assignee.id}
                           kind={t.assignee.kind === 'user' ? 'person' : 'agent'}
                           size={24}
                         />

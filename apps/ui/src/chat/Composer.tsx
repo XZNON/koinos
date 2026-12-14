@@ -14,6 +14,7 @@ import {
 } from './mentions.js';
 import { decideKey, isExactHighlight } from './composer-keys.js';
 import { Button, IconButton, Select, cx } from '../ui/index.js';
+import { IdName } from '../identity/index.js';
 
 const MAX_HEIGHT = 200;
 const LISTBOX_ID = 'agent-suggestions';
@@ -164,7 +165,10 @@ export function Composer({ roomId }: { roomId: string }) {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pick(i)}
             >
-              @{c.name}
+              @
+              <IdName id={c.id} kind="agent" tag>
+                {c.name}
+              </IdName>
             </li>
           ))}
         </ul>

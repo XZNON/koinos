@@ -11,6 +11,7 @@ import { answerLabel, arrivalLine, attachAnswers, quoteOf } from './attach.js';
 import { releaseLabel } from '../releases/release-label.js';
 import { MESSAGE_ACTIONS } from './message-actions/index.js';
 import { Avatar, Badge, Button, EmptyState, cx, type Tone } from '../ui/index.js';
+import { IdName, identityStyle, useIdentity } from '../identity/index.js';
 import { avatarKind } from './avatar-kind.js';
 import { dayKey, dayLabel } from './day.js';
 import { continuesGroup, type GroupEntry } from './group.js';
@@ -63,12 +64,15 @@ function formatTime(iso: string): string {
 export function Item({
   message,
   answerTo,
+  answerToAuthor,
   answerQuote,
   grouped = false,
   fresh = false,
 }: {
   message: MessageDto;
   answerTo?: string;
+  /** Who asked, so their name carries their colour. */
+  answerToAuthor?: PrincipalRef;
   /** The question's body, shown as a one-line quote next to the label. */
   answerQuote?: string;
   /** Continues the previous row's author group: no avatar, no header. */
@@ -77,6 +81,8 @@ export function Item({
   fresh?: boolean;
 }) {
   const name = authorName(message.author);
+  const identity = useIdentity(message.author.id, message.author.kind);
+  const agentRow = message.author.kind === 'agent' || message.author.kind === 'external_agent';
   const actions = MESSAGE_ACTIONS.filter((a) => a.appliesTo(message) && (!answerTo || a.onAnswers));
   const toolbar = actions.filter((a) => a.placement === 'toolbar');
   const flow = actions.filter((a) => a.placement !== 'toolbar');
@@ -106,9 +112,17 @@ export function Item({
           {gutterTime(message.createdAt)}
         </time>
       ) : (
-        <Avatar name={name} kind={avatarKind(message.author)} size={36} />
+        <Avatar name={name} id={message.author.id} kind={avatarKind(message.author)} size={36} />
       )}
-      <div className="min-w-0">
+      <div className="relative min-w-0">
+        {agentRow && (
+          <span
+            aria-hidden
+            data-testid="agent-strip"
+            style={identityStyle(identity, true)}
+            className={`id-tex id-tex-${identity.pattern} absolute inset-y-[-2px] -left-[10px] w-1.5 rounded-full`}
+          />
+        )}
         {answerTo && (
           <div className="mb-0.5 text-xs text-ink-muted">
             {message.replyToId ? (
@@ -116,10 +130,10 @@ export function Item({
                 href={`#message-${message.replyToId}`}
                 className="hover:text-ink-strong hover:underline"
               >
-                {answerLabel(answerTo)}
+                <AnswerLabel name={answerTo} author={answerToAuthor} />
               </a>
             ) : (
-              answerLabel(answerTo)
+              <AnswerLabel name={answerTo} author={answerToAuthor} />
             )}
             {answerQuote && message.replyToId && (
               <a
@@ -136,7 +150,9 @@ export function Item({
           <span className="sr-only">{name}</span>
         ) : (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm leading-5">
-            <span className="font-semibold text-ink-strong">{name}</span>
+            <IdName id={message.author.id} kind={message.author.kind} tag className="font-semibold">
+              {name}
+            </IdName>
             {labels(message.author).map((label) => (
               <Badge key={label} tone={LABEL_TONE[label] ?? 'neutral'}>
                 {label}
@@ -190,6 +206,19 @@ export function Item({
         </div>
       )}
     </div>
+  );
+}
+
+/** "Answer to <name>" with the name in the asker's colour; the text stays "Answer to <name>". */
+function AnswerLabel({ name, author }: { name: string; author?: PrincipalRef }) {
+  if (!author) return <>{answerLabel(name)}</>;
+  return (
+    <>
+      {answerLabel('')}
+      <IdName id={author.id} kind={author.kind}>
+        {name}
+      </IdName>
+    </>
   );
 }
 
@@ -348,6 +377,7 @@ export function MessageList({
                         <Item
                           message={answer}
                           answerTo={authorName(message.author)}
+                          answerToAuthor={message.author}
                           answerQuote={message.body}
                           fresh={isFresh(answer.id)}
                         />

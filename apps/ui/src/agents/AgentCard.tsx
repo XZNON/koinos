@@ -52,7 +52,7 @@ export function AgentCard({
       className="mt-2 flex flex-col gap-3 p-4 text-sm"
     >
       <div className="flex items-start gap-3">
-        <Avatar name={who.name} kind="agent" size={32} />
+        <Avatar name={who.name} id={agent.principal.id} kind="agent" size={32} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-medium text-ink-strong">{who.name}</span>
