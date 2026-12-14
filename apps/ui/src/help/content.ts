@@ -214,8 +214,8 @@ export const topics: readonly Topic[] = [
     title: 'Demo mode',
     summary: 'A labelled demo workspace with simulated personas.',
     body: [
-      'In short: Demo mode is a practice workspace where you can act as labelled, simulated people, and nothing is sent to Jira.',
-      'In a demo workspace an admin can switch between labelled personas such as "Ben · Simulated". An amber bar on every screen says who you are acting as and that sending to Jira is off.',
+      'In short: Demo mode is a practice workspace where you can act as labelled, simulated people; only your real account can write to Jira.',
+      'In a demo workspace an admin can switch between labelled personas such as "Ben · Simulated". An amber bar on every screen says who you are acting as; while you act as a persona, sending to Jira is off, and only your real account\'s confirmed sends post a real comment.',
       'A "Demo workspace" badge stays in the header for everyone in the workspace. Demo mode exists only in a workspace the install has flagged for it.',
     ],
   },

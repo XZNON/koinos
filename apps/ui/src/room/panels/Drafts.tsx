@@ -7,6 +7,7 @@ import { useArtifacts, useCreateDraft } from '../../api/sends.js';
 import { isController } from '../../sends/controller.js';
 import { Button, Card, EmptyState, Field, Input, Textarea } from '../../ui/index.js';
 import { renderEvent } from '../event-renderers/index.js';
+import { formState } from './form-state.js';
 
 /** The controller starts a draft here; everyone else only reads (10 §2). */
 function NewDraftForm({
@@ -91,12 +92,19 @@ export function Drafts({ roomId }: { roomId: string }) {
   if (drafts.isError) return <p className="p-3 text-sm">You no longer have access to this room</p>;
   return (
     <div className="p-3 text-sm">
-      {creating && canCreate && room.data && (
-        <NewDraftForm
-          roomId={roomId}
-          generation={room.data.controlGeneration}
-          onClose={() => setCreating(false)}
-        />
+      {creating && room.data && (
+        <div hidden={!canCreate}>
+          <NewDraftForm
+            roomId={roomId}
+            generation={room.data.controlGeneration}
+            onClose={() => setCreating(false)}
+          />
+        </div>
+      )}
+      {formState(creating, canCreate) === 'kept' && (
+        <p role="status" className="mb-3 text-xs text-ink-muted">
+          Your draft is kept until you control the room again.
+        </p>
       )}
       {newDraft && drafts.data && drafts.data.length > 0 && <div className="mb-3">{newDraft}</div>}
       {drafts.isPending ? (

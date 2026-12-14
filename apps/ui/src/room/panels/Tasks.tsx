@@ -6,6 +6,7 @@ import { useTaskBoard } from '../../api/tasks.js';
 import { attribute } from '../../lib/attribution.js';
 import { NewTaskForm } from '../../tasks/NewTaskForm.js';
 import { boardColumns, statusLabel, statusTone } from '../../tasks/task-view.js';
+import { formState } from './form-state.js';
 import { Avatar, Badge, Button, Card, EmptyState } from '../../ui/index.js';
 
 /** Room · tasks (10 §2): the board by status; anyone who may create sees the New task form. */
@@ -25,13 +26,20 @@ export function Tasks({ roomId }: { roomId: string }) {
 
   return (
     <div data-tour="task-board">
-      {creating && board.data.canCreate && (
-        <NewTaskForm
-          roomId={roomId}
-          controlGeneration={board.data.controlGeneration}
-          onDone={() => setCreating(false)}
-          onCancel={() => setCreating(false)}
-        />
+      {creating && (
+        <div hidden={!board.data.canCreate}>
+          <NewTaskForm
+            roomId={roomId}
+            controlGeneration={board.data.controlGeneration}
+            onDone={() => setCreating(false)}
+            onCancel={() => setCreating(false)}
+          />
+        </div>
+      )}
+      {formState(creating, board.data.canCreate) === 'kept' && (
+        <p role="status" className="m-3 text-xs text-ink-muted">
+          Your task is kept until you control the room again.
+        </p>
       )}
       {columns.length === 0 ? (
         <EmptyState icon={ListChecks} title="The board is empty" action={newTask}>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { AgentsList } from '../../agents/AgentsList.js';
 import { useRoomAgents } from '../../agents/api.js';
 import { isNotFound } from '../../api/client.js';
@@ -38,11 +38,12 @@ export function Members({ roomId }: { roomId: string }) {
   // An agent is listed once: in the Agents section below, with its access and roles.
   const agentIds = new Set(roomAgents.data?.items.map((a) => a.principal.id) ?? []);
   const people = view.rows.filter((r) => !agentIds.has(r.principalId));
-  const rolesFor = (row: (typeof view.rows)[number]) => (
+  const rolesFor = (row: (typeof view.rows)[number], trailing?: ReactNode) => (
     <MemberRoles
       row={row}
       member={room.data.members.find((m) => m.principal.id === row.principalId)}
       pending={setMember.isPending}
+      trailing={trailing}
       onChange={(change) => setMember.mutate({ principalId: row.principalId, ...change })}
     />
   );
@@ -136,17 +137,19 @@ export function Members({ roomId }: { roomId: string }) {
           const row = view.rows.find((r) => r.principalId === id);
           if (!row) return null;
           return (
-            <div className="flex items-start justify-between gap-2 pl-9">
-              {rolesFor(row)}
-              {row.canRemove && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate(row.principalId)}
-                >
-                  Remove {row.name}
-                </Button>
+            <div className="pl-9">
+              {rolesFor(
+                row,
+                row.canRemove && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={remove.isPending}
+                    onClick={() => remove.mutate(row.principalId)}
+                  >
+                    Remove {row.name}
+                  </Button>
+                ),
               )}
             </div>
           );

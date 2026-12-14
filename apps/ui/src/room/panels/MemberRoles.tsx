@@ -1,5 +1,5 @@
 import type { RoomAccess, RoomMemberDto, RoomRole } from '@koinos/contracts';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Badge, Button, Select } from '../../ui/index.js';
 import type { MemberRow } from './member-rows.js';
 import { ROLE_INFO, roleLabel } from './role-labels.js';
@@ -22,11 +22,14 @@ export function MemberRoles({
   member,
   pending,
   onChange,
+  trailing,
 }: {
   row: MemberRow;
   member: RoomMemberDto | undefined;
   pending: boolean;
   onChange: (change: { access: RoomAccess; roles: RoomRole[] }) => void;
+  /** Sits at the end of the badge row, on the same line as Edit roles. */
+  trailing?: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const panelId = useId();
@@ -55,6 +58,7 @@ export function MemberRoles({
             Edit roles
           </Button>
         )}
+        {trailing && <span className="ml-auto flex items-center">{trailing}</span>}
       </div>
       {editing && row.canEdit && member && (
         <div id={panelId} className="flex flex-col gap-2 border-t border-line pt-2">

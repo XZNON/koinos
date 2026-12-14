@@ -26,7 +26,7 @@ export function AgentsList({
     <section aria-label="Agents" className="mt-4 flex flex-col gap-2" data-testid="agents-list">
       <SectionHeader
         title="Agents"
-        description="Agents answer when addressed. Their duty is written by the person who made them."
+        description="Agents answer when addressed. Open an agent to see its duty and who wrote it."
       />
       <ul className="flex flex-col gap-2">
         {agents.data.items.map((a) => {
