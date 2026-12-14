@@ -45,7 +45,7 @@ export function RoomChat({ roomId, showTitle = true }: { roomId: string; showTit
     );
 
   return (
-    <section className="flex h-full flex-col bg-surface">
+    <section className="flex h-full flex-col bg-chat">
       {showTitle && (
         <h1 className="truncate border-b border-line px-4 py-3 text-base font-semibold text-ink-strong">
           {chat.room.name}

@@ -179,7 +179,7 @@ export function Item({
           role="toolbar"
           aria-label="Row tools"
           className={cx(
-            'absolute top-0 right-4 flex -translate-y-1/2 items-center gap-1 rounded-control border border-transparent bg-surface px-1 shadow-raised',
+            'absolute top-0 right-4 flex -translate-y-1/2 items-center gap-1 rounded-control border border-edge bg-control px-1 shadow-raised',
             TOUCH_FLOW,
             REVEAL,
           )}
