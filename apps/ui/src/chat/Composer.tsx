@@ -1,7 +1,7 @@
 import { MAX_ADDRESSED_AGENTS } from '@koinos/contracts';
 import { ArrowUp, Info, Lock } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, KeyboardEvent } from 'react';
 import { usePostChatMessage } from '../api/chat-queries.js';
 import { useHome, useRoomDetail } from '../api/places.js';
 import {
@@ -12,9 +12,11 @@ import {
   suggest,
   toggleSelection,
 } from './mentions.js';
-import { Button, IconButton, Select } from '../ui/index.js';
+import { decideKey } from './composer-keys.js';
+import { Button, IconButton, Select, cx } from '../ui/index.js';
 
 const MAX_HEIGHT = 200;
+const LISTBOX_ID = 'agent-suggestions';
 
 /** Composer with the agent picker (10 §2): type @name or select up to 3 agents; Home adds "about room…". */
 export function Composer({ roomId }: { roomId: string }) {
@@ -31,7 +33,14 @@ export function Composer({ roomId }: { roomId: string }) {
   const ids = addressedIds(text, selected, candidates);
   const tooMany = ids.length > MAX_ADDRESSED_AGENTS;
   const query = activeQuery(text, caret);
-  const suggestions = query === null ? [] : suggest(query, candidates);
+  // Escape closes the list for this exact text before the caret; typing on reopens it.
+  const [closedFor, setClosedFor] = useState<string | null>(null);
+  const [active, setActive] = useState(0);
+  const listOpen = query !== null && text.slice(0, caret) !== closedFor;
+  const suggestions = listOpen ? suggest(query, candidates) : [];
+  const activeIndex = Math.min(active, Math.max(suggestions.length - 1, 0));
+  const exactMatch =
+    query !== null && suggestions.some((c) => c.name.toLowerCase() === query.toLowerCase());
   const isHome = detail.data?.kind === 'home';
   const aboutRooms = (home.data?.houses ?? [])
     .flatMap((h) => h.rooms)
@@ -45,8 +54,19 @@ export function Composer({ roomId }: { roomId: string }) {
     el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT)}px`;
   }, [text]);
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const pick = (index: number) => {
+    const chosen = suggestions[index];
+    if (!chosen) return;
+    const next = insertMention(text, caret, chosen.name);
+    setText(next.text);
+    setCaret(next.caret);
+    setActive(0);
+    // The caret moves after React writes the new value.
+    requestAnimationFrame(() => area.current?.setSelectionRange(next.caret, next.caret));
+    area.current?.focus();
+  };
+
+  const send = () => {
     if (text.trim().length === 0 || post.isPending || tooMany) return;
     post.mutate(
       { body: text, addressedIds: ids, ...(isHome && aboutRoomId ? { aboutRoomId } : {}) },
@@ -57,6 +77,29 @@ export function Composer({ roomId }: { roomId: string }) {
         },
       },
     );
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    send();
+  };
+
+  // Enter sends (never a newline, even when nothing can be sent); Shift+Enter adds a line (10 §2).
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    const decision = decideKey({
+      key: event.key,
+      shiftKey: event.shiftKey,
+      isComposing: event.nativeEvent.isComposing,
+      suggestionCount: suggestions.length,
+      activeIndex,
+      exactMatch,
+    });
+    if (decision.type === 'none') return;
+    event.preventDefault();
+    if (decision.type === 'send') send();
+    else if (decision.type === 'move') setActive(decision.index);
+    else if (decision.type === 'pick') pick(decision.index);
+    else setClosedFor(text.slice(0, caret));
   };
 
   return (
@@ -100,25 +143,25 @@ export function Composer({ roomId }: { roomId: string }) {
       )}
       {suggestions.length > 0 && (
         <ul
+          id={LISTBOX_ID}
           role="listbox"
           aria-label="Agents"
           className="max-h-48 overflow-y-auto overscroll-contain rounded-card border border-transparent bg-surface p-1 text-sm shadow-raised"
         >
-          {suggestions.map((c) => (
-            <li key={c.id} role="option" aria-selected={false}>
-              <button
-                type="button"
-                className="w-full rounded-control px-2 py-1 text-left text-ink-strong transition-[background-color] duration-150 hover:bg-sunken"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  const next = insertMention(text, caret, c.name);
-                  setText(next.text);
-                  setCaret(next.caret);
-                  area.current?.focus();
-                }}
-              >
-                @{c.name}
-              </button>
+          {suggestions.map((c, i) => (
+            <li
+              key={c.id}
+              id={`${LISTBOX_ID}-${c.id}`}
+              role="option"
+              aria-selected={i === activeIndex}
+              className={cx(
+                'cursor-pointer rounded-control px-2 py-1 text-ink-strong transition-[background-color] duration-150 hover:bg-sunken',
+                i === activeIndex && 'bg-accent-soft',
+              )}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(i)}
+            >
+              @{c.name}
             </li>
           ))}
         </ul>
@@ -131,13 +174,22 @@ export function Composer({ roomId }: { roomId: string }) {
           ref={area}
           rows={1}
           aria-label="Message"
+          aria-autocomplete="list"
+          aria-controls={suggestions.length > 0 ? LISTBOX_ID : undefined}
+          aria-activedescendant={
+            suggestions.length > 0 && suggestions[activeIndex]
+              ? `${LISTBOX_ID}-${suggestions[activeIndex].id}`
+              : undefined
+          }
           placeholder="Write to the room. Use @ to ask an agent."
           className="max-h-[200px] min-h-9 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-ink-strong outline-none placeholder:text-ink-muted"
           value={text}
           onChange={(e) => {
             setText(e.target.value);
             setCaret(e.target.selectionStart);
+            setActive(0);
           }}
+          onKeyDown={onKeyDown}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
         />
         <IconButton
@@ -150,6 +202,7 @@ export function Composer({ roomId }: { roomId: string }) {
           <ArrowUp aria-hidden size={16} strokeWidth={2} absoluteStrokeWidth />
         </IconButton>
       </div>
+      <p className="px-1 text-xs text-ink-muted">Enter to send, Shift+Enter for a new line</p>
       {detail.data && !detail.data.viewerCan.control && (
         <p
           data-testid="read-only-hint"

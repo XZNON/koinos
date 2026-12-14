@@ -1,4 +1,5 @@
 import { Lock, TriangleAlert, WifiOff } from 'lucide-react';
+import { useRef } from 'react';
 import { useParams } from 'react-router';
 import { useRoomDetail } from '../api/places.js';
 import { useRoomChat } from '../api/queries.js';
@@ -16,6 +17,7 @@ import { NotFound } from './NotFound.js';
 export function RoomChat({ roomId, showTitle = true }: { roomId: string; showTitle?: boolean }) {
   const chat = useRoomChat(roomId);
   const detail = useRoomDetail(roomId);
+  const scroller = useRef<HTMLDivElement>(null);
 
   if (chat.view === 'not_found') return <NotFound />;
   if (chat.view === 'lost_access')
@@ -72,8 +74,8 @@ export function RoomChat({ roomId, showTitle = true }: { roomId: string; showTit
           Reconnecting…
         </div>
       )}
-      <div className="flex-1 overflow-y-auto overscroll-contain">
-        <MessageList messages={chat.messages} roomId={roomId} />
+      <div ref={scroller} className="flex-1 overflow-y-auto overscroll-contain">
+        <MessageList messages={chat.messages} roomId={roomId} scrollRef={scroller} />
       </div>
       <Composer roomId={roomId} />
     </section>

@@ -11,6 +11,8 @@ export interface MessageAction {
   appliesTo: (message: MessageDto) => boolean;
   /** Also render under an agent answer attached to its question (S12 conflict notes). */
   onAnswers?: boolean;
+  /** `toolbar` (the row's hover toolbar) or `flow` (stays visible under the text; the default). */
+  placement?: 'toolbar' | 'flow';
   component: ComponentType<{ message: MessageDto }>;
 }
 
@@ -23,6 +25,7 @@ export const MESSAGE_ACTIONS: readonly MessageAction[] = [
     id: 'record-decision',
     // Only people's messages are recorded as decisions; an agent's reply is not a source to quote.
     appliesTo: (m) => m.author.kind === 'user',
+    placement: 'toolbar',
     component: RecordDecisionAction,
   },
   // S12: "Record?" on a person's message; the component hides itself unless the advisory is active
