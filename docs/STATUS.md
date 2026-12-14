@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-11 by the orchestrator. Coordination state, not a changelog; history is in the issues and PRs.
+Updated 2026-12-14 by the orchestrator. Coordination state, not a changelog; history is in the issues and PRs.
 
 ## Phase
 
@@ -16,7 +16,8 @@ Updated 2026-12-11 by the orchestrator. Coordination state, not a changelog; his
 - S4 #30 #38 #53. S5 #31 #34 #41. S6 #28 #33 #39. S7 #40 #44 #50 #64.
 - S8 #43 #52 #66. S14a #67. S9 #42 #51. S10 #54 #57 #61. S11 #59 #62 #63.
 - S12 #55 #60. S13 #56 #58 #65. S14 #67 #68 #71 #78.
-- UI redesign (#83 note 4): #86 tokens, primitives and shell (#93); #87 chat, Room, Home (#96); #88 Task, Draft, send card, panels (#97); #89 sign-in, Inbox, House, Settings, Admin (#95); #90 Help center, guided tour, welcome card, info tips (#98, #100). Rules for UI work: the "Design system" and "Help" sections of apps/ui/README.md, and the project skills `.claude/skills/better-ui` and `.claude/skills/animate` (untracked in the main checkout until committed).
+- UI redesign (#83 note 4): #86 tokens, primitives and shell (#93); #87 chat, Room, Home (#96); #88 Task, Draft, send card, panels (#97); #89 sign-in, Inbox, House, Settings, Admin (#95); #90 Help center, guided tour, welcome card, info tips (#98, #100). Rules for UI work: the "Design system" and "Help" sections of apps/ui/README.md, and the project skills `.claude/skills/better-ui` and `.claude/skills/animate` (committed in #104).
+- UI round 2: #105 dark mode, region colours and small screens (#111); #106 Slack-style chat, Enter to send (#110); #107 clearer agents, Members, panels and Help (#109); #113 polish and a scroll-follow race (#114). Not proved: rendering inside Jira, and the new chat with real agent replies.
 - D24 agent model (#84, research note PR #85, spec PR #94): S15 agent roles created by people (#91, PR #99); S16 task-scoped helpers through `delegate` (#92, PR #101).
 - Fixes: #70 test flakes, #73 race harness, #75 run lock order and attempt revoke job, #77 UI request rate, #80 revoked run on an ended attempt.
 
