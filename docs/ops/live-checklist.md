@@ -88,7 +88,10 @@ Run on the dev compose with keys (as P7), in a standalone workspace that is not 
 | R1  | Room master and Add agent (S15, PR #99) | Create a room in a fresh standalone workspace. Room → Members → Agents → Add agent (worker, a name, a duty). @mention the room master, then the new agent | The room lists "<room name> master" first. Both agents answer. The agent card shows duty, version 1, template and creator | #91 |
 | R2  | New helper form (S16, PR #101) | Room → Tasks → New task, assign "New helper…" with a name and a duty | The task is accepted by the helper, which shows "<name> · helper by <you>". When the task is done, the helper leaves the room's Agents list | #92 |
 | R3  | Helper from a real model (S16) | Ask the room master to get a helper for a small piece of work, e.g. "get a helper to list the open decisions" | Observational: whether the model calls `delegate` with `helper`. Record the helper's name, the task outcome and whether the duty heading appears in Why?. No prompt tuning | #92 |
+| R4  | Two people, one agent (#108, PR #112) | In the Frontend room, Asha asks the room master a question; Ben posts a message that contradicts it before the answer arrives; then Ben asks his own question | Each answer quotes its own question. The first answer stays on Asha's question, and names Ben if his message changed it. Observational for the wording; "Jump to answer" shows when messages came in between | #108 |
+| R5  | Task results in chat (#115, PR #116) | Finish a task with a result, then ask the room master to summarise it. Open Why? on the answer | The summary uses the task's result; Why? lists the task | #115 |
+| R6  | Draft on request (#115, PR #116) | Ask the room master, as the room's controller: "Draft a Jira comment about the retry rule" | Observational: a draft is saved and the reply is a short note naming it. Record whether the model pasted the text in chat instead | #115 |
 
 ## Counts
 
-Forge and Jira 12 (F1 to F12), real providers 9 (P1 to P9), MCP client 4 (M1 to M4), deploy 6 (D1 to D6), agent roles and helpers 3 (R1 to R3). That is 34 checks; the six Forge UI rows (LC1 to LC6) only map onto F rows.
+Forge and Jira 12 (F1 to F12), real providers 9 (P1 to P9), MCP client 4 (M1 to M4), deploy 6 (D1 to D6), agents and helpers 6 (R1 to R6). That is 37 checks; the six Forge UI rows (LC1 to LC6) only map onto F rows.

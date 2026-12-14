@@ -19,6 +19,7 @@ Updated 2026-12-14 by the orchestrator. Coordination state, not a changelog; his
 - UI redesign (#83 note 4): #86 tokens, primitives and shell (#93); #87 chat, Room, Home (#96); #88 Task, Draft, send card, panels (#97); #89 sign-in, Inbox, House, Settings, Admin (#95); #90 Help center, guided tour, welcome card, info tips (#98, #100). Rules for UI work: the "Design system" and "Help" sections of apps/ui/README.md, and the project skills `.claude/skills/better-ui` and `.claude/skills/animate` (committed in #104).
 - UI round 2: #105 dark mode, region colours and small screens (#111); #106 Slack-style chat, Enter to send (#110); #107 clearer agents, Members, panels and Help (#109); #113 polish and a scroll-follow race (#114). Not proved: rendering inside Jira, and the new chat with real agent replies.
 - D24 agent model (#84, research note PR #85, spec PR #94): S15 agent roles created by people (#91, PR #99); S16 task-scoped helpers through `delegate` (#92, PR #101).
+- Chat and context, from live use (#83 notes 1 and 2): #108 answers quote their question, and context splits before and after it (#112); #115 runs see task results, and a draft rule (#116). Model behaviour under both is not proved: live checks R4 to R6.
 - Fixes: #70 test flakes, #73 race harness, #75 run lock order and attempt revoke job, #77 UI request rate, #80 revoked run on an ended attempt.
 
 ## Open work
@@ -30,7 +31,7 @@ Updated 2026-12-14 by the orchestrator. Coordination state, not a changelog; his
 
 Start prompt: "You are the orchestrator for Koinos. Read docs/STATUS.md, AGENTS.md and docs/spec/README.md, then continue from STATUS."
 
-- Live checklist results: the user reports item IDs (F1 to F12, P1 to P9, M1 to M4, D1 to D6, R1 to R3) from [docs/ops/live-checklist.md](ops/live-checklist.md). Record each result on the issue or PR the checklist names. Each failure becomes an issue and a slice lane, as usual.
+- Live checklist results: the user reports item IDs (F1 to F12, P1 to P9, M1 to M4, D1 to D6, R1 to R6) from [docs/ops/live-checklist.md](ops/live-checklist.md). Record each result on the issue or PR the checklist names. Each failure becomes an issue and a slice lane, as usual.
 - Rulings made during the build are issue comments, not entries in DECISIONS.md. The S14 rulings are on #49: the plan, "Orchestrator rulings (S14)", the tunnel edge, the house-scope retry rule in the demo seed, and Casey's transfer back to Asha at step 13.
 - The CI `stack` job runs the full journey (steps 0 to 14) on every PR. The real 10-minute lease wait runs on main pushes and `workflow_dispatch`.
 - Agent briefs: give each agent a private scratchpad subdirectory and its own compose project name. It runs only scripts it wrote, commits and pushes as it goes (60-turn limit), and stops every process it started. Never stop the shared `koinos-dev-postgres-1`.
