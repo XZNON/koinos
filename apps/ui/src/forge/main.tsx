@@ -8,10 +8,12 @@ import { createForgeClient } from '../api/forge-client.js';
 import { PersonaRefetch, PersonaStoreContext } from '../api/persona-context.js';
 import { createPersonaStore } from '../api/persona-store.js';
 import { appRoutes } from '../routes.js';
+import { initTheme } from '../theme/index.js';
 import '../styles.css';
 import { pathOf, syncHistory } from './history.js';
 
 async function start() {
+  initTheme();
   const history = await view.createHistory();
   const router = createMemoryRouter(appRoutes('forge'), {
     initialEntries: [pathOf(history.location)],

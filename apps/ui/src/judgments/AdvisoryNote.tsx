@@ -22,7 +22,7 @@ export function AdvisoryNote({
     <div
       role="note"
       data-testid="advisory-note"
-      className="mt-2 flex items-start justify-between gap-2 rounded-card border border-yellow-200 bg-yellow-50 p-2 text-xs text-yellow-900"
+      className="mt-2 flex items-start justify-between gap-2 rounded-card border border-advisory-line bg-advisory-soft p-2 text-xs text-advisory-ink"
     >
       <div className="flex items-start gap-2">
         <Lightbulb
@@ -41,7 +41,7 @@ export function AdvisoryNote({
       <Button
         variant="ghost"
         size="sm"
-        className="shrink-0 text-yellow-900 hover:bg-yellow-100 hover:text-yellow-900"
+        className="shrink-0 text-advisory-ink hover:bg-advisory-hover hover:text-advisory-ink"
         disabled={dismiss.isPending}
         onClick={() => dismiss.mutate({ judgmentId })}
       >

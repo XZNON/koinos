@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Wordmark } from '../ui/index.js';
 
 /** Centered card on the app background for the signed-out screens: wordmark, what Koinos is, then the form. */
 export function AuthCard({
@@ -13,10 +14,7 @@ export function AuthCard({
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-app p-4">
       <div className="flex flex-col items-center gap-1 text-center">
-        <span className="flex items-center gap-2 text-base font-semibold tracking-tight text-ink-strong">
-          <span aria-hidden className="size-5 rounded-[6px] bg-accent" />
-          Koinos
-        </span>
+        <Wordmark size={24} className="text-base" />
         <p className="text-sm text-ink-muted">
           A shared workspace where people and agents work together in rooms.
         </p>

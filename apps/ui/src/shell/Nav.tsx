@@ -1,9 +1,9 @@
-import { Building2, CircleHelp, Hash, House, Inbox, Lock, Settings, Shield } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Building2, CircleHelp, Hash, House, Inbox, Lock, Settings, Shield, X } from 'lucide-react';
+import type { ReactNode, Ref } from 'react';
 import { NavLink } from 'react-router';
 import { useHome } from '../api/places.js';
 import { useSession } from '../api/queries.js';
-import { cx } from '../ui/index.js';
+import { IconButton, cx } from '../ui/index.js';
 
 const ITEM =
   'flex min-w-0 items-center gap-2 rounded-control px-2 py-1.5 text-sm transition-[background-color,color] duration-100 ease-out';
@@ -14,7 +14,7 @@ const link = ({ isActive }: { isActive: boolean }) =>
     ITEM,
     isActive
       ? 'bg-accent-soft font-medium text-accent-ink'
-      : 'text-ink hover:bg-line/60 hover:text-ink-strong',
+      : 'text-ink hover:bg-line hover:text-ink-strong',
   );
 
 function Icon({ children }: { children: ReactNode }) {
@@ -33,15 +33,49 @@ const ICON = {
  * shown and marked, ruling 10), Admin for admins. The rooms come from `GET /home`, so a room a
  * full-grant member can reach appears within one poll of its creation.
  */
-export function Nav() {
+export function Nav({
+  closed = false,
+  onClose,
+  navRef,
+}: {
+  /** Below `lg` the nav is a drawer; closed it is hidden and not focusable. */
+  closed?: boolean;
+  onClose?: () => void;
+  navRef?: Ref<HTMLElement>;
+}) {
   const session = useSession();
   const home = useHome();
   const houses = home.data?.houses ?? [];
   return (
     <nav
+      ref={navRef}
       aria-label="Main"
-      className="flex w-56 shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain bg-sunken p-3 text-sm"
+      inert={closed}
+      data-state={closed ? 'closed' : 'open'}
+      // A tap on any link, the current page's own included, closes the drawer.
+      onClick={(event) => {
+        if ((event.target as Element).closest('a')) onClose?.();
+      }}
+      className={cx(
+        'flex w-56 shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain border-r border-line bg-sidebar p-3 text-sm',
+        // Drawer below lg: slides from the left on --ease-drawer (opacity only under reduced motion).
+        'max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-40 max-lg:w-72 max-lg:max-w-[85vw] max-lg:shadow-raised',
+        'max-lg:duration-200 max-lg:ease-out motion-safe:max-lg:duration-300 motion-safe:max-lg:ease-drawer',
+        // Opening shows at once (visibility is left out of the transition so focus can move in);
+        // closing keeps it visible until the slide ends.
+        closed
+          ? 'max-lg:invisible max-lg:-translate-x-full max-lg:opacity-0 max-lg:transition-[opacity,visibility] motion-safe:max-lg:transition-[translate,opacity,visibility]'
+          : 'max-lg:transition-[opacity] motion-safe:max-lg:transition-[translate,opacity]',
+      )}
     >
+      <div className="mb-2 flex items-center justify-between lg:hidden">
+        <span className="px-2 text-xs font-medium tracking-wide text-ink-muted uppercase">
+          Menu
+        </span>
+        <IconButton label="Close menu" size="sm" onClick={onClose}>
+          <X aria-hidden size={16} strokeWidth={1.5} absoluteStrokeWidth />
+        </IconButton>
+      </div>
       <NavLink to="/home" className={link} data-tour="nav-home">
         <Icon>
           <House {...ICON} />

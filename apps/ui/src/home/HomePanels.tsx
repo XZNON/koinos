@@ -7,7 +7,7 @@ import { useHome } from '../api/places.js';
 import { notificationLine, sortNotifications } from '../inbox/sort.js';
 import { attribute } from '../lib/attribution.js';
 import { statusLabel } from '../tasks/task-view.js';
-import { Badge, Card, SectionHeader } from '../ui/index.js';
+import { Badge, Card, SectionHeader, cx } from '../ui/index.js';
 
 const LINK = 'font-medium text-ink-strong hover:text-accent-ink hover:underline';
 
@@ -52,7 +52,7 @@ function Empty({ children }: { children: ReactNode }) {
 }
 
 /** Home side panels (10 §2): inbox top 5, my tasks, open handoff offers, places. */
-export function HomePanels() {
+export function HomePanels({ className }: { className?: string }) {
   const home = useHome();
   const { hash } = useLocation();
   const loaded = home.isSuccess;
@@ -68,7 +68,10 @@ export function HomePanels() {
   return (
     <aside
       aria-label="Home panels"
-      className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain border-l border-line bg-app p-3 text-sm"
+      className={cx(
+        'min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain bg-rail p-3 text-sm lg:w-80 lg:flex-none lg:shrink-0 lg:border-l lg:border-line',
+        className,
+      )}
     >
       <HomeCard
         label="Inbox"
@@ -110,8 +113,8 @@ export function HomePanels() {
                   {t.title}
                 </Link>{' '}
                 <span className="block text-xs text-ink-muted">
-                  {statusLabel(t.status, null)} ·{' '}
-                  {t.assignee ? attribute(t.assignee).name : 'unassigned'}
+                  {statusLabel(t.status, null)}
+                  {t.assignee ? ` · ${attribute(t.assignee).name}` : ''}
                 </span>
               </li>
             ))}

@@ -42,8 +42,8 @@ function BarFor({ action }: { action: ActionDto }) {
     <div
       role="alert"
       data-testid="p0-bar"
-      className={`flex flex-wrap items-center gap-3 px-4 py-2 text-sm text-white ${
-        view.tone === 'red' ? 'bg-red-700' : 'bg-green-700'
+      className={`flex flex-wrap items-center gap-3 px-4 py-2 text-sm text-on-p0 ${
+        view.tone === 'red' ? 'bg-p0' : 'bg-p0-ok'
       }`}
     >
       <span>{view.text}</span>
@@ -53,7 +53,7 @@ function BarFor({ action }: { action: ActionDto }) {
       {view.button?.id === 'check_again' && (
         <button
           type="button"
-          className="rounded border border-white px-2 py-0.5 disabled:opacity-50"
+          className="rounded border border-on-p0 px-2 py-0.5 disabled:opacity-50"
           disabled={step.isPending}
           onClick={() => step.mutate('check-again')}
         >
@@ -66,7 +66,7 @@ function BarFor({ action }: { action: ActionDto }) {
       {view.sendAgain && (
         <button
           type="button"
-          className="rounded border border-white px-2 py-0.5"
+          className="rounded border border-on-p0 px-2 py-0.5"
           onClick={() => setDialog(true)}
         >
           Send again…
@@ -77,7 +77,7 @@ function BarFor({ action }: { action: ActionDto }) {
         Open the send
       </Link>
       {dialog && (
-        <div className="w-full text-gray-900">
+        <div className="w-full text-ink-strong">
           <SendAgainDialog
             pending={step.isPending}
             onCancel={() => setDialog(false)}

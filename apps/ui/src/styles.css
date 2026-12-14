@@ -1,10 +1,21 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens (issue #86). Light only; every colour is a CSS variable so a dark theme can
- * redefine them later. One accent hue (indigo-violet). Names become Tailwind utilities, for example
- * `bg-surface`, `text-ink-muted`, `rounded-card`, `shadow-border`, `ease-out`.
+ * Design tokens (issues #86, #105). Every colour and shadow is a CSS variable; the light values
+ * are here and the dark values redefine the same names under `:root[data-theme='dark']` below.
+ * One accent hue (indigo-violet). Names become Tailwind utilities, for example `bg-surface`,
+ * `text-ink-muted`, `rounded-card`, `shadow-border`, `ease-out`.
  * `static` keeps the variables in the output even when no utility uses them yet.
+ *
+ * Regions (each has its own surface and a `border-line` divider to its neighbour):
+ *   header   app header and the room header with its tabs
+ *   sidebar  left navigation (and the mobile drawer)
+ *   app      page background of full pages (Inbox, House, Settings, Admin, Task): cards stand out
+ *   chat     the message area of a room or Home
+ *   composer the composer under the messages (cards inside it use `surface`)
+ *   panel    the room side panel body; `panel-head` is its header row
+ *   rail     Home's right column
+ * `surface` is the raised card colour; `sunken` is an inset chip or well.
  */
 @theme static {
   --font-sans:
@@ -12,35 +23,67 @@
     'Noto Sans', sans-serif;
 
   /* Surfaces */
-  --color-app: oklch(0.985 0.003 270);
+  --color-app: oklch(0.962 0.006 270);
   --color-surface: oklch(1 0 0);
-  --color-sunken: oklch(0.966 0.005 270);
-  --color-line: oklch(0.925 0.006 270);
-  /* Input borders need 3:1 against white (non-text contrast). */
-  --color-field-line: oklch(0.66 0.01 270);
+  --color-sunken: oklch(0.94 0.007 270);
+  --color-line: oklch(0.88 0.008 270);
+  /* Input borders need 3:1 against the surface (non-text contrast). */
+  --color-field-line: oklch(0.62 0.012 270);
+
+  /* Regions */
+  --color-header: oklch(1 0 0);
+  --color-sidebar: oklch(0.935 0.008 270);
+  --color-chat: oklch(0.984 0.003 270);
+  --color-composer: oklch(0.994 0.002 270);
+  --color-panel: oklch(0.955 0.007 270);
+  --color-panel-head: oklch(1 0 0);
+  --color-rail: oklch(0.948 0.008 270);
+
+  /* Secondary buttons: a fill and an edge that show on every region. */
+  --color-control: oklch(1 0 0);
+  --color-control-hover: oklch(0.96 0.006 270);
+  --color-edge: oklch(0.78 0.01 270);
 
   /* Text */
   --color-ink-strong: oklch(0.21 0.02 270);
   --color-ink: oklch(0.33 0.016 270);
-  --color-ink-muted: oklch(0.5 0.016 270);
+  --color-ink-muted: oklch(0.48 0.016 270);
 
   /* Accent */
   --color-accent: oklch(0.54 0.2 277);
   --color-accent-strong: oklch(0.47 0.21 277);
-  --color-accent-soft: oklch(0.955 0.032 277);
+  --color-accent-soft: oklch(0.935 0.04 277);
   --color-accent-ink: oklch(0.42 0.18 277);
+  --color-on-accent: oklch(1 0 0);
 
   /* Semantic tones: a soft background and a strong text colour each. */
-  --color-info-soft: oklch(0.96 0.025 240);
+  --color-info-soft: oklch(0.94 0.03 240);
   --color-info-ink: oklch(0.4 0.12 245);
-  --color-success-soft: oklch(0.96 0.035 155);
+  --color-success-soft: oklch(0.94 0.045 155);
   --color-success-ink: oklch(0.39 0.1 155);
-  --color-warning-soft: oklch(0.965 0.05 90);
+  --color-warning-soft: oklch(0.955 0.06 90);
   --color-warning-ink: oklch(0.4 0.09 70);
   --color-danger: oklch(0.55 0.2 25);
   --color-danger-strong: oklch(0.48 0.2 25);
-  --color-danger-soft: oklch(0.96 0.03 20);
+  --color-danger-soft: oklch(0.95 0.035 20);
   --color-danger-ink: oklch(0.44 0.17 25);
+  --color-on-danger: oklch(1 0 0);
+
+  /* Fixed-meaning colours: agent avatar, advisory (yellow), amber bar, P0 red and its resolved green. */
+  --color-agent: oklch(0.25 0.02 270);
+  --color-on-agent: oklch(1 0 0);
+  --color-advisory-soft: oklch(0.97 0.07 103);
+  --color-advisory-hover: oklch(0.94 0.09 100);
+  --color-advisory-line: oklch(0.9 0.1 100);
+  --color-advisory-ink: oklch(0.4 0.07 60);
+  --color-amber-soft: oklch(0.962 0.059 95);
+  --color-amber-line: oklch(0.87 0.15 90);
+  --color-amber-ink: oklch(0.4 0.1 50);
+  --color-p0: oklch(0.505 0.213 27);
+  --color-p0-ok: oklch(0.49 0.14 150);
+  --color-on-p0: oklch(1 0 0);
+  /* Behind the mobile drawer. */
+  --color-scrim: oklch(0.15 0.02 270 / 0.45);
 
   /* Concentric radii: outer = inner + padding (control 8, card 12, container 16). */
   --radius-control: 8px;
@@ -62,6 +105,75 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/*
+ * Dark theme: the same names with dark values. Elevation in dark is one hairline white ring (no
+ * depth shadows): `shadow-border`, `shadow-border-hover` and `shadow-raised` keep their names.
+ */
+:root {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-app: oklch(0.17 0.012 270);
+  --color-surface: oklch(0.225 0.014 270);
+  --color-sunken: oklch(0.275 0.014 270);
+  --color-line: oklch(0.32 0.014 270);
+  --color-field-line: oklch(0.58 0.014 270);
+
+  --color-header: oklch(0.21 0.014 270);
+  --color-sidebar: oklch(0.145 0.012 270);
+  --color-chat: oklch(0.19 0.013 270);
+  --color-composer: oklch(0.235 0.014 270);
+  --color-panel: oklch(0.175 0.012 270);
+  --color-panel-head: oklch(0.225 0.014 270);
+  --color-rail: oklch(0.16 0.012 270);
+
+  --color-control: oklch(0.3 0.016 270);
+  --color-control-hover: oklch(0.35 0.016 270);
+  --color-edge: oklch(0.46 0.016 270);
+
+  --color-ink-strong: oklch(0.97 0.004 270);
+  --color-ink: oklch(0.87 0.008 270);
+  --color-ink-muted: oklch(0.72 0.012 270);
+
+  --color-accent: oklch(0.72 0.15 277);
+  --color-accent-strong: oklch(0.78 0.13 277);
+  --color-accent-soft: oklch(0.3 0.07 277);
+  --color-accent-ink: oklch(0.85 0.09 277);
+  --color-on-accent: oklch(0.15 0.02 270);
+
+  --color-info-soft: oklch(0.29 0.05 240);
+  --color-info-ink: oklch(0.85 0.08 240);
+  --color-success-soft: oklch(0.29 0.05 155);
+  --color-success-ink: oklch(0.85 0.1 155);
+  --color-warning-soft: oklch(0.31 0.06 80);
+  --color-warning-ink: oklch(0.87 0.1 85);
+  --color-danger: oklch(0.68 0.18 25);
+  --color-danger-strong: oklch(0.74 0.15 25);
+  --color-danger-soft: oklch(0.3 0.07 22);
+  --color-danger-ink: oklch(0.84 0.1 22);
+  --color-on-danger: oklch(0.15 0.02 25);
+
+  --color-agent: oklch(0.88 0.012 270);
+  --color-on-agent: oklch(0.2 0.02 270);
+  --color-advisory-soft: oklch(0.31 0.06 100);
+  --color-advisory-hover: oklch(0.36 0.07 100);
+  --color-advisory-line: oklch(0.45 0.08 100);
+  --color-advisory-ink: oklch(0.88 0.09 100);
+  --color-amber-soft: oklch(0.31 0.06 80);
+  --color-amber-line: oklch(0.5 0.1 80);
+  --color-amber-ink: oklch(0.88 0.1 85);
+  --color-p0: oklch(0.52 0.2 27);
+  --color-p0-ok: oklch(0.5 0.13 150);
+  --color-on-p0: oklch(1 0 0);
+  --color-scrim: oklch(0.05 0.01 270 / 0.65);
+
+  --shadow-border: 0px 0px 0px 1px oklch(1 0 0 / 0.1);
+  --shadow-border-hover: 0px 0px 0px 1px oklch(1 0 0 / 0.18);
+  --shadow-raised: 0px 0px 0px 1px oklch(1 0 0 / 0.14);
 }
 
 @layer base {

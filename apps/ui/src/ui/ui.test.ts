@@ -36,9 +36,10 @@ describe('toneClasses', () => {
     expect(seen.size).toBe(tones.length);
     for (const tone of tones) expect(toneClasses(tone)).toMatch(/bg-.* text-/);
   });
-  it('keeps advisory yellow and P0 red', () => {
-    expect(toneClasses('advisory')).toContain('yellow');
-    expect(toneClasses('p0')).toContain('red');
+  it('keeps advisory and P0 on their own tokens, never a state tone', () => {
+    expect(toneClasses('advisory')).toContain('advisory');
+    expect(toneClasses('p0')).toContain('bg-p0');
+    expect(toneClasses('p0')).not.toMatch(/white|red-/);
   });
 });
 

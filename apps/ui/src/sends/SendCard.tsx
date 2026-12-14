@@ -48,7 +48,7 @@ function Steps({ action }: { action: ActionDto }) {
             className={cx(
               'flex size-5 items-center justify-center rounded-full text-[11px] font-semibold',
               step.state === 'done' && 'bg-success-soft text-success-ink',
-              step.state === 'current' && 'bg-accent text-white',
+              step.state === 'current' && 'bg-accent text-on-accent',
               step.state === 'todo' && 'bg-sunken text-ink-muted',
             )}
           >
