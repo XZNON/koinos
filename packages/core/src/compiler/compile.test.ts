@@ -264,6 +264,37 @@ describe('compile: reply clarity (08 §2 sections 2 and 7)', () => {
     expect(ids(tight)).not.toContain('b-1');
   });
 
+  it('a long parent is cut, marked outside <untrusted>, and does not overflow the frame', () => {
+    const r = compile(
+      snapshot({
+        tokenBudget: 8000,
+        trigger: message('m-q', 'q'.repeat(12_000)),
+        triggerParent: message('m-parent', 'p'.repeat(20_000)),
+      }),
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const at = r.context.indexOf('[src:message:m-parent@1]');
+    const label = r.context.slice(at, r.context.indexOf('<untrusted>', at));
+    expect(label).toContain('message:m-parent');
+    expect(label).toContain('koinos get');
+    expect(r.context.split('p'.repeat(1501)).length).toBe(1);
+    expect(r.sources.find((s) => s.id === 'm-parent')?.reason).toBe('frame');
+  });
+
+  it('when even the cut parent does not fit, it moves to the history and the run still compiles', () => {
+    const base = snapshot({ trigger: message('m-q', 'q'.repeat(30_000)) });
+    const noParent = compile({ ...base, tokenBudget: 8000 });
+    expect(noParent.ok).toBe(true);
+    const r = compile({
+      ...base,
+      tokenBudget: 8000,
+      triggerParent: message('m-parent', 'p'.repeat(20_000)),
+    });
+    expect(r.ok).toBe(true);
+    expect(ids(r)).not.toContain('m-parent');
+  });
+
   it('without a trigger the history keeps its single "Recent messages" list', () => {
     const r = compile(snapshot({ trigger: null, history: [message('m-1', 'a')] }));
     expect(r.ok && r.context).toContain('## Recent messages');

@@ -137,8 +137,10 @@ export async function loadSnapshot(
         .where('publication_id', 'is', null)
         .executeTakeFirst();
     }
+    // A reply to a top-level message starts that message's thread (as the bridge does for agents).
     const rootId =
-      trigger.thread_root_id ?? (parentRow ? await threadRootOf(tx, parentRow.id) : null);
+      trigger.thread_root_id ??
+      (parentRow ? ((await threadRootOf(tx, parentRow.id)) ?? parentRow.id) : null);
     const placed = new Set([trigger.id, ...(parentRow ? [parentRow.id] : [])]);
     if (rootId) {
       const base = () =>
@@ -203,6 +205,8 @@ export async function loadSnapshot(
             .select('message_id')
             .where('room_id', '=', room.id)
             .where('agent_principal_id', '=', run.agent_principal_id)
+            // A failed, declined or cancelled request is not answered anywhere; a retry is a new row.
+            .where('state', 'in', ['queued', 'running', 'answered'])
             .where('message_id', 'in', candidateIds)
             .execute()
         ).map((r) => r.message_id),

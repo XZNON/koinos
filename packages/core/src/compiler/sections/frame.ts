@@ -1,5 +1,8 @@
 import type { Item, Section } from '../types.js';
 
+/** A pinned parent is cut to this many characters (08 §2); the rest is read with `get`. */
+export const PARENT_MAX_CHARS = 1500;
+
 /** Section 2: the run frame: trigger or task, acting-for person, read-only flag, tool grant, usage rules. */
 export const frameSection: Section = {
   name: 'frame',
@@ -45,8 +48,11 @@ export const frameSection: Section = {
         src: { kind: 'message', id: triggerParent.id, revision: 1 },
         readers: triggerParent.readers,
         releaseCoversAudience: triggerParent.releaseCoversAudience ?? false,
-        label: 'The question below replies to this message:',
-        text: `${triggerParent.authorName} wrote: ${triggerParent.body}`,
+        label:
+          triggerParent.body.length > PARENT_MAX_CHARS
+            ? `The question below replies to this message (cut to ${PARENT_MAX_CHARS} characters; read the rest with the koinos get tool, ref "message:${triggerParent.id}"):`
+            : 'The question below replies to this message:',
+        text: `${triggerParent.authorName} wrote: ${triggerParent.body.slice(0, PARENT_MAX_CHARS)}`,
         untrusted: true,
       });
     }

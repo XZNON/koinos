@@ -26,7 +26,7 @@ const message = {
   createdAt: '2026-12-10T00:00:00.000Z',
 } as unknown as MessageDto;
 
-function render(answerTo?: string): string {
+function render(answerTo?: string, answerQuote?: string): string {
   const queryClient = new QueryClient();
   const event = {
     seq: 9,
@@ -56,7 +56,11 @@ function render(answerTo?: string): string {
       createElement(
         QueryClientProvider,
         { client: queryClient },
-        createElement(Item, { message, ...(answerTo ? { answerTo } : {}) }),
+        createElement(Item, {
+          message,
+          ...(answerTo ? { answerTo } : {}),
+          ...(answerQuote ? { answerQuote } : {}),
+        }),
       ),
     ),
   );
@@ -73,5 +77,24 @@ describe('conflict note on agent messages (S12b)', () => {
     // The agent keeps its label, and the answer gets no "Record decision" action.
     expect(html).toContain('Agent');
     expect(html).not.toContain('Record decision');
+  });
+});
+
+describe('answer label with the quoted question (#108)', () => {
+  const REPLY = '44444444-4444-4444-8444-444444444444';
+
+  it('keeps "Answer to <requester>", adds the quote and links both to the question', () => {
+    const html = render('Ana', 'Does it have\nstep-free access?');
+    expect(html).toContain('Answer to Ana');
+    expect(html).toContain('data-testid="answer-quote"');
+    expect(html).toContain('&quot;Does it have step-free access?&quot;');
+    expect(html.split(`href="#message-${REPLY}"`).length).toBe(3);
+    expect(html).toContain('data-testid="answer"');
+  });
+
+  it('cuts a long question in the quote', () => {
+    const html = render('Ana', 'word '.repeat(60));
+    expect(html).toContain('…&quot;');
+    expect(html).not.toContain('word '.repeat(30));
   });
 });

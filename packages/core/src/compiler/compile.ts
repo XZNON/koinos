@@ -10,7 +10,7 @@ import type { CompileResult, CompileSnapshot, Item, ManifestSource, Section } fr
  * truncated: if they exceed the budget the result is `context_overflow`. Unpinned sections drop their
  * oldest items first.
  */
-export function compile(
+function compileOnce(
   snapshot: CompileSnapshot,
   sections: readonly Section[] = SECTIONS,
 ): CompileResult {
@@ -69,4 +69,24 @@ export function compile(
     publicationIds: sources.filter((s) => s.kind === 'publication').map((s) => s.id),
     tokenBudget: snapshot.tokenBudget,
   };
+}
+
+/**
+ * Pinning the parent must never fail a run that would compile without it: when the pinned frame
+ * overflows with the parent in it, the parent moves to the droppable thread list and the budget decides.
+ */
+export function compile(
+  snapshot: CompileSnapshot,
+  sections: readonly Section[] = SECTIONS,
+): CompileResult {
+  const result = compileOnce(snapshot, sections);
+  if (result.ok || !snapshot.triggerParent) return result;
+  return compileOnce(
+    {
+      ...snapshot,
+      triggerParent: null,
+      thread: [...(snapshot.thread ?? []), snapshot.triggerParent],
+    },
+    sections,
+  );
 }

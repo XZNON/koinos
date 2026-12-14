@@ -131,4 +131,95 @@ describe('loadSnapshot: reply clarity (08 §2)', () => {
     const q = await post(f, f.person.actor, 'plain question', { addressed: true });
     expect(await contextOf(q.runId)).not.toContain('hidden-secret');
   });
+
+  it('INV-05 a release message or another room’s message as parent or thread root never enters context or manifest', async () => {
+    for (const name of ['foreign', 'release'] as const) {
+      const f = await roomWithMaster(t.db);
+      const other = await roomWithMaster(t.db, { workspaceId: f.workspaceId });
+      const foreign = await post(other, other.person.actor, 'foreign-secret');
+      const release = await post(f, f.person.actor, 'release-text');
+      await t.db
+        .updateTable('message')
+        .set({ publication_id: crypto.randomUUID() })
+        .where('id', '=', release.id)
+        .execute();
+      const bad = name === 'foreign' ? foreign.id : release.id;
+      const q = await post(f, f.person.actor, `question-${name}`, { addressed: true });
+      await t.db
+        .updateTable('message')
+        .set({ reply_to_id: bad, thread_root_id: bad })
+        .where('id', '=', q.id)
+        .execute();
+      const ctx = await contextOf(q.runId);
+      expect(ctx).not.toContain('foreign-secret');
+      expect(ctx).not.toContain('release-text');
+      const manifest = await t.db
+        .selectFrom('manifest')
+        .select('sources')
+        .where('run_id', '=', q.runId ?? '')
+        .executeTakeFirstOrThrow();
+      expect(JSON.stringify(manifest.sources)).not.toContain(bad);
+    }
+  });
+
+  it('a reply to a top-level message compiles that message’s thread first, even when it is older than the history limit', async () => {
+    const f = await roomWithMaster(t.db);
+    const top = await post(f, f.person.actor, 'top-level-post');
+    await post(f, f.person.actor, 'earlier-agent-answer', {
+      threadRootId: top.id,
+      replyToId: top.id,
+    });
+    for (let i = 0; i < HISTORY_LIMIT + 3; i++) await post(f, f.person.actor, `filler-${i}`);
+    const q = await post(f, f.person.actor, 'follow-up', { addressed: true, replyToId: top.id });
+    const ctx = await contextOf(q.runId);
+    expect(section(ctx, 'Thread of this question')).toContain('earlier-agent-answer');
+    expect(ctx.split('earlier-agent-answer').length).toBe(2);
+  });
+
+  it('marks only queued, running or answered requests as answered separately; a retried failure through its new row', async () => {
+    const f = await roomWithMaster(t.db, { extraMembers: 1 });
+    const q1 = await post(f, f.person.actor, 'first-question', { addressed: true });
+    const ids: Record<string, string> = {};
+    for (const state of ['failed', 'cancelled', 'declined', 'queued', 'answered']) {
+      const m = await post(f, f.extraMembers[0]!.actor, `msg-${state}`, { addressed: true });
+      ids[state] = m.id;
+      await t.db
+        .updateTable('reply_request')
+        .set({ state })
+        .where('message_id', '=', m.id)
+        .execute();
+    }
+    // A failed request that was retried has a second, queued row for the same message.
+    const retried = await post(f, f.extraMembers[0]!.actor, 'msg-retried', { addressed: true });
+    const first = await t.db
+      .updateTable('reply_request')
+      .set({ state: 'failed' })
+      .where('message_id', '=', retried.id)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    await t.db
+      .insertInto('reply_request')
+      .values({
+        workspace_id: first.workspace_id,
+        room_id: first.room_id,
+        message_id: first.message_id,
+        agent_principal_id: first.agent_principal_id,
+        requested_by: first.requested_by,
+        read_only: first.read_only,
+        state: 'queued',
+      })
+      .execute();
+    const ctx = await contextOf(q1.runId);
+    const marked = (id: string): boolean => {
+      const at = ctx.indexOf(`[src:message:${id}@1]`);
+      expect(at).toBeGreaterThan(-1);
+      return ctx.slice(at, ctx.indexOf('<untrusted>', at)).includes('answered separately');
+    };
+    expect(marked(ids.failed ?? '')).toBe(false);
+    expect(marked(ids.cancelled ?? '')).toBe(false);
+    expect(marked(ids.declined ?? '')).toBe(false);
+    expect(marked(ids.queued ?? '')).toBe(true);
+    expect(marked(ids.answered ?? '')).toBe(true);
+    expect(marked(retried.id)).toBe(true);
+  });
 });
