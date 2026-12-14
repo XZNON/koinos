@@ -133,9 +133,11 @@ export function Shell() {
           )}
         </div>
       </header>
-      <RateLimitNote />
-      <AmberBar />
-      <P0Bar />
+      <div inert={drawerOpen} className="contents">
+        <RateLimitNote />
+        <AmberBar />
+        <P0Bar />
+      </div>
       <div className="relative flex min-h-0 flex-1">
         <Nav closed={!desktop && !drawerOpen} onClose={closeMenu} navRef={navRef} />
         {drawerOpen && (

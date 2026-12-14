@@ -52,6 +52,10 @@ export function Nav({
       aria-label="Main"
       inert={closed}
       data-state={closed ? 'closed' : 'open'}
+      // A tap on any link, the current page's own included, closes the drawer.
+      onClick={(event) => {
+        if ((event.target as Element).closest('a')) onClose?.();
+      }}
       className={cx(
         'flex w-56 shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain border-r border-line bg-sidebar p-3 text-sm',
         // Drawer below lg: slides from the left on --ease-drawer (opacity only under reduced motion).

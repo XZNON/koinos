@@ -60,6 +60,19 @@ export function TourProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * A target counts only while it can be seen: not inside an inert subtree (the closed drawer below
+ * `lg`) and with a box that overlaps the viewport. Otherwise the card shows its "not on screen" note.
+ */
+export function visibleTarget(el: Element | null): Element | null {
+  if (!el) return null;
+  if (el.closest('[inert]')) return null;
+  const box = el.getBoundingClientRect();
+  if (box.width === 0 && box.height === 0) return null;
+  const inView = box.right > 0 && box.bottom > 0 && box.left < window.innerWidth;
+  return inView ? el : null;
+}
+
 /** Marks the step's `data-tour` element with `data-tour-active` (CSS outline) while the step shows. */
 function useTourTarget(target: string | undefined): Element | null {
   const [found, setFound] = useState<Element | null>(null);
@@ -70,7 +83,7 @@ function useTourTarget(target: string | undefined): Element | null {
     }
     let marked: Element | null = null;
     const apply = () => {
-      const el = document.querySelector(`[data-tour="${target}"]`);
+      const el = visibleTarget(document.querySelector(`[data-tour="${target}"]`));
       if (el === marked) return;
       marked?.removeAttribute('data-tour-active');
       marked = el;
@@ -82,9 +95,16 @@ function useTourTarget(target: string | undefined): Element | null {
     };
     apply();
     const observer = new MutationObserver(apply);
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['inert', 'data-state'],
+    });
+    window.addEventListener('resize', apply);
     return () => {
       observer.disconnect();
+      window.removeEventListener('resize', apply);
       marked?.removeAttribute('data-tour-active');
       setFound(null);
     };

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router';
 import { useSession } from '../api/queries.js';
 import { WelcomeCard } from '../help/index.js';
 import { HomePanels } from '../home/HomePanels.js';
@@ -12,7 +13,9 @@ import { RoomChat } from './Room.js';
  */
 export function Home() {
   const session = useSession();
-  const [showPanels, setShowPanels] = useState(false);
+  const { hash } = useLocation();
+  // `/home#my-tasks` starts with the panels open below `lg`, where My tasks lives.
+  const [showPanels, setShowPanels] = useState(hash === '#my-tasks');
   if (!session.data) return null;
   return (
     <div className="flex h-full flex-col lg:flex-row">

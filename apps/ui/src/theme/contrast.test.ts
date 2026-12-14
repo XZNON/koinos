@@ -60,6 +60,8 @@ const SURFACES = [
   'panel',
   'panel-head',
   'rail',
+  'control',
+  'control-hover',
 ];
 const PAIRS: [string, string][] = [
   ['on-accent', 'accent'],
@@ -98,6 +100,12 @@ describe.each(Object.entries(themes))('%s theme contrast', (_name, t) => {
   it.each(PAIRS)('%s on %s is at least 4.5:1', (fg, bg) => {
     expect(ratio(get(fg), get(bg))).toBeGreaterThanOrEqual(4.5);
   });
+  it.each(SURFACES.filter((s) => !s.startsWith('control')))(
+    'a secondary button edge is visible on %s',
+    (surface) => {
+      expect(ratio(get('edge'), get(surface))).toBeGreaterThanOrEqual(1.5);
+    },
+  );
   it('neighbouring regions differ and the divider is visible', () => {
     const pairs: [string, string][] = [
       ['header', 'sidebar'],

@@ -1,11 +1,13 @@
 import type { RoomKind } from '@koinos/contracts';
 import type { ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router';
+import { useEffect, useRef } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useRoomDetail, useRoomPresence } from '../api/places.js';
 import { avatarKind } from '../chat/avatar-kind.js';
 import { InfoTip } from '../help/index.js';
 import { attribute } from '../lib/attribution.js';
+import { useIsDesktop } from '../shell/useIsDesktop.js';
 import { Avatar, Badge, tabClass } from '../ui/index.js';
 import { ROOM_PANELS } from './panels/index.js';
 
@@ -61,6 +63,29 @@ export function RoomFrame({ roomId, children }: { roomId: string; children: Reac
   const active = ROOM_PANELS.find((p) => p.id === params.get('panel'));
   const Panel = active?.component;
   const kindBadge = detail.data ? KIND_BADGE[detail.data.kind] : undefined;
+  const navigate = useNavigate();
+  const desktop = useIsDesktop();
+  const covering = !desktop && Boolean(loaded && active && Panel);
+  const backRef = useRef<HTMLAnchorElement>(null);
+  const tabListRef = useRef<HTMLDivElement>(null);
+  const lastPanel = useRef<string | undefined>(undefined);
+  // Below `lg` the panel covers the chat: focus moves in, and back to its tab when it closes.
+  useEffect(() => {
+    if (covering) {
+      backRef.current?.focus();
+      lastPanel.current = active?.id;
+    } else if (lastPanel.current) {
+      const id = lastPanel.current;
+      lastPanel.current = undefined;
+      tabListRef.current?.querySelector<HTMLElement>(`[data-panel="${id}"]`)?.focus();
+    }
+  }, [covering, active?.id]);
+  // The selected tab stays in view in the scrolling tab row (instant, so reduced motion is safe).
+  useEffect(() => {
+    tabListRef.current
+      ?.querySelector<HTMLElement>('[aria-selected="true"]')
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [active?.id, loaded]);
   return (
     <div className="flex h-full flex-col bg-chat">
       {loaded && detail.data && (
@@ -82,6 +107,7 @@ export function RoomFrame({ roomId, children }: { roomId: string; children: Reac
             <PresenceStack roomId={roomId} />
           </div>
           <div
+            ref={tabListRef}
             role="tablist"
             data-tour="room-tabs"
             className="-mx-4 mt-2 flex gap-1 overflow-x-auto overscroll-x-contain px-4 pb-px"
@@ -92,6 +118,7 @@ export function RoomFrame({ roomId, children }: { roomId: string; children: Reac
                 <Link
                   key={p.id}
                   role="tab"
+                  data-panel={p.id}
                   aria-selected={on}
                   to={on ? '?' : `?panel=${p.id}`}
                   className={tabClass(
@@ -108,14 +135,20 @@ export function RoomFrame({ roomId, children }: { roomId: string; children: Reac
         </header>
       )}
       <div className="relative flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1">{children}</div>
+        <div className="min-w-0 flex-1" inert={covering}>
+          {children}
+        </div>
         {loaded && active && Panel && (
           <aside
             aria-label={active.title}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && covering) void navigate('?');
+            }}
             className="flex flex-col overflow-hidden border-line bg-panel max-lg:absolute max-lg:inset-0 max-lg:z-10 lg:w-96 lg:shrink-0 lg:border-l"
           >
             <div className="flex items-center gap-2 border-b border-line bg-panel-head px-4 py-1.5 text-sm font-semibold text-ink-strong">
               <Link
+                ref={backRef}
                 to="?"
                 aria-label="Back to chat"
                 className="-ml-2 inline-flex size-8 items-center justify-center rounded-control text-ink hover:bg-sunken hover:text-ink-strong lg:hidden"
