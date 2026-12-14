@@ -56,9 +56,12 @@ export function Nav({
         'flex w-56 shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain border-r border-line bg-sidebar p-3 text-sm',
         // Drawer below lg: slides from the left on --ease-drawer (opacity only under reduced motion).
         'max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-40 max-lg:w-72 max-lg:max-w-[85vw] max-lg:shadow-raised',
-        'max-lg:transition-[opacity,visibility] max-lg:duration-200 max-lg:ease-out',
-        'motion-safe:max-lg:transition-[translate,opacity,visibility] motion-safe:max-lg:duration-300 motion-safe:max-lg:ease-drawer',
-        closed && 'max-lg:invisible max-lg:-translate-x-full max-lg:opacity-0',
+        'max-lg:duration-200 max-lg:ease-out motion-safe:max-lg:duration-300 motion-safe:max-lg:ease-drawer',
+        // Opening shows at once (visibility is left out of the transition so focus can move in);
+        // closing keeps it visible until the slide ends.
+        closed
+          ? 'max-lg:invisible max-lg:-translate-x-full max-lg:opacity-0 max-lg:transition-[opacity,visibility] motion-safe:max-lg:transition-[translate,opacity,visibility]'
+          : 'max-lg:transition-[opacity] motion-safe:max-lg:transition-[translate,opacity]',
       )}
     >
       <div className="mb-2 flex items-center justify-between lg:hidden">

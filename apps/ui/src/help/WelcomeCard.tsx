@@ -34,7 +34,7 @@ export function WelcomeCard() {
         <p className="mt-1 text-sm text-ink">
           Koinos is a workspace where people and agents work together in shared rooms.
         </p>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink">
+        <ul className="mt-2 hidden list-disc space-y-1 pl-5 text-sm text-ink md:block">
           <li>This Home is your own private room with your personal agent.</li>
           <li>Houses hold rooms. In a room, address an agent with @ to get an answer.</li>
           <li>Nothing goes to Jira until a publisher approves the exact draft.</li>

@@ -77,6 +77,8 @@
   --color-p0: oklch(0.505 0.213 27);
   --color-p0-ok: oklch(0.49 0.14 150);
   --color-on-p0: oklch(1 0 0);
+  /* Behind the mobile drawer. */
+  --color-scrim: oklch(0.15 0.02 270 / 0.45);
 
   /* Concentric radii: outer = inner + padding (control 8, card 12, container 16). */
   --radius-control: 8px;
@@ -158,6 +160,7 @@
   --color-p0: oklch(0.52 0.2 27);
   --color-p0-ok: oklch(0.5 0.13 150);
   --color-on-p0: oklch(1 0 0);
+  --color-scrim: oklch(0.05 0.01 270 / 0.65);
 
   --shadow-border: 0px 0px 0px 1px oklch(1 0 0 / 0.1);
   --shadow-border-hover: 0px 0px 0px 1px oklch(1 0 0 / 0.18);

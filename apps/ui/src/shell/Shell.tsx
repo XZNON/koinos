@@ -143,7 +143,7 @@ export function Shell() {
             aria-hidden
             data-testid="nav-backdrop"
             onClick={closeMenu}
-            className="fixed inset-0 z-30 bg-ink-strong/40 lg:hidden"
+            className="fixed inset-0 z-30 bg-scrim lg:hidden"
           />
         )}
         <main
