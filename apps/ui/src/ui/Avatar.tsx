@@ -1,4 +1,3 @@
-import { Sparkles } from 'lucide-react';
 import { cx } from './cx.js';
 import { identityStyle, useIdentity } from '../identity/context.js';
 import { initials } from './initials.js';
@@ -66,7 +65,9 @@ export function Avatar({
       )}
       {kind === 'agent' && (
         <span className="absolute -right-1 -bottom-1 flex size-3.5 items-center justify-center rounded-full bg-accent text-on-accent ring-2 ring-surface">
-          <Sparkles size={8} strokeWidth={2} absoluteStrokeWidth />
+          <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+            <path d="M12 1.5 14.6 9.4 22.5 12 14.6 14.6 12 22.5 9.4 14.6 1.5 12 9.4 9.4Z" />
+          </svg>
         </span>
       )}
     </span>

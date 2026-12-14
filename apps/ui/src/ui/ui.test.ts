@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { VARIANTS, buttonBase } from './Button.js';
 import { cx } from './cx.js';
 import { describedBy } from './describedBy.js';
 import { fieldClass } from './fieldClass.js';
@@ -51,6 +52,15 @@ describe('class helpers', () => {
     expect(tabClass(true)).toContain('border-accent');
     expect(tabClass(false)).not.toContain('border-accent');
     expect(tabClass(true)).not.toMatch(/transition|animate/);
+  });
+  it('a secondary button never carries both border-edge and border-transparent', () => {
+    const secondary = buttonBase('secondary', false);
+    expect(secondary).toContain('border-edge');
+    expect(secondary).not.toContain('border-transparent');
+    for (const v of ['primary', 'ghost', 'danger'] as const) {
+      expect(VARIANTS[v]).toContain('border-transparent');
+      expect(buttonBase(v, false)).not.toContain('border-edge');
+    }
   });
   it('fields keep a visible border', () => {
     expect(fieldClass()).toContain('border-field-line');
