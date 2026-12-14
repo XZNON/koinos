@@ -70,6 +70,8 @@ export interface ChatPost {
   aboutRoomId?: string;
   /** Answers a thread (the `request_input` question): the reply posts with this root only (R3). */
   threadRootId?: string;
+  /** The composer queue owns its key: one per queued message, kept across retries (INV-24). */
+  commandKey?: string;
 }
 
 /** Posts one message with its addressed agents. The `commandKey` is reused while the same post is retried (INV-24). Not optimistic. */
@@ -78,9 +80,9 @@ export function usePostChatMessage(roomId: string) {
   const queryClient = useQueryClient();
   const keys = useRef(createCommandKeys());
   return useMutation({
-    mutationFn: (post: ChatPost) =>
+    mutationFn: ({ commandKey, ...post }: ChatPost) =>
       client.postMessage(roomId, {
-        commandKey: keys.current.keyFor(JSON.stringify(post)),
+        commandKey: commandKey ?? keys.current.keyFor(JSON.stringify(post)),
         ...post,
       }),
     onSuccess: (result) => {
