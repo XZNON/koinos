@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import {
   accountLink,
   commandKey,
@@ -292,6 +292,39 @@ test('3c a room with more messages than fit opens on the newest one', async () =
   } finally {
     await page.setViewportSize({ width: 1280, height: 720 });
   }
+});
+
+test('3d composer queue: text typed while a message is sending is kept; both post once, in order', async () => {
+  await go(`/rooms/${frontend}`);
+  const slow = async (route: Route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    return route.fallback();
+  };
+  const messagePost = /\/rooms\/[^/]+\/messages$/;
+  await page.route(messagePost, slow);
+  try {
+    const box = page.getByRole('textbox', { name: 'Message', exact: true });
+    await box.fill('queue first');
+    await box.press('Enter');
+    await expect(box).toHaveValue('');
+    await expect(page.getByText('Sending…', { exact: true })).toBeVisible();
+    await box.fill('queue second');
+    await box.press('Enter');
+    await expect(box).toHaveValue('');
+    await box.pressSequentially('typed meanwhile');
+    await expect(page.getByTestId('message').filter({ hasText: 'queue second' })).toHaveCount(1);
+    await expect(box).toHaveValue('typed meanwhile');
+  } finally {
+    await page.unroute(messagePost, slow);
+  }
+  const texts = await page.getByTestId('message').allTextContents();
+  const at = (needle: string) => texts.findIndex((t) => t.includes(needle));
+  expect(at('queue first')).toBeGreaterThanOrEqual(0);
+  expect(at('queue first')).toBeLessThan(at('queue second'));
+  expect(texts.filter((t) => t.includes('queue first'))).toHaveLength(1);
+  expect(texts.filter((t) => t.includes('queue second'))).toHaveLength(1);
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('');
 });
 
 test('4 ask: the Frontend master asks Backend, Ben releases, Frontend sees it; Why? names the unreadable request', async () => {
