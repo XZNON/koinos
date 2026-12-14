@@ -20,7 +20,7 @@ const OWN: Record<AvatarKind, string> = {
  * Initials in a tile. Decorative (`aria-hidden`): the author's name and label (`Agent`, `External`,
  * `Simulated`) are text next to it (10 §3). People are round, agents and the system are rounded
  * squares; an agent also carries a sparkle mark. `id` (the principal id) picks the colour from the
- * room's resolved slots; people are solid saturated, agents carry a pattern with the initials on a plate, the system stays grey.
+ * room's resolved slots; people are solid saturated, agents carry a pattern with the initials directly on it, the system stays grey.
  */
 export function Avatar({
   name,
