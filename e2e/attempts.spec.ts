@@ -80,7 +80,7 @@ test('attempts: stop is confirmed and never restarts by itself; a directed resta
   const houseName = `Attempts House ${run}`;
   const roomName = `Attempts Room ${run}`;
   const agentName = `QA Agent ${run}`;
-  const title = `Verify login [fake:hang] ${run}`;
+  const title = `Verify login ${run}`;
 
   await page.goto(inviteUrl);
   await page.getByLabel('Display name').fill(`Admin ${run}`);
@@ -194,7 +194,7 @@ test('recovery: kill, automatic restart, escalation, master directed restart; th
   test.setTimeout(360_000);
   const roomName = `Recovery Room ${run}`;
   const agentName = `QA Agent R ${run}`;
-  const title = `Verify cart [fake:hang] ${run}`;
+  const title = `Verify cart ${run}`;
 
   await page.goto(inviteUrl2);
   await page.getByLabel('Display name').fill(`Admin R ${run}`);

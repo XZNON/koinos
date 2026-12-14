@@ -4,6 +4,7 @@ import type { ProvenanceSourceDto } from '@koinos/contracts';
 export function sourceLine(s: ProvenanceSourceDto): string {
   if (s.kind === 'publication')
     return `released answer from ${s.sourceRoomName ?? 'another room'} · ${s.reason}`;
+  if (s.kind === 'task') return `task · ${s.title ?? 'untitled'} · ${s.reason}`;
   return `${s.kind.replace('_', ' ')} · revision ${s.revision} · ${s.reason}`;
 }
 

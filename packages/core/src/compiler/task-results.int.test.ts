@@ -126,20 +126,6 @@ describe('reply run: tasks in this room', () => {
     }
   });
 
-  it('INV-05 a task whose output room a member of the audience cannot read is not compiled', async () => {
-    const f = await roomWithMaster(t.db, { extraMembers: 1 });
-    const priv = await roomWithMaster(t.db, {
-      workspaceId: f.workspaceId,
-      name: 'Backend',
-      private: true,
-    });
-    // Output room = this room, so readers are this room's: it is compiled. A task in the private room is not.
-    const secret = await insertTask(priv, { title: 'Private plan' });
-    const r = await replyRun(f);
-    expect(taskSources(r)).not.toContain(secret);
-    expect(r.context).not.toContain('Private plan');
-  });
-
   it('keeps only the 10 most recently changed tasks', async () => {
     const f = await roomWithMaster(t.db);
     const ids: string[] = [];
@@ -157,17 +143,18 @@ describe('reply run: tasks in this room', () => {
 
   it('a long result is cut in the context and readable in full through get task:<id>', async () => {
     const f = await roomWithMaster(t.db);
-    const long = 'L'.repeat(CONTEXT_PAGE_CHARS + 500);
+    const long = 'Z'.repeat(CONTEXT_PAGE_CHARS + 500);
     const id = await insertTask(f, { title: 'Long one', result: { summary: long } });
     const r = await replyRun(f);
     expect(r.context).toContain(`ref "task:${id}"`);
-    expect(r.context.split('L'.repeat(700)).length).toBe(1);
+    expect(r.context.split('Z'.repeat(700)).length).toBe(1);
     const first = await bridgeGet(t.db, r.auth, { ref: `task:${id}` });
     expect(first.kind).toBe('task');
     expect(first.markdown).toContain('Brief of Long one');
     expect(first.next_after).toBe(1);
     const second = await bridgeGet(t.db, r.auth, { ref: `task:${id}`, after: 1 });
-    expect(first.markdown + second.markdown).toContain('L'.repeat(CONTEXT_PAGE_CHARS - 500));
+    const zs = (first.markdown + second.markdown).match(/Z/g)?.length ?? 0;
+    expect(zs).toBe(CONTEXT_PAGE_CHARS + 500);
     expect(second.next_after).toBeUndefined();
   });
 
@@ -226,6 +213,18 @@ describe('attempt run: parent, dependencies and children', () => {
       result: { summary: 'child finished with 42' },
     });
     const ask = await insertTask(r, { kind: 'ask', title: 'Ask child', parent: parentId });
+    // INV-05: a child whose output room is private and unreadable to the audience.
+    const priv = await roomWithMaster(t.db, {
+      workspaceId: r.workspaceId,
+      name: 'Backend',
+      private: true,
+    });
+    const secret = await insertTask(r, {
+      title: 'Secret child plan',
+      parent: parentId,
+      outputRoomId: priv.roomId,
+      result: { summary: 'secret result 7' },
+    });
     const run = await t.db
       .selectFrom('run')
       .select('id')
@@ -245,11 +244,17 @@ describe('attempt run: parent, dependencies and children', () => {
     const sources = manifest.sources as unknown as { kind: string; id: string }[];
     expect(sources.some((s) => s.kind === 'task' && s.id === childId)).toBe(true);
     expect(sources.some((s) => s.id === ask)).toBe(false);
+    expect(sources.some((s) => s.id === secret)).toBe(false);
+    expect(claimed.context).not.toContain('Secret child plan');
+    expect(claimed.context).not.toContain('secret result 7');
     const auth = await authenticateRunToken(t.db, claimed.token);
     if (!auth) throw new Error('auth');
     expect((await bridgeGet(t.db, auth, { ref: `task:${childId}` })).markdown).toContain(
       'child finished with 42',
     );
+    await expect(bridgeGet(t.db, auth, { ref: `task:${secret}` })).rejects.toMatchObject({
+      code: 'not_found',
+    });
     await expect(bridgeGet(t.db, auth, { ref: `task:${ask}` })).rejects.toMatchObject({
       code: 'not_found',
     });

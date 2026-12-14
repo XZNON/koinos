@@ -92,12 +92,14 @@ export type ReplyRequestActionBody = z.infer<typeof ReplyRequestActionBody>;
 
 /** One manifest source a viewer may read (`GET /messages/:id/provenance`). `reason` is the compiler section. */
 export const ProvenanceSourceDto = z.object({
-  kind: z.enum(['agent_definition', 'message', 'decision_revision', 'publication']),
+  kind: z.enum(['agent_definition', 'message', 'decision_revision', 'publication', 'task']),
   id: Uuid,
   revision: z.number().int().nonnegative(),
   reason: z.string(),
   /** A `publication` source: the room it was released from; null for every other kind. */
   sourceRoomName: z.string().nullable().default(null),
+  /** A `task` source: its title; null for every other kind. */
+  title: z.string().nullable().default(null),
 });
 export type ProvenanceSourceDto = z.infer<typeof ProvenanceSourceDto>;
 

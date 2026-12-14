@@ -117,6 +117,62 @@ describe('getProvenance', () => {
     expect(p.sources.map((s) => s.id)).toContain(m.id);
   });
 
+  it('a readable task is named; an unreadable one only adds to hiddenCount (INV-04)', async () => {
+    const { f, replyId } = await answered();
+    const hidden = await roomWithMaster(t.db, { workspaceId: f.workspaceId, private: true });
+    const mk = async (roomId: string, ownerId: string, title: string) =>
+      (
+        await t.db
+          .insertInto('task')
+          .values({
+            workspace_id: f.workspaceId,
+            room_id: roomId,
+            requested_in_room_id: roomId,
+            output_room_id: roomId,
+            kind: 'work',
+            title,
+            brief: 'b',
+            expected_result: 'e',
+            created_by: ownerId,
+            owner_principal_id: ownerId,
+          } as never)
+          .returning('id')
+          .executeTakeFirstOrThrow()
+      ).id;
+    const open = await mk(f.roomId, f.person.principalId, 'Visible plan');
+    const secret = await mk(hidden.roomId, hidden.person.principalId, 'Secret plan');
+    const run = await t.db
+      .selectFrom('message')
+      .select('run_id')
+      .where('id', '=', replyId)
+      .executeTakeFirstOrThrow();
+    const manifest = await t.db
+      .selectFrom('manifest')
+      .select('sources')
+      .where('run_id', '=', run.run_id ?? '')
+      .executeTakeFirstOrThrow();
+    await t.db
+      .updateTable('manifest')
+      .set({
+        sources: JSON.stringify([
+          ...(manifest.sources as unknown as object[]),
+          { kind: 'task', id: open, revision: 1, reason: 'room-tasks' },
+          { kind: 'task', id: secret, revision: 1, reason: 'room-tasks' },
+        ]),
+      })
+      .where('run_id', '=', run.run_id ?? '')
+      .execute();
+    const p = await getProvenance(t.db, f.person.actor, replyId);
+    expect(p.hiddenCount).toBe(1);
+    expect(p.sources.find((s) => s.id === open)).toMatchObject({
+      kind: 'task',
+      title: 'Visible plan',
+      reason: 'room-tasks',
+    });
+    expect(JSON.stringify(p)).not.toContain('Secret plan');
+    expect(p.sources.map((s) => s.id)).not.toContain(secret);
+  });
+
   it('INV-02 workspace B’s message ID requested from workspace A → not_found', async () => {
     const { replyId } = await answered();
     const other = await memberWithHome(t.db);

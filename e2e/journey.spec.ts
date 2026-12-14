@@ -187,7 +187,12 @@ const newTask = async (
 
 test('2 tasks: CKO-1 on a task, an unsuitable agent leaves it queued for the lead, then the same task is assigned to the Frontend agent', async () => {
   // The QA agent accepts only verify tasks, so a work task assigned to it is unsuitable (V1-22).
-  const workTask = await newTask(`Wire the form ${run} [fake:j-work]`, 'work', 'QA agent (Agent)');
+  const workTask = await newTask(
+    `Wire the form ${run}`,
+    'work',
+    'QA agent (Agent)',
+    'Do the task [fake:j-work]',
+  );
   expect(workTask).not.toBe('');
   await expect(page.getByTestId('queued-for')).toContainText('Queued for');
   await page.getByLabel('Jira issue key').fill('CKO-1');
