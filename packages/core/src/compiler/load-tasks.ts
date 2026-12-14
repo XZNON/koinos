@@ -82,7 +82,7 @@ export async function loadRoomTasks(
     .orderBy('t.id', 'desc')
     .limit(ROOM_TASKS_LIMIT)
     .execute();
-  return summarize(tx, rows as Row[], false);
+  return summarize(tx, rows, false);
 }
 
 /** Parent, dependencies and children of an attempt run's task; none for an `ask` task. */
@@ -107,9 +107,9 @@ export async function loadRelatedTasks(
     .orderBy('t.updated_at', 'desc')
     .limit(RELATED_MAX)
     .execute();
-  const parent = (await summarize(tx, parentRows as Row[], true))[0];
-  const dependencies = await summarize(tx, depRows as Row[], false);
-  const children = await summarize(tx, childRows as Row[], false);
+  const parent = (await summarize(tx, parentRows, true))[0];
+  const dependencies = await summarize(tx, depRows, false);
+  const children = await summarize(tx, childRows, false);
   if (!parent && dependencies.length === 0 && children.length === 0) return undefined;
   return { ...(parent ? { parent } : {}), dependencies, children };
 }

@@ -93,7 +93,8 @@ export function compile(
     if (result.ok) return result;
   }
   if (next.related) {
-    const { related: _dropped, ...rest } = next;
+    const rest = { ...next };
+    delete rest.related;
     result = compileOnce(rest, sections);
   }
   return result;
