@@ -23,11 +23,15 @@ export function usePersonas() {
  * Acting as a persona (10 §7). Standalone re-points the cookie session with `POST /demo/act-as`;
  * Forge keeps the persona in memory and sends the header. Either way every query is refetched.
  */
+/** Queued sends wait while this mutation is pending: the cached session may name the old actor. */
+export const ACT_AS_KEY = ['demo', 'act-as'] as const;
+
 export function useActAs() {
   const client = useApiClient();
   const store = useContext(PersonaStoreContext);
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: ACT_AS_KEY,
     mutationFn: async (principalId: string | null) => {
       if (store) {
         store.set(principalId);

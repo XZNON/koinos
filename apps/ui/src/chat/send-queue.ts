@@ -52,9 +52,9 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
   }
 }
 
-/** The message to start now, or null while one is sending, after a failure, or when nothing waits. */
-export function nextToSend(state: QueueState): QueuedMessage | null {
-  return state.phase === 'idle' ? (state.messages[0] ?? null) : null;
+/** The message to start now, or null while one is sending, after a failure, when nothing waits, or while `paused` (a persona switch is running). */
+export function nextToSend(state: QueueState, paused = false): QueuedMessage | null {
+  return state.phase === 'idle' && !paused ? (state.messages[0] ?? null) : null;
 }
 
 /** The key for a new send: a message taken back to the box and sent unchanged keeps its key (INV-24). */

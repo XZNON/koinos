@@ -3,8 +3,9 @@ import { ArrowUp, Info, Lock } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { v7 } from 'uuid';
 import type { FormEvent, KeyboardEvent } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 import { usePostChatMessage } from '../api/chat-queries.js';
+import { ACT_AS_KEY } from '../api/demo.js';
 import { sessionKey } from '../api/queries.js';
 import { useHome, useRoomDetail } from '../api/places.js';
 import {
@@ -46,6 +47,7 @@ export function Composer({ roomId, actorId }: { roomId: string; actorId: string 
   const queueRef = useRef(queue);
   queueRef.current = queue;
   const queryClient = useQueryClient();
+  const switching = useIsMutating({ mutationKey: ACT_AS_KEY }) > 0;
   const detail = useRoomDetail(roomId);
   const home = useHome();
 
@@ -89,7 +91,7 @@ export function Composer({ roomId, actorId }: { roomId: string; actorId: string 
   // The head of the queue posts when nothing is in flight; one at a time, in order (10 §3).
   const mutateAsync = post.mutateAsync;
   useEffect(() => {
-    const next = nextToSend(queue);
+    const next = nextToSend(queue, switching);
     if (!next || sentKey.current === next.commandKey) return;
     sentKey.current = next.commandKey;
     dispatch({ type: 'started', commandKey: next.commandKey });
@@ -103,7 +105,7 @@ export function Composer({ roomId, actorId }: { roomId: string; actorId: string 
         return false;
       },
     );
-  }, [queue, mutateAsync]);
+  }, [queue, mutateAsync, switching]);
 
   // Leaving the room: what is still queued posts in order after the one in flight, as the person who
   // wrote it only. The timer is cancelled when StrictMode's simulated unmount remounts at once.
@@ -120,6 +122,7 @@ export function Composer({ roomId, actorId }: { roomId: string; actorId: string 
           waiting: sending ? messages.slice(1) : messages,
           post: (m) => mutateAsync(m),
           sameActor: () =>
+            queryClient.isMutating({ mutationKey: ACT_AS_KEY }) === 0 &&
             queryClient.getQueryData<{ actor: { id: string } }>(sessionKey)?.actor.id === actorId,
         });
       }, 0);

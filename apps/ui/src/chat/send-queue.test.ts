@@ -98,6 +98,14 @@ describe('send queue', () => {
   });
 });
 
+describe('persona switch gate', () => {
+  it('starts nothing while paused and carries on when the switch ends, same message and key', () => {
+    const s = queueReducer(emptyQueue, { type: 'enqueue', message: msg('a') });
+    expect(nextToSend(s, true)).toBeNull();
+    expect(nextToSend(s, false)).toEqual(msg('a'));
+  });
+});
+
 describe('keyForSend', () => {
   const taken: QueuedMessage = {
     commandKey: 'old',
