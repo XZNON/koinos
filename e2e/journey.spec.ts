@@ -256,7 +256,7 @@ test('3b composer keys: Enter posts exactly once, Shift+Enter adds a line and do
   await box.fill(first);
   await box.press('Shift+Enter');
   await expect(box).toHaveValue(`${first}\n`);
-  await expect(page.getByText(first, { exact: false })).toHaveCount(0);
+  await expect(page.getByTestId('message').filter({ hasText: first })).toHaveCount(0);
   await box.pressSequentially('line two');
   await box.press('Enter');
   const posted = page.getByTestId('message').filter({ hasText: 'enter-key line one' });
