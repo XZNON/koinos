@@ -1,3 +1,5 @@
+import { ApiError } from '../api/client.js';
+
 /** One message taken out of the composer. Its `commandKey` belongs to it for its whole life, retries included (INV-24). */
 export interface QueuedMessage {
   commandKey: string;
@@ -53,4 +55,24 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
 /** The message to start now, or null while one is sending, after a failure, or when nothing waits. */
 export function nextToSend(state: QueueState): QueuedMessage | null {
   return state.phase === 'idle' ? (state.messages[0] ?? null) : null;
+}
+
+/** The key for a new send: a message taken back to the box and sent unchanged keeps its key (INV-24). */
+export function keyForSend(
+  takenBack: QueuedMessage | null,
+  next: Omit<QueuedMessage, 'commandKey'>,
+  generate: () => string,
+): string {
+  const same =
+    takenBack !== null &&
+    takenBack.body === next.body &&
+    takenBack.aboutRoomId === next.aboutRoomId &&
+    takenBack.addressedIds.length === next.addressedIds.length &&
+    takenBack.addressedIds.every((id, i) => id === next.addressedIds[i]);
+  return same ? takenBack.commandKey : generate();
+}
+
+/** What the person reads when a send fails: the server's words for API errors, else a connection hint. */
+export function describeSendError(error: unknown): string {
+  return error instanceof ApiError ? error.message : 'Not sent. Check your connection.';
 }

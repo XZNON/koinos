@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { emptyQueue, queueReducer, nextToSend, type QueuedMessage } from './send-queue.js';
+import { ApiError } from '../api/client.js';
+import {
+  describeSendError,
+  emptyQueue,
+  keyForSend,
+  nextToSend,
+  queueReducer,
+  type QueuedMessage,
+} from './send-queue.js';
 
 const msg = (key: string, body = key): QueuedMessage => ({
   commandKey: key,
@@ -87,5 +95,39 @@ describe('send queue', () => {
     const m: QueuedMessage = { ...msg('a'), aboutRoomId: 'r1', addressedIds: ['x'] };
     const s = queueReducer(emptyQueue, { type: 'enqueue', message: m });
     expect(nextToSend(s)).toEqual(m);
+  });
+});
+
+describe('keyForSend', () => {
+  const taken: QueuedMessage = {
+    commandKey: 'old',
+    body: 'hi',
+    addressedIds: ['a'],
+    aboutRoomId: 'r',
+  };
+  const gen = () => 'new';
+  it('reuses the key when a message taken back is sent unchanged', () => {
+    expect(keyForSend(taken, { body: 'hi', addressedIds: ['a'], aboutRoomId: 'r' }, gen)).toBe(
+      'old',
+    );
+  });
+  it('mints a new key when anything changed or nothing was taken back', () => {
+    expect(keyForSend(taken, { body: 'hi!', addressedIds: ['a'], aboutRoomId: 'r' }, gen)).toBe(
+      'new',
+    );
+    expect(keyForSend(taken, { body: 'hi', addressedIds: [], aboutRoomId: 'r' }, gen)).toBe('new');
+    expect(keyForSend(taken, { body: 'hi', addressedIds: ['a'] }, gen)).toBe('new');
+    expect(keyForSend(null, { body: 'hi', addressedIds: ['a'], aboutRoomId: 'r' }, gen)).toBe(
+      'new',
+    );
+  });
+});
+
+describe('describeSendError', () => {
+  it('keeps the server message for API errors and hints at the connection otherwise', () => {
+    expect(describeSendError(new ApiError('forbidden', 'No access.', 403))).toBe('No access.');
+    expect(describeSendError(new TypeError('Failed to fetch'))).toBe(
+      'Not sent. Check your connection.',
+    );
   });
 });

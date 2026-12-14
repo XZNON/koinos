@@ -2,7 +2,7 @@ import { Lock, TriangleAlert, WifiOff } from 'lucide-react';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useRoomDetail } from '../api/places.js';
-import { useRoomChat } from '../api/queries.js';
+import { useRoomChat, useSession } from '../api/queries.js';
 import { ControlBar } from '../control/ControlBar.js';
 import { Composer } from '../chat/Composer.js';
 import { MessageList } from '../chat/MessageList.js';
@@ -16,6 +16,8 @@ import { NotFound } from './NotFound.js';
  */
 export function RoomChat({ roomId, showTitle = true }: { roomId: string; showTitle?: boolean }) {
   const chat = useRoomChat(roomId);
+  // Queued messages belong to the person who wrote them: a persona switch remounts the composer.
+  const actorId = useSession().data?.actor.id ?? '';
   const detail = useRoomDetail(roomId);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
 
@@ -77,7 +79,7 @@ export function RoomChat({ roomId, showTitle = true }: { roomId: string; showTit
       <div ref={setScroller} className="flex-1 overflow-y-auto overscroll-contain">
         <MessageList messages={chat.messages} roomId={roomId} scroller={scroller} />
       </div>
-      <Composer roomId={roomId} />
+      <Composer key={actorId} roomId={roomId} actorId={actorId} />
     </section>
   );
 }
