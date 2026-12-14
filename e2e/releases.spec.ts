@@ -160,6 +160,7 @@ test('releases: pending answer invisible, owner releases, label, clearance, sour
 
   // 6. A draft citing the answer: the send is held until the source's disclosure owner clears it.
   await page.goto(`/rooms/${frontend}?panel=drafts`);
+  await page.getByRole('button', { name: 'New draft' }).click();
   await page.getByLabel('Draft title').fill('Retry note');
   await page.getByLabel('Draft text').fill('Retries are limited.');
   await page.getByRole('button', { name: 'Create draft' }).click();

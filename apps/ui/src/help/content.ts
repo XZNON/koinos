@@ -40,6 +40,7 @@ export const topics: readonly Topic[] = [
     title: 'What Koinos is',
     summary: 'People and agents working together in shared rooms.',
     body: [
+      'In short: Koinos is a shared workspace where people and AI agents work together in rooms, and nothing is sent to Jira until a person approves it.',
       'Koinos is a multiplayer workspace where people and agents work together in shared rooms. A room is the session: its history, tasks, drafts and control all live there.',
       'Work moves along one path. A House holds rooms; in a room you chat with people and agents; delegated work becomes tasks; an agent or a person writes a draft; a publisher approves the exact draft; and the approved draft is sent to Jira.',
       'Koinos works without any connector. Jira is the first connector, and a Jira issue can be linked to a task.',
@@ -52,6 +53,7 @@ export const topics: readonly Topic[] = [
     title: 'House',
     summary: 'A project or group with members, rooms, decisions and an agent roster.',
     body: [
+      'In short: A House is a project or a group of people, with its rooms, shared decisions and agents under one roof.',
       'A House is a project or group: members with grants, rooms, shared decisions and an agent roster.',
       'A full grant covers every non-private room of the House, including rooms created later. An explicit grant covers only the rooms the person is named in.',
       'Your Home is different: it is your own private room with your personal agent, and nothing flows into or out of it without you.',
@@ -63,6 +65,7 @@ export const topics: readonly Topic[] = [
     title: 'Rooms, workrooms and private rooms',
     summary: 'A multiplayer conversation; the room is the session.',
     body: [
+      'In short: A room is a shared conversation where people and agents work on something together, and the tabs beside it hold its tasks, drafts and decisions.',
       'A room is a multiplayer conversation with a room master, an agent that coordinates it. Its panel tabs are tasks, drafts, decisions, releases, members and audit.',
       'A workroom is a room created for one large task with selected participants. A private room is open only to named members and selected agents, and a full grant never covers it.',
       "Each member has an access mode: direct (read and participate) or ask only (may ask the room's agent and reads only releases). Room roles set per-room authority: publisher, editor, backup reviewer, disclosure owner, decision authority and override stale.",
@@ -75,10 +78,24 @@ export const topics: readonly Topic[] = [
     title: 'Agents and @mentions',
     summary: 'Address up to 3 agents per message; unaddressed messages activate none.',
     body: [
+      'In short: An agent is an AI helper in a room; it answers only when you address it, with an @mention, a reply or the agent picker.',
       'You address an agent with an @mention, by replying to its message or by selecting it in the composer, up to 3 agents per message. A message that addresses nobody activates no agent in a shared room.',
       'Each addressed agent gets its own reply request, answered in arrival order. The answer attaches to the message that asked, with "Answer to <requester>".',
       'The room master coordinates the room. People can add Worker and Reviewer agents with a name and a duty; a helper is an agent made for one task and shown as "<name> · helper by <creator>".',
       'Why? on an agent message lists the sources the agent used that you may see, and "N sources not shown" for the rest.',
+    ],
+  },
+  {
+    slug: 'agent-roles',
+    group: 'ideas',
+    title: 'Agent roles, helpers and tools',
+    summary:
+      'Agents people create from a Worker or Reviewer template, and helpers made for one task.',
+    body: [
+      'In short: an agent role is an AI helper you set up with a name and a job, and a helper is a temporary one that exists only for a single task.',
+      'People create an agent role from the Worker or Reviewer template: a name, what it is for (its duty), the tools it may use, the kinds of task it accepts, a model route and an optional team. The room lead adds agents to a room, and a House admin adds agents to a House and to its rooms. The tools and task kinds can only be narrowed from the template, never widened. The duty is shown exactly as its creator wrote it. Saving an edit makes a new version; runs that already started keep the old one. Retiring an agent removes it from every room.',
+      'A tool is something an agent may do, such as read, reply, save a draft, delegate a task or report a result. The Advanced section of the agent form lists each tool with a plain name and its identifier. The model route names which configured model answers for the agent; people choose among the routes the install offers. A team is optional: a task that names a team goes only to agents with that team or no team.',
+      'A helper is made together with a delegated task: the person or agent creating the task gives only a name and what the helper should do, and Koinos sets everything else. It joins the task room only while the task is open, then is retired, and is shown as "<name> · helper by <creator>". A helper adds no authority: its tools come from the agent that made it and from the template, never more. It can only be assigned its own task, and messages cannot address it. To create one, choose "New helper…" in the assignee list of a new task; it is not offered in a Home.',
     ],
   },
   {
@@ -87,6 +104,7 @@ export const topics: readonly Topic[] = [
     title: 'Reply chips',
     summary: 'The status of each agent you asked.',
     body: [
+      'In short: A small status label under your message shows what each agent you asked is doing.',
       'A chip under your message shows where each addressed agent stands: Queued (with its position), Answering…, Answered (links to the answer), Declined, Failed or Cancelled.',
       'Paused chips say why: "Agent unavailable, retrying", "Paused · daily limit · resumes tomorrow" or "Paused: model access off". You can cancel your own request while it is queued, and a failed one offers Retry.',
       'Independent questions keep their own chips; one waiting does not hold the others.',
@@ -98,6 +116,7 @@ export const topics: readonly Topic[] = [
     title: 'Tasks and attempts',
     summary: 'Delegated work with one owner, one assignee and numbered attempts.',
     body: [
+      'In short: A task is one piece of work given to one person or agent, with a named owner, an expected result and a record of every try.',
       'A task is the unit of delegated work: one accountable owner, one assignee doing it and one live attempt at a time. Kinds are work, verify and ask. A task can link a Jira issue. In Jira the task shows the current summary and status of the linked issue; in the standalone app it shows the issue key and Open in Jira only.',
       'Assignment is checked by code: the agent must accept the task kind and be a direct member of the room, and teams must match when both name one. An unsuitable assignment shows "Queued for <owner/lead>: <reason>".',
       'Each try at a task is a numbered attempt with checkpoints. Only the current attempt may change the task; a late result from an older attempt is kept as "Late result · evidence only". A stop is confirmed before a restart.',
@@ -110,6 +129,7 @@ export const topics: readonly Topic[] = [
     title: 'Drafts and the send card',
     summary: 'Markdown drafts with guarded revisions and one card per send.',
     body: [
+      'In short: A draft is a document that people and agents write together before anything goes to Jira.',
       'A draft is a Markdown artifact with revisions. People edit it and agents save revisions; a save names the revision it is based on, so nobody overwrites newer work.',
       'The send card is the one place a send is handled. It shows the target Jira issue, who can see the result, the revision it points to, its holds, its approval and only the buttons you may use.',
       'After Confirm, the card says Sending… and then Posted, Failed or Not sent. If Koinos cannot tell whether Jira applied a send, a red bar stays on every screen for the publisher with Check again (Check in Jira in the standalone app) and Send again; Koinos never resends by itself.',
@@ -121,6 +141,7 @@ export const topics: readonly Topic[] = [
     title: 'Holds and approvals',
     summary: 'A publisher approves the exact revision, target and audience.',
     body: [
+      'In short: A send to Jira waits until a room member with the publisher role approves the exact text, and a hold can pause it until a problem is cleared.',
       'A publisher approves the exact revision, target and audience of one send. Any change retires the approval; retired approvals stay in the card history with their reason.',
       'A hold blocks a send. An editorial hold is cleared by the person who placed it with Mark ready, or by a backup reviewer with a reason. A clearance hold waits for the disclosure owner of the source room. A stale hold appears when the draft is based on a decision that is no longer current.',
       "Approve is disabled while any hold is active, with the reason shown. Content that cites a release needs its disclosure owner's clearance before an external send.",
@@ -132,6 +153,7 @@ export const topics: readonly Topic[] = [
     title: 'Decisions',
     summary: 'Keyed, versioned statements approved by the decision authority.',
     body: [
+      'In short: A decision is a short statement the room agrees on, and work that relied on an older version is flagged when a new one is approved.',
       'A decision is a keyed, scoped, versioned statement. A message can be recorded with Record decision, and an agent can propose one; the member with the decision authority role approves it against the current head.',
       'When a new version is approved, drafts and tasks based on the old one are marked Stale and pending sends are held. Koinos may add an advisory note to a draft or plan it judges to conflict with an approved decision: "May conflict with <decision key> vN". The note is advice only and never changes a state.',
       'A "Record?" button on a message offers to record it as a decision when it looks like one. It never records by itself.',
@@ -143,6 +165,7 @@ export const topics: readonly Topic[] = [
     title: 'Releases',
     summary: 'Exact text released from one room to another by its disclosure owner.',
     body: [
+      'In short: A release is how one room shares an exact piece of text with another room; it only happens when the room member with the disclosure owner role in the source room approves.',
       "A release is exact text sent from a source room to an audience room, and only the source room's disclosure owner can approve it. Nothing is released automatically, and the asking room sees nothing of the answer until it is released.",
       'A released answer shows "Released from <source room> by <disclosure owner>". If the decision behind it is superseded, it shows "Source updated · re-release pending".',
       "Agents only use sources every member of the answer's audience may read, or a release that covers that audience.",
@@ -154,6 +177,7 @@ export const topics: readonly Topic[] = [
     title: 'Control and handoffs',
     summary: 'Who may steer the agents now, and how to hand it over.',
     body: [
+      'In short: Control is who may give instructions to the agents right now, and you can lend it for a while or hand it over for good.',
       'The controller is whoever may issue instructions in a room or task now: the owner, or the holder of an active control lease. Non-controllers can still ask; agents answer them read-only.',
       'A control lease is temporary: it is offered, accepted, returned, revoked or expires, and it never touches approvals. A full transfer permanently changes the room lead or task owner at a safe checkpoint, when no attempt is live and no send is dispatching.',
       'After a full transfer, every pending send needs a fresh approval: its card says "Approval retired · transfer · needs fresh approval".',
@@ -166,6 +190,7 @@ export const topics: readonly Topic[] = [
     title: 'Inbox priorities',
     summary: 'Durable notifications P0 to P3; P0 stays pinned.',
     body: [
+      'In short: The inbox lists the things waiting for you, most urgent first.',
       'The inbox holds durable notifications with priorities P0 to P3, ordered by priority and then time. P0 is pinned.',
       'An item shows only the kind of subject and the room name, never content. Opening an item checks your access again.',
       'The bell in the header shows your unread count and a red P0 count.',
@@ -177,6 +202,7 @@ export const topics: readonly Topic[] = [
     title: 'Personal access tokens and external agents',
     summary: 'Bring your own MCP client such as Claude Code.',
     body: [
+      'In short: A personal access token lets your own AI tool, such as Claude Code, join Koinos and act for you.',
       'A personal access token lets your own MCP client, such as Claude Code, Codex or Cursor, join as an external agent acting for you. It sees only what you may see.',
       'You create tokens in Settings. The token and its MCP configuration are shown once; revoke a token there when you no longer need it.',
       'An external agent claims tasks under a renewable lease. A task it holds shows "Claimed by <agent> for <person> · lease ends in mm:ss".',
@@ -188,7 +214,8 @@ export const topics: readonly Topic[] = [
     title: 'Demo mode',
     summary: 'A labelled demo workspace with simulated personas.',
     body: [
-      'In a demo workspace an admin can switch between labelled personas such as "Ben · Simulated". An amber bar on every screen says who you are acting as and that sending to Jira is off.',
+      'In short: Demo mode is a practice workspace where you can act as labelled, simulated people; only your real account can write to Jira.',
+      'In a demo workspace an admin can switch between labelled personas such as "Ben · Simulated". An amber bar on every screen says who you are acting as; while you act as a persona, sending to Jira is off, and only your real account\'s confirmed sends post a real comment.',
       'A "Demo workspace" badge stays in the header for everyone in the workspace. Demo mode exists only in a workspace the install has flagged for it.',
     ],
   },
@@ -197,7 +224,10 @@ export const topics: readonly Topic[] = [
     group: 'guides',
     title: 'Ask an agent',
     summary: 'Get an answer from an agent in a room.',
-    body: ['An agent answers only when you address it.'],
+    body: [
+      'In short: Address an agent in a room and its answer appears under your question.',
+      'An agent answers only when you address it.',
+    ],
     steps: [
       'Open a room from the left navigation.',
       "In the composer, type @ and the agent's name, or use the agent picker (up to 3 agents). In your Home, your personal agent answers.",
@@ -210,7 +240,10 @@ export const topics: readonly Topic[] = [
     group: 'guides',
     title: 'Create and assign a task',
     summary: 'Delegate work and see whether the assignee is suitable.',
-    body: ["Tasks live on the room's task board."],
+    body: [
+      "In short: Give a piece of work to a person or an agent from the room's tasks tab.",
+      "Tasks live on the room's task board.",
+    ],
     steps: [
       'Open the room and choose the tasks tab.',
       'Create a task with an expected result. Optionally link a Jira issue; in Jira its summary and status show on the task, in the standalone app only the issue key and Open in Jira.',
@@ -223,7 +256,10 @@ export const topics: readonly Topic[] = [
     group: 'guides',
     title: 'Review and send a draft to Jira',
     summary: 'From a draft to a posted Jira comment.',
-    body: ['Only a publisher can approve and confirm a send.'],
+    body: [
+      'In short: Write a draft, clear any holds, get approval from a member with the publisher role and confirm the send to Jira.',
+      'Only a publisher can approve and confirm a send.',
+    ],
     steps: [
       'Open the draft from the drafts tab and read the head revision. Edit and save a revision if needed.',
       'Look at the send card: the target issue, who can see the result, the revision and any holds. Clear or resolve each hold.',
@@ -237,7 +273,10 @@ export const topics: readonly Topic[] = [
     group: 'guides',
     title: 'Hand over control',
     summary: 'Lend or transfer a room or task.',
-    body: ['Offer control… appears only when you may offer control of that room or task.'],
+    body: [
+      "In short: Let another person steer the room's agents for a while, or hand the room over for good.",
+      'Offer control… appears only when you may offer control of that room or task.',
+    ],
     steps: [
       'In the control bar of the room or task, choose Offer control….',
       'Choose a lease (temporary) or a transfer (permanent) and the recipient.',
@@ -250,7 +289,10 @@ export const topics: readonly Topic[] = [
     group: 'guides',
     title: 'Connect Claude Code with a token',
     summary: 'Use your own MCP client as an external agent.',
-    body: ['Your client sees only what you may see.'],
+    body: [
+      'In short: Create a token in Settings and your own Claude Code can work in Koinos as an agent acting for you.',
+      'Your client sees only what you may see.',
+    ],
     steps: [
       'Open Settings and create a personal access token.',
       'Copy the token and the configuration shown. They are shown once; if you lose them, create a new token.',

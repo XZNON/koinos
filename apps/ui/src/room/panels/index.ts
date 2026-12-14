@@ -25,30 +25,8 @@ export interface RoomPanel {
   info?: { screen: string; topic: string; text: string };
 }
 
-// Append-only registry (11, shared-file rules): each slice adds its own panel line.
+// Tab order of 10 §2: tasks, drafts, decisions, releases, members, audit. Each slice adds its own panel line.
 export const ROOM_PANELS: readonly RoomPanel[] = [
-  {
-    id: 'members',
-    title: 'Members',
-    icon: Users,
-    component: Members,
-    info: {
-      screen: 'the members list',
-      topic: 'rooms',
-      text: "Each member has an access mode: direct members read and take part, ask-only members may ask the room's agent and read only releases. Room roles set who can publish, review, clear disclosure and decide.",
-    },
-  },
-  {
-    id: 'audit',
-    title: 'Audit',
-    icon: ScrollText,
-    component: Audit,
-    info: {
-      screen: 'the audit trail',
-      topic: 'rooms',
-      text: 'The audit trail lists what happened in this room, in order, to people who may read it. It only shows what you are allowed to see.',
-    },
-  },
   {
     id: 'tasks',
     title: 'Tasks',
@@ -91,6 +69,28 @@ export const ROOM_PANELS: readonly RoomPanel[] = [
       screen: 'shared context',
       topic: 'releases',
       text: "A release is exact text shared from one room to another, and only the source room's disclosure owner can approve it. Nothing is shared automatically.",
+    },
+  },
+  {
+    id: 'members',
+    title: 'Members',
+    icon: Users,
+    component: Members,
+    info: {
+      screen: 'the members list',
+      topic: 'rooms',
+      text: "Each member has an access mode: direct members read and take part, ask-only members may ask the room's agent and read only releases. Room roles set who can publish, review, clear disclosure and decide.",
+    },
+  },
+  {
+    id: 'audit',
+    title: 'Audit',
+    icon: ScrollText,
+    component: Audit,
+    info: {
+      screen: 'the audit trail',
+      topic: 'rooms',
+      text: 'The audit trail lists what happened in this room, in order, to people who may read it. It only shows what you are allowed to see.',
     },
   },
 ];

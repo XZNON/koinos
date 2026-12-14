@@ -150,6 +150,7 @@ INSERT INTO room_member (workspace_id, room_id, principal_id, access, added_by)
   await asha.goto(`${roomPath}?panel=tasks`);
   const panel = asha.getByRole('complementary', { name: 'Tasks' });
   const title = `Checkout ${run}`;
+  await panel.getByRole('button', { name: 'New task' }).click();
   await panel.getByLabel('Title').fill(title);
   await panel.getByLabel('Brief').fill('Check it');
   await panel.getByLabel('Expected result').fill('A finding');

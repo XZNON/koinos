@@ -1,4 +1,4 @@
-import { FileText } from 'lucide-react';
+import { FileText, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuditEvents, useRoomDetail } from '../../api/places.js';
@@ -7,54 +7,81 @@ import { useArtifacts, useCreateDraft } from '../../api/sends.js';
 import { isController } from '../../sends/controller.js';
 import { Button, Card, EmptyState, Field, Input, Textarea } from '../../ui/index.js';
 import { renderEvent } from '../event-renderers/index.js';
+import { formState } from './form-state.js';
 
 /** The controller starts a draft here; everyone else only reads (10 §2). */
-function NewDraft({ roomId }: { roomId: string }) {
-  const room = useRoomDetail(roomId);
-  const session = useSession();
+function NewDraftForm({
+  roomId,
+  generation,
+  onClose,
+}: {
+  roomId: string;
+  generation: number;
+  onClose: () => void;
+}) {
   const create = useCreateDraft(roomId);
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  if (!room.data || !isController(room.data, session.data?.actor.id)) return null;
-  const generation = room.data.controlGeneration;
   return (
-    <form
-      className="mb-4 flex flex-col gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        create.mutate(
-          { controlGeneration: generation, title: title.trim(), body },
-          { onSuccess: (a) => void navigate(`/rooms/${roomId}/artifacts/${a.id}`) },
-        );
-      }}
-    >
-      <Field label="Draft title">
-        <Input value={title} onChange={(e) => setTitle(e.target.value)} />
-      </Field>
-      <Field label="Draft text">
-        <Textarea value={body} onChange={(e) => setBody(e.target.value)} />
-      </Field>
-      <Button
-        type="submit"
-        variant="primary"
-        className="self-start"
-        disabled={create.isPending || title.trim() === '' || body.trim() === ''}
+    <Card className="mb-4 p-4">
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate(
+            { controlGeneration: generation, title: title.trim(), body },
+            {
+              onSuccess: (a) => {
+                onClose();
+                void navigate(`/rooms/${roomId}/artifacts/${a.id}`);
+              },
+            },
+          );
+        }}
       >
-        Create draft
-      </Button>
-      {create.isError && (
-        <span role="status" className="text-danger-ink">
-          The draft was not created.
-        </span>
-      )}
-    </form>
+        <Field label="Draft title">
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
+        <Field label="Draft text">
+          <Textarea value={body} onChange={(e) => setBody(e.target.value)} />
+        </Field>
+        <div className="flex gap-2">
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={create.isPending || title.trim() === '' || body.trim() === ''}
+          >
+            Create draft
+          </Button>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+        {create.isError && (
+          <span role="status" className="text-danger-ink">
+            The draft was not created.
+          </span>
+        )}
+      </form>
+    </Card>
   );
 }
 
 /** Room · drafts (10 §2): the room's drafts, and the send events shown through the event renderers. */
 export function Drafts({ roomId }: { roomId: string }) {
   const drafts = useArtifacts(roomId);
+  const room = useRoomDetail(roomId);
+  const session = useSession();
+  const [creating, setCreating] = useState(false);
+  const canCreate = Boolean(room.data && isController(room.data, session.data?.actor.id));
+  const newDraft =
+    canCreate && !creating ? (
+      <Button variant="secondary" size="sm" onClick={() => setCreating(true)}>
+        <Plus aria-hidden size={16} strokeWidth={2} absoluteStrokeWidth />
+        New draft
+      </Button>
+    ) : null;
   const { events } = useAuditEvents(roomId);
   const lines = events
     .map((e) => ({ seq: e.seq, at: e.createdAt, line: renderEvent(e, roomId) }))
@@ -65,11 +92,27 @@ export function Drafts({ roomId }: { roomId: string }) {
   if (drafts.isError) return <p className="p-3 text-sm">You no longer have access to this room</p>;
   return (
     <div className="p-3 text-sm">
-      <NewDraft roomId={roomId} />
+      {creating && room.data && (
+        <div hidden={!canCreate}>
+          <NewDraftForm
+            roomId={roomId}
+            generation={room.data.controlGeneration}
+            onClose={() => setCreating(false)}
+          />
+        </div>
+      )}
+      {formState(creating, canCreate) === 'kept' && (
+        <p role="status" className="mb-3 text-xs text-ink-muted">
+          Your draft is kept until you control the room again.
+        </p>
+      )}
+      {newDraft && drafts.data && drafts.data.length > 0 && <div className="mb-3">{newDraft}</div>}
       {drafts.isPending ? (
         <p className="text-ink-muted">Loading…</p>
       ) : drafts.data.length === 0 ? (
-        <EmptyState icon={FileText} title="No drafts yet." />
+        <EmptyState icon={FileText} title="No drafts yet." action={newDraft}>
+          {canCreate ? undefined : 'Whoever controls the room can start a draft.'}
+        </EmptyState>
       ) : (
         <ul className="flex flex-col gap-2">
           {drafts.data.map((d) => (

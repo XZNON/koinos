@@ -19,7 +19,7 @@ export function Decisions({ roomId }: { roomId: string }) {
   const [recording, setRecording] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   if (isNotFound(decisions.error)) return <p className="p-3 text-sm">Not found or no access</p>;
-  if (!decisions.data) return <p className="p-3 text-sm text-gray-500">Loading…</p>;
+  if (!decisions.data) return <p className="p-3 text-sm text-ink-muted">Loading…</p>;
   const rows = decisionRows(decisions.data);
 
   return (

@@ -115,6 +115,7 @@ test('judgments end to end: conflict note, Record? chip, room-wide dismiss, prov
 
   // 1. A draft that conflicts: the worker evaluates it and the note shows on the Draft screen.
   await a.goto(`/rooms/${roomId}?panel=drafts`);
+  await a.getByRole('button', { name: 'New draft' }).click();
   await a.getByLabel('Draft title').fill('Retry note');
   await a.getByLabel('Draft text').fill('Retries back off 30 s, max 3: conflicting with the plan.');
   await a.getByRole('button', { name: 'Create draft' }).click();
