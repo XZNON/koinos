@@ -7,7 +7,7 @@ import { useSession } from '../api/queries.js';
 import { TimelineEvents } from './TimelineEvents.js';
 import { ReplyChip } from './ReplyChip.js';
 import { WhyPanel } from './WhyPanel.js';
-import { answerLabel, attachAnswers } from './attach.js';
+import { answerLabel, arrivalLine, attachAnswers, quoteOf } from './attach.js';
 import { releaseLabel } from '../releases/release-label.js';
 import { MESSAGE_ACTIONS } from './message-actions/index.js';
 import { Avatar, Badge, Button, EmptyState, cx, type Tone } from '../ui/index.js';
@@ -63,11 +63,14 @@ function formatTime(iso: string): string {
 export function Item({
   message,
   answerTo,
+  answerQuote,
   grouped = false,
   fresh = false,
 }: {
   message: MessageDto;
   answerTo?: string;
+  /** The question's body, shown as a one-line quote next to the label. */
+  answerQuote?: string;
   /** Continues the previous row's author group: no avatar, no header. */
   grouped?: boolean;
   /** Arrived after the first load: fades in. */
@@ -117,6 +120,15 @@ export function Item({
               </a>
             ) : (
               answerLabel(answerTo)
+            )}
+            {answerQuote && message.replyToId && (
+              <a
+                href={`#message-${message.replyToId}`}
+                data-testid="answer-quote"
+                className="ml-1.5 italic hover:text-ink-strong hover:underline"
+              >
+                {`"${quoteOf(answerQuote)}"`}
+              </a>
             )}
           </div>
         )}
@@ -282,12 +294,15 @@ export function MessageList({
   return (
     <div ref={content}>
       <ol className="flex flex-col py-3" aria-label="Messages">
-        {attachAnswers(messages).map(({ message, answers }) => {
+        {attachAnswers(messages).map(({ message, answers, arrivals }) => {
           const day = dayKey(message.createdAt);
           const divider = day !== lastDay;
           lastDay = day;
           const asked = requests.get(message.id) ?? [];
-          const entry = entryOf(message, asked.length > 0 || answers.length > 0);
+          const entry = entryOf(
+            message,
+            asked.length > 0 || answers.length > 0 || arrivals.length > 0,
+          );
           const grouped = !divider && continuesGroup(previous, entry);
           previous = entry;
           return (
@@ -326,6 +341,7 @@ export function MessageList({
                         <Item
                           message={answer}
                           answerTo={authorName(message.author)}
+                          answerQuote={message.body}
                           fresh={isFresh(answer.id)}
                         />
                       </li>
@@ -333,6 +349,21 @@ export function MessageList({
                   </ol>
                 )}
               </li>
+              {arrivals.map((arrival) => (
+                <li
+                  key={arrival.answer.id}
+                  data-testid="answer-arrival"
+                  className="flex flex-wrap items-baseline gap-x-2 py-1 pr-4 pl-16 text-xs text-ink-muted"
+                >
+                  <span className="min-w-0 break-words">{arrivalLine(arrival)}</span>
+                  <a
+                    href={`#message-${arrival.answer.id}`}
+                    className="shrink-0 text-accent-ink underline underline-offset-2"
+                  >
+                    Jump to answer
+                  </a>
+                </li>
+              ))}
             </Fragment>
           );
         })}
