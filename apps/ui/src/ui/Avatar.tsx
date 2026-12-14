@@ -1,5 +1,6 @@
 import { Sparkles } from 'lucide-react';
 import { cx } from './cx.js';
+import { identityStyle, useIdentity } from '../identity/context.js';
 import { initials } from './initials.js';
 
 export type AvatarKind = 'person' | 'agent' | 'system';
@@ -9,30 +10,50 @@ const LOOK: Record<AvatarKind, string> = {
   agent: 'rounded-control bg-agent text-on-agent',
   system: 'rounded-control bg-sunken text-ink-muted',
 };
+/** With a principal id: people solid in their colour, agents textured in theirs (#119). */
+const OWN: Record<AvatarKind, string> = {
+  person: 'rounded-full bg-(--id-soft) text-(--id-ink)',
+  agent: 'rounded-control',
+  system: LOOK.system,
+};
 
 /**
  * Initials in a tile. Decorative (`aria-hidden`): the author's name and label (`Agent`, `External`,
  * `Simulated`) are text next to it (10 §3). People are round, agents and the system are rounded
- * squares; an agent also carries a sparkle mark.
+ * squares; an agent also carries a sparkle mark. `id` (the principal id) picks the colour from the
+ * room's resolved slots; people are solid, agents carry a pattern, the system stays grey.
  */
 export function Avatar({
   name,
+  id,
   kind = 'person',
   size = 28,
   className,
 }: {
   name: string;
+  id?: string;
   kind?: AvatarKind;
   size?: number;
   className?: string;
 }) {
+  const identity = useIdentity(
+    id,
+    kind === 'agent' ? 'agent' : kind === 'person' ? 'user' : 'system',
+  );
+  const own = id !== undefined && kind !== 'system';
   return (
     <span
       aria-hidden
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }}
+      style={{
+        width: size,
+        height: size,
+        fontSize: Math.round(size * 0.4),
+        ...(own ? identityStyle(identity) : {}),
+      }}
       className={cx(
         'relative inline-flex shrink-0 items-center justify-center font-semibold select-none',
-        LOOK[kind],
+        own ? OWN[kind] : LOOK[kind],
+        own && kind === 'agent' && `id-tex id-tex-${identity.pattern}`,
         className,
       )}
     >

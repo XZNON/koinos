@@ -25,7 +25,7 @@ export function HouseRoster({ house, isHouseAdmin }: { house: HouseDto; isHouseA
             return (
               <li key={a.principal.id} data-testid="house-agent">
                 <Card className="flex items-start gap-2 p-3">
-                  <Avatar name={who.name} kind="agent" size={28} />
+                  <Avatar name={who.name} id={a.principal.id} kind="agent" size={28} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button

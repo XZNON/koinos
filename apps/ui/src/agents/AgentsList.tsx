@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { attribute } from '../lib/attribution.js';
 import { Avatar, Badge, Button, Card, SectionHeader } from '../ui/index.js';
+import { IdName } from '../identity/index.js';
 import { AgentCard, TEMPLATE_NAMES } from './AgentCard.js';
 import { AgentForm } from './AgentForm.js';
 import { useRoomAgents } from './api.js';
@@ -35,15 +36,17 @@ export function AgentsList({
             <li key={a.principal.id} data-testid="agent-row">
               <Card className="flex flex-col gap-2 p-3 text-sm">
                 <div className="flex items-start gap-2">
-                  <Avatar name={who.name} kind="agent" size={28} />
+                  <Avatar name={who.name} id={a.principal.id} kind="agent" size={28} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
-                        className="font-medium text-ink-strong underline-offset-2 hover:underline"
+                        className="underline-offset-2 hover:underline"
                         onClick={() => setOpen(a.principal.id)}
                       >
-                        {who.name}
+                        <IdName id={a.principal.id} kind={a.principal.kind} className="font-medium">
+                          {who.name}
+                        </IdName>
                       </button>
                       {who.labels.map((l) => (
                         <Badge key={l}>{l}</Badge>

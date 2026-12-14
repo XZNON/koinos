@@ -40,7 +40,7 @@ function Person({ p }: { p: PrincipalRef }) {
   const who = attribute(p);
   return (
     <span className="inline-flex items-center gap-2">
-      <Avatar name={who.name} kind={AVATAR[p.kind]} size={24} />
+      <Avatar name={who.name} id={p.id} kind={AVATAR[p.kind]} size={24} />
       <span>{who.name}</span>
       {who.labels.map((l) => (
         <Badge key={l}>{l}</Badge>

@@ -2,6 +2,7 @@ import type { ReplyRequestDto } from '@koinos/contracts';
 import { useRunViewer, useStopRun } from '../api/tasks.js';
 import { useReplyRequestAction } from '../api/chat-queries.js';
 import { Badge, Button, type Tone } from '../ui/index.js';
+import { IdName } from '../identity/index.js';
 import { chipFor } from './reply-state.js';
 
 /** Tone per state: the label stays the cue, the colour only backs it up. */
@@ -57,7 +58,10 @@ export function ReplyChip({
         />
       )}
       <span>
-        {request.agent.displayName}: {label}
+        <IdName id={request.agent.id} kind={request.agent.kind} tag>
+          {request.agent.displayName}
+        </IdName>
+        : {label}
       </span>
       {chip.actions.includes('cancel') && (
         <Button

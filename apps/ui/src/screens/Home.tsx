@@ -4,6 +4,7 @@ import { useSession } from '../api/queries.js';
 import { WelcomeCard } from '../help/index.js';
 import { HomePanels } from '../home/HomePanels.js';
 import { Button, cx } from '../ui/index.js';
+import { RoomIdentity } from '../identity/index.js';
 import { RoomChat } from './Room.js';
 
 /**
@@ -37,7 +38,9 @@ export function Home() {
       >
         <WelcomeCard />
         <div className="min-h-0 flex-1">
-          <RoomChat key={session.data.homeRoomId} roomId={session.data.homeRoomId} />
+          <RoomIdentity roomId={session.data.homeRoomId}>
+            <RoomChat key={session.data.homeRoomId} roomId={session.data.homeRoomId} />
+          </RoomIdentity>
         </div>
       </div>
       <HomePanels className={showPanels ? 'flex' : 'hidden lg:flex'} />

@@ -106,6 +106,14 @@ describe.each(Object.entries(themes))('%s theme contrast', (_name, t) => {
       expect(ratio(get('edge'), get(surface))).toBeGreaterThanOrEqual(1.5);
     },
   );
+  describe.each(Array.from({ length: 10 }, (_, i) => i + 1))('identity colour %i', (n) => {
+    it.each(['chat', 'sunken', 'surface', 'panel', `id-${n}-soft`, `id-${n}-pattern`])(
+      'name colour is at least 4.5:1 on %s',
+      (bg) => {
+        expect(ratio(get(`id-${n}`), get(bg))).toBeGreaterThanOrEqual(4.5);
+      },
+    );
+  });
   it('neighbouring regions differ and the divider is visible', () => {
     const pairs: [string, string][] = [
       ['header', 'sidebar'],

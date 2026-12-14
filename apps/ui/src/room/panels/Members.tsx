@@ -12,6 +12,7 @@ import {
 import { useSession } from '../../api/queries.js';
 import { attribute } from '../../lib/attribution.js';
 import { Avatar, Badge, Button, Card, Select } from '../../ui/index.js';
+import { IdName } from '../../identity/index.js';
 import { MemberRoles } from './MemberRoles.js';
 import { memberRows, peopleRows } from './member-rows.js';
 
@@ -66,6 +67,7 @@ export function Members({ roomId }: { roomId: string }) {
                 <div className="flex items-start gap-2">
                   <Avatar
                     name={who.name}
+                    id={row.principalId}
                     kind={
                       row.kind === 'user' ? 'person' : row.kind === 'system' ? 'system' : 'agent'
                     }
@@ -73,7 +75,9 @@ export function Members({ roomId }: { roomId: string }) {
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-medium text-ink-strong">{who.name}</span>
+                      <IdName id={row.principalId} kind={row.kind} className="font-medium">
+                        {who.name}
+                      </IdName>
                       {who.labels.map((l) => (
                         <Badge key={l}>{l}</Badge>
                       ))}

@@ -116,7 +116,7 @@ export function Shell() {
           </NavLink>
           <span aria-hidden className="h-4 w-px bg-line max-sm:hidden" />
           <span className="flex items-center gap-2 text-ink-strong">
-            <Avatar name={session.data.actor.displayName} size={24} />
+            <Avatar name={session.data.actor.displayName} id={session.data.actor.id} size={24} />
             <span className="max-md:sr-only">{session.data.actor.displayName}</span>
           </span>
           {!isForge && (

@@ -93,7 +93,12 @@ function PeopleTab() {
               const who = attribute(p);
               return (
                 <li key={p.id} className="flex items-center gap-2 px-3 py-2 text-ink-strong">
-                  <Avatar name={who.name} kind={p.kind === 'user' ? 'person' : 'agent'} size={24} />
+                  <Avatar
+                    name={who.name}
+                    id={p.id}
+                    kind={p.kind === 'user' ? 'person' : 'agent'}
+                    size={24}
+                  />
                   <span>
                     {who.name} {who.labels.map((l) => `· ${l}`).join(' ')}
                   </span>

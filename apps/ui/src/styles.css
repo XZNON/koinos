@@ -82,6 +82,37 @@
   --color-p0: oklch(0.505 0.213 27);
   --color-p0-ok: oklch(0.49 0.14 150);
   --color-on-p0: oklch(1 0 0);
+  /* Identity colours (#119): per person a name colour and soft fill; per agent also a pattern colour. Ten hues keep clear of danger red and advisory yellow. */
+  --color-id-1: oklch(0.43 0.13 340);
+  --color-id-1-soft: oklch(0.94 0.04 340);
+  --color-id-1-pattern: oklch(0.86 0.08 340);
+  --color-id-2: oklch(0.43 0.13 52);
+  --color-id-2-soft: oklch(0.94 0.04 52);
+  --color-id-2-pattern: oklch(0.86 0.08 52);
+  --color-id-3: oklch(0.43 0.13 122);
+  --color-id-3-soft: oklch(0.94 0.04 122);
+  --color-id-3-pattern: oklch(0.86 0.08 122);
+  --color-id-4: oklch(0.43 0.13 150);
+  --color-id-4-soft: oklch(0.94 0.04 150);
+  --color-id-4-pattern: oklch(0.86 0.08 150);
+  --color-id-5: oklch(0.43 0.13 178);
+  --color-id-5-soft: oklch(0.94 0.04 178);
+  --color-id-5-pattern: oklch(0.86 0.08 178);
+  --color-id-6: oklch(0.43 0.13 206);
+  --color-id-6-soft: oklch(0.94 0.04 206);
+  --color-id-6-pattern: oklch(0.86 0.08 206);
+  --color-id-7: oklch(0.43 0.13 234);
+  --color-id-7-soft: oklch(0.94 0.04 234);
+  --color-id-7-pattern: oklch(0.86 0.08 234);
+  --color-id-8: oklch(0.43 0.13 262);
+  --color-id-8-soft: oklch(0.94 0.04 262);
+  --color-id-8-pattern: oklch(0.86 0.08 262);
+  --color-id-9: oklch(0.43 0.13 290);
+  --color-id-9-soft: oklch(0.94 0.04 290);
+  --color-id-9-pattern: oklch(0.86 0.08 290);
+  --color-id-10: oklch(0.43 0.13 315);
+  --color-id-10-soft: oklch(0.94 0.04 315);
+  --color-id-10-pattern: oklch(0.86 0.08 315);
   /* Behind the mobile drawer. */
   --color-scrim: oklch(0.15 0.02 270 / 0.45);
 
@@ -169,6 +200,36 @@
   --color-p0: oklch(0.52 0.2 27);
   --color-p0-ok: oklch(0.5 0.13 150);
   --color-on-p0: oklch(1 0 0);
+  --color-id-1: oklch(0.84 0.1 340);
+  --color-id-1-soft: oklch(0.3 0.05 340);
+  --color-id-1-pattern: oklch(0.4 0.08 340);
+  --color-id-2: oklch(0.84 0.1 52);
+  --color-id-2-soft: oklch(0.3 0.05 52);
+  --color-id-2-pattern: oklch(0.4 0.08 52);
+  --color-id-3: oklch(0.84 0.1 122);
+  --color-id-3-soft: oklch(0.3 0.05 122);
+  --color-id-3-pattern: oklch(0.4 0.08 122);
+  --color-id-4: oklch(0.84 0.1 150);
+  --color-id-4-soft: oklch(0.3 0.05 150);
+  --color-id-4-pattern: oklch(0.4 0.08 150);
+  --color-id-5: oklch(0.84 0.1 178);
+  --color-id-5-soft: oklch(0.3 0.05 178);
+  --color-id-5-pattern: oklch(0.4 0.08 178);
+  --color-id-6: oklch(0.84 0.1 206);
+  --color-id-6-soft: oklch(0.3 0.05 206);
+  --color-id-6-pattern: oklch(0.4 0.08 206);
+  --color-id-7: oklch(0.84 0.1 234);
+  --color-id-7-soft: oklch(0.3 0.05 234);
+  --color-id-7-pattern: oklch(0.4 0.08 234);
+  --color-id-8: oklch(0.84 0.1 262);
+  --color-id-8-soft: oklch(0.3 0.05 262);
+  --color-id-8-pattern: oklch(0.4 0.08 262);
+  --color-id-9: oklch(0.84 0.1 290);
+  --color-id-9-soft: oklch(0.3 0.05 290);
+  --color-id-9-pattern: oklch(0.4 0.08 290);
+  --color-id-10: oklch(0.84 0.1 315);
+  --color-id-10-soft: oklch(0.3 0.05 315);
+  --color-id-10-pattern: oklch(0.4 0.08 315);
   --color-scrim: oklch(0.05 0.01 270 / 0.65);
 
   --shadow-border: 0px 0px 0px 1px oklch(1 0 0 / 0.1);
@@ -260,5 +321,37 @@
         scale: 0.96;
       }
     }
+  }
+}
+
+/*
+ * Agent textures (#119): `--id-soft` is the fill and `--id-line` the pattern colour, set inline
+ * from the identity tokens. Plain gradients, no images.
+ */
+@layer components {
+  .id-tex {
+    background-color: var(--id-soft);
+    color: var(--id-ink);
+    text-shadow:
+      0 0 2px var(--id-soft),
+      0 0 3px var(--id-soft);
+  }
+  .id-tex-0 {
+    background-image: repeating-linear-gradient(45deg, var(--id-line) 0 2px, transparent 2px 6px);
+  }
+  .id-tex-1 {
+    background-image: radial-gradient(circle, var(--id-line) 1.4px, transparent 1.8px);
+    background-size: 6px 6px;
+  }
+  .id-tex-2 {
+    background-image:
+      linear-gradient(var(--id-line) 1.5px, transparent 1.5px),
+      linear-gradient(90deg, var(--id-line) 1.5px, transparent 1.5px);
+    background-size: 6px 6px;
+  }
+  .id-tex-3 {
+    background-image:
+      repeating-linear-gradient(45deg, var(--id-line) 0 1.5px, transparent 1.5px 6px),
+      repeating-linear-gradient(-45deg, var(--id-line) 0 1.5px, transparent 1.5px 6px);
   }
 }
