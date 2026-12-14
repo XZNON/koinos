@@ -8,6 +8,7 @@ const src = (over: Partial<ProvenanceSourceDto>): ProvenanceSourceDto => ({
   revision: 0,
   reason: 'recent',
   sourceRoomName: null,
+  title: null,
   ...over,
 });
 
@@ -17,6 +18,12 @@ describe('why lines', () => {
       sourceLine(src({ kind: 'publication', reason: 'publications', sourceRoomName: 'Backend' })),
     ).toBe('released answer from Backend · publications');
   });
+  it('names a task by its title', () => {
+    expect(sourceLine(src({ kind: 'task', title: 'Plan the launch', reason: 'room-tasks' }))).toBe(
+      'task · Plan the launch · room-tasks',
+    );
+  });
+
   it('keeps the plain line for other kinds', () => {
     expect(sourceLine(src({ kind: 'decision_revision', revision: 2, reason: 'decisions' }))).toBe(
       'decision revision · revision 2 · decisions',

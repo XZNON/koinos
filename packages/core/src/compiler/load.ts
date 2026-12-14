@@ -2,6 +2,7 @@ import type { Tx } from '@koinos/db';
 import { sql } from 'kysely';
 import { houseGrantHolders, roomReaders } from '../authz/audience.js';
 import { KoinosError } from '../errors.js';
+import { loadRelatedTasks, loadRoomTasks } from './load-tasks.js';
 import { attemptRunGrant, replyRunGrant } from '../tools/grant.js';
 import type {
   CompileSnapshot,
@@ -372,6 +373,12 @@ export async function loadSnapshot(
     }
   }
 
+  // Section 4 (attempt runs) and the room's tasks (reply runs). The audience room alone is queried, so a
+  // Home run never sees another room's tasks (INV-06); each task passes I-1 on its output room's readers.
+  const related =
+    task && attemptNo != null ? await loadRelatedTasks(tx, run.workspace_id, task) : undefined;
+  const roomTasks = task ? undefined : await loadRoomTasks(tx, run.workspace_id, room.id);
+
   const isMaster = room.master_agent_id === run.agent_principal_id;
   const toolGrant = task
     ? attemptRunGrant(definition.tool_grant, task.tool_grant, isMaster)
@@ -416,6 +423,8 @@ export async function loadSnapshot(
           }
         : {}),
       ...(checkpoint ? { checkpoint } : {}),
+      ...(related ? { related } : {}),
+      ...(roomTasks ? { roomTasks } : {}),
       ...(inputExchange ? { inputExchange } : {}),
       decisions,
       publications,

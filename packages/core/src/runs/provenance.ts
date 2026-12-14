@@ -54,6 +54,22 @@ export async function getProvenance(
         .where('id', 'in', publicationIds)
         .execute()
     : [];
+  // A task is readable by the readers of its output room, like the compiler's I-1 check.
+  const taskIds = [...new Set(stored.filter((s) => s.kind === 'task').map((s) => s.id))];
+  const taskRows = taskIds.length
+    ? await db
+        .selectFrom('task')
+        .select(['id', 'title', 'output_room_id'])
+        .where('id', 'in', taskIds)
+        .where('workspace_id', '=', actor.workspaceId)
+        .execute()
+    : [];
+  const taskReaders = await roomReaders(db, [...new Set(taskRows.map((r) => r.output_room_id))]);
+  const visibleTasks = new Map(
+    taskRows
+      .filter((r) => taskReaders.get(r.output_room_id)?.has(actor.principalId) ?? false)
+      .map((r) => [r.id, r.title] as const),
+  );
   const msgRooms = messageIds.length
     ? await db
         .selectFrom('message')
@@ -117,6 +133,7 @@ export async function getProvenance(
     const visible =
       s.kind === 'agent_definition' ||
       (s.kind === 'publication' && visiblePublications.has(s.id)) ||
+      (s.kind === 'task' && visibleTasks.has(s.id)) ||
       (roomOf.has(s.id) && (readers.get(roomOf.get(s.id) ?? '')?.has(actor.principalId) ?? false));
     if (!visible) {
       hiddenCount += 1;
@@ -128,6 +145,7 @@ export async function getProvenance(
       revision: s.revision,
       reason: s.reason,
       // A release record is labelled by its source room, which the release label already shows (10 §3).
+      title: s.kind === 'task' ? (visibleTasks.get(s.id) ?? null) : null,
       sourceRoomName:
         s.kind === 'publication'
           ? (sourceRoomNames.get(sourceRoomOf.get(s.id) ?? '') ?? null)

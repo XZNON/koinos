@@ -56,6 +56,46 @@ function page(ref: string, kind: string, rows: PageRow[], limit: number): GetOut
   };
 }
 
+async function readTask(db: Db, workspaceId: string, id: string) {
+  return db
+    .selectFrom('task as t')
+    .leftJoin('principal as p', 'p.id', 't.assignee_principal_id')
+    .select([
+      't.version',
+      't.kind',
+      't.title',
+      't.brief',
+      't.expected_result',
+      't.status',
+      't.outcome',
+      't.result',
+      'p.display_name as assignee_name',
+    ])
+    .where('t.id', '=', id)
+    .where('t.workspace_id', '=', workspaceId)
+    .where('t.kind', '<>', 'ask')
+    .executeTakeFirst();
+}
+
+function taskText(t: NonNullable<Awaited<ReturnType<typeof readTask>>>): string {
+  const r = (t.result ?? {}) as { summary?: unknown; details?: unknown; evidenceRefs?: unknown };
+  const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+  const refs = Array.isArray(r.evidenceRefs)
+    ? r.evidenceRefs.filter((x) => typeof x === 'string')
+    : [];
+  return [
+    `Task (${t.kind}), status ${t.status}${t.outcome ? `, outcome ${t.outcome}` : ''}`,
+    `Title: ${t.title}`,
+    `Assignee: ${t.assignee_name ?? 'none'}`,
+    `Brief: ${t.brief}`,
+    `Expected result: ${t.expected_result}`,
+    t.result
+      ? `Result: ${str(r.summary)}${str(r.details) ? `\n\n${str(r.details)}` : ''}`
+      : 'Result: none yet',
+    ...(refs.length ? [`Evidence: ${refs.join('; ')}`] : []),
+  ].join('\n');
+}
+
 /**
  * `get` for a run token (07). Reads are limited to the run's manifest sources, which already passed
  * I-1 for the run's audience at compile time (INV-05, INV-06); every other ref is `not_found`,
@@ -151,6 +191,25 @@ async function getFromManifest(db: Db, auth: RunAuth, input: GetInput): Promise<
     if (!p) throw notFound();
     return { ref, kind: 'publication', revision: 1, markdown: wrapUntrusted(p.body) };
   }
+  // A task is served only when this run's manifest lists it (I-1 passed at compile time). `ask` tasks
+  // and their results are never served (INV-08).
+  if (kind === 'task' && UUID.test(rest)) {
+    const listed = (manifest.sources as unknown as StoredSource[]).some(
+      (s) => s.kind === 'task' && s.id === rest,
+    );
+    const t = listed ? await readTask(db, auth.workspaceId, rest) : undefined;
+    if (!t) throw notFound();
+    const text = taskText(t);
+    const start = (input.after ?? 0) * CONTEXT_PAGE_CHARS;
+    const more = start + CONTEXT_PAGE_CHARS < text.length;
+    return {
+      ref,
+      kind: 'task',
+      revision: t.version,
+      markdown: wrapUntrusted(text.slice(start, start + CONTEXT_PAGE_CHARS)),
+      ...(more ? { next_after: (input.after ?? 0) + 1 } : {}),
+    };
+  }
   if (kind === 'thread' && UUID.test(rest) && sourceIds.includes(rest)) {
     const rows = await db
       .selectFrom('message')
@@ -179,6 +238,39 @@ async function getFromManifest(db: Db, auth: RunAuth, input: GetInput): Promise<
         .executeTakeFirst();
       if (!room) throw notFound();
       return { ref, kind: 'room', revision: null, markdown: wrapUntrusted(room.name) };
+    }
+    if (suffix === '/tasks') {
+      const ids = (manifest.sources as unknown as StoredSource[])
+        .filter((s) => s.kind === 'task')
+        .map((s) => s.id);
+      const offset = input.after ?? 0;
+      const rows =
+        ids.length === 0
+          ? []
+          : await db
+              .selectFrom('task')
+              .select(['id', 'title', 'status'])
+              .where('workspace_id', '=', auth.workspaceId)
+              .where('output_room_id', '=', auth.audienceRoomId)
+              .where('kind', '<>', 'ask')
+              .where('id', 'in', ids)
+              .orderBy('updated_at', 'desc')
+              .orderBy('id', 'desc')
+              .offset(offset)
+              .limit(limit + 1)
+              .execute();
+      const shown = rows.slice(0, limit);
+      return {
+        ref,
+        kind: 'tasks',
+        revision: null,
+        markdown: shown.map((r) => `${r.status}: ${wrapUntrusted(r.title)}`).join('\n'),
+        items: shown.map((r) => ({
+          ref: `task:${r.id}`,
+          title: wrapUntrusted(r.title.slice(0, 80)),
+        })),
+        ...(rows.length > limit ? { next_after: offset + limit } : {}),
+      };
     }
     if (suffix === '/messages') {
       const rows = await db
