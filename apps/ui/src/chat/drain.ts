@@ -10,11 +10,12 @@ export async function drainQueue(input: {
   inFlight: Promise<boolean> | null;
   waiting: readonly QueuedMessage[];
   post: (message: QueuedMessage) => Promise<unknown>;
-  sameActor: () => boolean;
+  /** Resolves true to post, false to stop; may wait for the session to settle. */
+  sameActor: () => boolean | Promise<boolean>;
 }): Promise<void> {
   if (input.inFlight && !(await input.inFlight)) return;
   for (const message of input.waiting) {
-    if (!input.sameActor()) return;
+    if (!(await input.sameActor())) return;
     try {
       await input.post(message);
     } catch {

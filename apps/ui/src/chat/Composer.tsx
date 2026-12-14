@@ -6,7 +6,7 @@ import type { FormEvent, KeyboardEvent } from 'react';
 import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 import { usePostChatMessage } from '../api/chat-queries.js';
 import { ACT_AS_KEY } from '../api/demo.js';
-import { sessionKey } from '../api/queries.js';
+import { sessionKey, useSession } from '../api/queries.js';
 import { useHome, useRoomDetail } from '../api/places.js';
 import {
   activeQuery,
@@ -16,6 +16,7 @@ import {
   suggest,
   toggleSelection,
 } from './mentions.js';
+import { postGate } from './post-gate.js';
 import { drainQueue } from './drain.js';
 import {
   describeSendError,
@@ -47,7 +48,22 @@ export function Composer({ roomId, actorId }: { roomId: string; actorId: string 
   const queueRef = useRef(queue);
   queueRef.current = queue;
   const queryClient = useQueryClient();
-  const switching = useIsMutating({ mutationKey: ACT_AS_KEY }) > 0;
+  useIsMutating({ mutationKey: ACT_AS_KEY }); // re-render when a switch starts or ends
+  // Subscribes this component to the session so the gate below is re-read when a refetch lands.
+  useSession();
+  const gateNow = () => {
+    const state = queryClient.getQueryState<{ actor: { id: string } }>(sessionKey);
+    return postGate({
+      switching: queryClient.isMutating({ mutationKey: ACT_AS_KEY }) > 0,
+      session: state && {
+        status: state.status,
+        isInvalidated: state.isInvalidated,
+        ...(state.data ? { actorId: state.data.actor.id } : {}),
+      },
+      composerActorId: actorId,
+    });
+  };
+  const gate = gateNow();
   const detail = useRoomDetail(roomId);
   const home = useHome();
 
@@ -91,7 +107,7 @@ export function Composer({ roomId, actorId }: { roomId: string; actorId: string 
   // The head of the queue posts when nothing is in flight; one at a time, in order (10 §3).
   const mutateAsync = post.mutateAsync;
   useEffect(() => {
-    const next = nextToSend(queue, switching);
+    const next = nextToSend(queue, gate !== 'post');
     if (!next || sentKey.current === next.commandKey) return;
     sentKey.current = next.commandKey;
     dispatch({ type: 'started', commandKey: next.commandKey });
@@ -105,7 +121,7 @@ export function Composer({ roomId, actorId }: { roomId: string; actorId: string 
         return false;
       },
     );
-  }, [queue, mutateAsync, switching]);
+  }, [queue, mutateAsync, gate]);
 
   // Leaving the room: what is still queued posts in order after the one in flight, as the person who
   // wrote it only. The timer is cancelled when StrictMode's simulated unmount remounts at once.
@@ -121,9 +137,15 @@ export function Composer({ roomId, actorId }: { roomId: string; actorId: string 
           inFlight: sending ? inFlight.current : null,
           waiting: sending ? messages.slice(1) : messages,
           post: (m) => mutateAsync(m),
-          sameActor: () =>
-            queryClient.isMutating({ mutationKey: ACT_AS_KEY }) === 0 &&
-            queryClient.getQueryData<{ actor: { id: string } }>(sessionKey)?.actor.id === actorId,
+          sameActor: async () => {
+            // A switch or reload settles by itself; wait for it (at most 15 s), then decide.
+            for (let i = 0; i < 150; i += 1) {
+              const g = gateNow();
+              if (g !== 'wait') return g === 'post';
+              await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+            return false;
+          },
         });
       }, 0);
     };
