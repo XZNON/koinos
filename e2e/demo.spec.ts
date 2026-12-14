@@ -107,6 +107,7 @@ test('demo: switcher and badge, act as Ben hides Approve and Confirm, back to th
 
   // As the real person: a draft and a proposed send, where Approve is offered (positive control).
   await page.goto(`/rooms/${frontend}?panel=drafts`);
+  await page.getByRole('button', { name: 'New draft' }).click();
   await page.getByLabel('Draft title').fill('Status update');
   await page.getByLabel('Draft text').fill('Shipped today.');
   await page.getByRole('button', { name: 'Create draft' }).click();

@@ -12,8 +12,8 @@ const TONES: Record<Tone, string> = {
   success: 'bg-success-soft text-success-ink',
   warning: 'bg-warning-soft text-warning-ink',
   danger: 'bg-danger-soft text-danger-ink',
-  advisory: 'bg-yellow-100 text-yellow-900',
-  p0: 'bg-red-600 text-white',
+  advisory: 'bg-advisory-soft text-advisory-ink',
+  p0: 'bg-p0 text-on-p0',
 };
 
 export function toneClasses(tone: Tone): string {

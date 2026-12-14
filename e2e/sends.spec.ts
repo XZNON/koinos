@@ -78,6 +78,7 @@ test('send flow: draft, propose, approve, then an unknown outcome shows the P0 b
 
   // 1. The controller saves a draft and proposes a send to CKO-1.
   await page.goto(`/rooms/${roomId}?panel=drafts`);
+  await page.getByRole('button', { name: 'New draft' }).click();
   await page.getByLabel('Draft title').fill('Status update');
   await page.getByLabel('Draft text').fill('Shipped **today**.');
   await page.getByRole('button', { name: 'Create draft' }).click();

@@ -7,6 +7,7 @@ export { EmptyState } from './EmptyState.js';
 export { Field, Input, Select, Textarea } from './Field.js';
 export { fieldClass } from './fieldClass.js';
 export { IconButton } from './IconButton.js';
+export { LogoMark, Wordmark } from './Logo.js';
 export { initials } from './initials.js';
 export { SectionHeader } from './SectionHeader.js';
 export { Spinner } from './Spinner.js';

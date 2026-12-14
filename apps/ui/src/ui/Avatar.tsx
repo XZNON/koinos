@@ -6,7 +6,7 @@ export type AvatarKind = 'person' | 'agent' | 'system';
 
 const LOOK: Record<AvatarKind, string> = {
   person: 'rounded-full bg-accent-soft text-accent-ink',
-  agent: 'rounded-control bg-ink-strong text-white',
+  agent: 'rounded-control bg-agent text-on-agent',
   system: 'rounded-control bg-sunken text-ink-muted',
 };
 
@@ -38,7 +38,7 @@ export function Avatar({
     >
       {kind === 'system' ? 'K' : initials(name)}
       {kind === 'agent' && (
-        <span className="absolute -right-1 -bottom-1 flex size-3.5 items-center justify-center rounded-full bg-accent text-white ring-2 ring-surface">
+        <span className="absolute -right-1 -bottom-1 flex size-3.5 items-center justify-center rounded-full bg-accent text-on-accent ring-2 ring-surface">
           <Sparkles size={8} strokeWidth={2} absoluteStrokeWidth />
         </span>
       )}

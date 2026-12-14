@@ -6,6 +6,7 @@ import { ApiError } from '../api/client.js';
 import { useApiClient } from '../api/context.js';
 import { useExternalLink } from '../lib/open-external.js';
 import { isForge } from '../lib/runtime.js';
+import { AppearanceSection } from '../theme/index.js';
 import { PatSection } from '../settings/PatSection.js';
 import { InfoTip } from '../help/index.js';
 import { Button, Panel } from '../ui/index.js';
@@ -96,6 +97,7 @@ export function Settings() {
           token here at any time.
         </InfoTip>
       </div>
+      <AppearanceSection />
       {isForge && <UseOutsideJira />}
       <PatSection />
     </div>

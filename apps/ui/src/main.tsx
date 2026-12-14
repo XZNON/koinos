@@ -5,8 +5,10 @@ import { RouterProvider, createBrowserRouter } from 'react-router';
 import { createFetchClient } from './api/client.js';
 import { ApiClientContext } from './api/context.js';
 import { appRoutes } from './routes.js';
+import { initTheme } from './theme/index.js';
 import './styles.css';
 
+initTheme();
 const router = createBrowserRouter(appRoutes('standalone'));
 const queryClient = new QueryClient();
 const client = createFetchClient();

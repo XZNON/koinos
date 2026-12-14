@@ -90,6 +90,7 @@ test('decisions: record, approve, a newer head stales the draft and holds the se
 
   // 2. A draft on v1 with a proposed send; approving v2 makes it Stale and holds the send.
   await page.goto(`/rooms/${roomId}?panel=drafts`);
+  await page.getByRole('button', { name: 'New draft' }).click();
   await page.getByLabel('Draft title').fill('API note');
   await page.getByLabel('Draft text').fill('The API is REST.');
   await page.getByRole('button', { name: 'Create draft' }).click();

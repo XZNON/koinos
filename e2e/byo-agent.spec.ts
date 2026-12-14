@@ -89,6 +89,7 @@ test('byo agent: create a token, the agent claims a task, the page shows it acti
   const roomHref = (await roomLink.getAttribute('href')) ?? '';
   await page.goto(`${roomHref}?panel=tasks`);
   const panel = page.getByRole('complementary', { name: 'Tasks' });
+  await panel.getByRole('button', { name: 'New task' }).click();
   await panel.getByLabel('Title').fill(title);
   await panel.getByLabel('Brief').fill('The footer overlaps the cookie banner');
   await panel.getByLabel('Expected result').fill('A fixed footer');
@@ -126,6 +127,7 @@ test('byo agent: create a token, the agent claims a task, the page shows it acti
        FROM room r, principal p WHERE r.name = '${roomName}' AND p.display_name = '${agentName}' AND p.kind = 'external_agent';`,
     ]);
     await page.goto(`${roomHref}?panel=tasks`);
+    await panel.getByRole('button', { name: 'New task' }).click();
     await panel.getByLabel('Title').fill(offered);
     await panel.getByLabel('Brief').fill('Look at the header');
     await panel.getByLabel('Expected result').fill('A finding');

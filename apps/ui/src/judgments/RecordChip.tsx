@@ -21,13 +21,13 @@ export function RecordChip({ message }: { message: MessageDto }) {
       <span
         data-testid="record-chip"
         title={CHIP_TEXT}
-        className="inline-flex items-center gap-1 rounded-full bg-yellow-100 py-0.5 pr-1 pl-2.5 text-xs font-medium text-yellow-900"
+        className="inline-flex items-center gap-1 rounded-full bg-advisory-soft py-0.5 pr-1 pl-2.5 text-xs font-medium text-advisory-ink"
       >
         <span>Advisory</span>
         <Button
           variant="ghost"
           size="sm"
-          className="h-5 rounded-full px-2 text-xs text-yellow-900 hover:bg-yellow-200 hover:text-yellow-900"
+          className="h-5 rounded-full px-2 text-xs text-advisory-ink hover:bg-advisory-hover hover:text-advisory-ink"
           onClick={() => setOpen(true)}
         >
           Record?
@@ -36,7 +36,7 @@ export function RecordChip({ message }: { message: MessageDto }) {
           variant="ghost"
           size="sm"
           aria-label="Dismiss the Record? suggestion"
-          className="h-5 rounded-full px-2 text-xs text-yellow-900 hover:bg-yellow-200 hover:text-yellow-900"
+          className="h-5 rounded-full px-2 text-xs text-advisory-ink hover:bg-advisory-hover hover:text-advisory-ink"
           disabled={dismiss.isPending}
           onClick={() => dismiss.mutate({ judgmentId: judgment.judgmentId })}
         >
