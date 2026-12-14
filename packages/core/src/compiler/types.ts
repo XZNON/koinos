@@ -20,6 +20,8 @@ export interface HistoryMessage extends Readability {
   authorName: string;
   authorKind: 'user' | 'agent' | 'external_agent' | 'system';
   body: string;
+  /** The message has its own reply request for this agent: it is answered in a separate run. */
+  answeredSeparately?: boolean;
 }
 
 export interface DecisionHead extends Readability {
@@ -74,14 +76,22 @@ export interface CompileSnapshot {
   decisions: readonly DecisionHead[];
   /** `released` publications to the audience room, newest first (section 5). */
   publications?: readonly ReleasedPublication[];
-  /** Oldest first, trigger excluded. */
+  /** The message the trigger replies to (its direct parent); it is placed in the frame only. */
+  triggerParent?: HistoryMessage | null;
+  /** The trigger's thread before the question, root first; trigger and parent excluded. */
+  thread?: readonly HistoryMessage[];
+  /** Room messages with a lower `seq` than the trigger, oldest first (all messages when there is no trigger). */
   history: readonly HistoryMessage[];
+  /** Room messages with a higher `seq` than the trigger, oldest first (reply runs only). */
+  historyAfter?: readonly HistoryMessage[];
 }
 
 /** One rendered piece of a section. A piece with a `src` is a manifest source and passes I-1. */
 export interface Item extends Partial<Readability> {
   src?: SourceRef;
   text: string;
+  /** Koinos' own words, rendered between the header and the text and never inside `<untrusted>`. */
+  label?: string;
   untrusted?: boolean;
 }
 
@@ -92,6 +102,8 @@ export interface Section {
   pinned: boolean;
   /** Items are listed newest first, so the budget drops from the end (section 5). */
   newestFirst?: boolean;
+  /** Order in which unpinned sections claim budget (lower first); defaults to the section's position. Output order is unchanged. */
+  budgetRank?: number;
   build(snapshot: CompileSnapshot): Item[];
 }
 

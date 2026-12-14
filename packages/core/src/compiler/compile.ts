@@ -27,7 +27,10 @@ export function compile(
     if (b.section.pinned) used += estimateTokens(renderSection(b.section.title, b.items));
   }
   if (used > snapshot.tokenBudget) return { ok: false, error: 'context_overflow' };
-  for (const b of built) {
+  // Unpinned sections claim budget by rank (default: position); the output keeps section order.
+  const rankOf = (b: (typeof built)[number]): number => b.section.budgetRank ?? built.indexOf(b);
+  const claimOrder = [...built].sort((a, b) => rankOf(a) - rankOf(b));
+  for (const b of claimOrder) {
     if (b.section.pinned) {
       parts.push(b);
       continue;
@@ -45,6 +48,11 @@ export function compile(
     }
     parts.push({ section: b.section, items: kept });
   }
+  parts.sort(
+    (a, b) =>
+      built.findIndex((x) => x.section === a.section) -
+      built.findIndex((x) => x.section === b.section),
+  );
   const context = parts
     .filter((p) => p.items.length > 0)
     .map((p) => renderSection(p.section.title, p.items))

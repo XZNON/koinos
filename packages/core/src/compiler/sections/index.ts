@@ -3,7 +3,7 @@ import type { Section } from '../types.js';
 import { decisionsSection } from './decisions.js';
 import { directionSection } from './direction.js';
 import { frameSection } from './frame.js';
-import { historySection } from './history.js';
+import { afterSection, beforeSection, historySection, threadSection } from './history.js';
 import { publicationsSection } from './publications.js';
 import { taskStateSection } from './task-state.js';
 
@@ -13,5 +13,8 @@ export const SECTIONS: readonly Section[] = [
   decisionsSection,
   taskStateSection,
   publicationsSection,
+  threadSection,
   historySection,
+  beforeSection,
+  afterSection,
 ];
