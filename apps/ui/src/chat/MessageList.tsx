@@ -46,9 +46,9 @@ const ARRIVE =
 const REVEAL =
   'opacity-0 transition-[opacity] duration-150 group-hover/row:opacity-100 group-focus-within/row:opacity-100 [@media(hover:none)]:opacity-100';
 
-/** On touch the toolbar is always visible, so it joins the flow under the text and covers nothing. */
+/** On touch the toolbar is always visible: a third grid column at the right end of the first line, bare and muted, so it covers no text and adds no line. */
 export const TOUCH_FLOW =
-  '[@media(hover:none)]:static [@media(hover:none)]:col-start-2 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:justify-self-start [@media(hover:none)]:px-0 [@media(hover:none)]:shadow-none';
+  '[@media(hover:none)]:static [@media(hover:none)]:col-start-3 [@media(hover:none)]:row-start-1 [@media(hover:none)]:-my-2 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:self-start [@media(hover:none)]:border-transparent [@media(hover:none)]:bg-transparent [@media(hover:none)]:px-0 [@media(hover:none)]:shadow-none';
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -89,7 +89,7 @@ export function Item({
       data-seq={message.seq}
       data-author-kind={message.author.kind}
       className={cx(
-        'group/row relative grid scroll-mt-4 grid-cols-[36px_minmax(0,1fr)] gap-x-3 px-4 transition-[background-color] duration-150 hover:bg-sunken focus-within:bg-sunken',
+        'group/row relative grid scroll-mt-4 grid-cols-[36px_minmax(0,1fr)] gap-x-3 [@media(hover:none)]:grid-cols-[36px_minmax(0,1fr)_auto] px-4 transition-[background-color] duration-150 hover:bg-sunken focus-within:bg-sunken',
         grouped ? 'py-0.5' : 'pt-2 pb-0.5',
         fresh && ARRIVE,
       )}
