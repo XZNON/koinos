@@ -1,6 +1,6 @@
 import type { MessageDto, PrincipalRef } from '@koinos/contracts';
-import { Lock, MessageCircle } from 'lucide-react';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { ArrowDown, Lock, MessageCircle } from 'lucide-react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useJudgmentFeed } from '../api/judgments.js';
 import { useReplyRequests } from '../api/chat-queries.js';
 import { useSession } from '../api/queries.js';
@@ -10,9 +10,12 @@ import { WhyPanel } from './WhyPanel.js';
 import { answerLabel, attachAnswers } from './attach.js';
 import { releaseLabel } from '../releases/release-label.js';
 import { MESSAGE_ACTIONS } from './message-actions/index.js';
-import { Avatar, Badge, EmptyState, cx, type Tone } from '../ui/index.js';
+import { Avatar, Badge, Button, EmptyState, cx, type Tone } from '../ui/index.js';
 import { avatarKind } from './avatar-kind.js';
 import { dayKey, dayLabel } from './day.js';
+import { continuesGroup, type GroupEntry } from './group.js';
+import { gutterTime } from './time.js';
+import { followNewest, isNearBottom } from './scroll.js';
 
 /** 10 §3: people by display name; agents carry a label; system is "Koinos". */
 export function authorName(author: PrincipalRef): string {
@@ -39,33 +42,72 @@ function labels(author: PrincipalRef): string[] {
 const ARRIVE =
   'transition-[opacity,translate] duration-200 ease-out starting:opacity-0 motion-safe:starting:translate-y-2';
 
+/** Hover, keyboard focus and touch all reveal the row toolbar and the grouped time. */
+const REVEAL =
+  'opacity-0 transition-[opacity] duration-150 group-hover/row:opacity-100 group-focus-within/row:opacity-100 [@media(hover:none)]:opacity-100';
+
+/** On touch the toolbar is always visible, so it joins the flow under the text and covers nothing. */
+export const TOUCH_FLOW =
+  '[@media(hover:none)]:static [@media(hover:none)]:col-start-2 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:justify-self-start [@media(hover:none)]:px-0 [@media(hover:none)]:shadow-none';
+
+function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+/**
+ * One message row, Slack style (10 §3): a 36 px gutter with the avatar, then the author, labels and
+ * time on one line, then the text. A `grouped` row drops the avatar and header (the author stays as
+ * screen-reader text; the time shows in the gutter on hover or focus). Actions sit in a toolbar at
+ * the top right; notes and chips stay in the flow.
+ */
 export function Item({
   message,
   answerTo,
-  own = false,
+  grouped = false,
   fresh = false,
 }: {
   message: MessageDto;
   answerTo?: string;
-  /** Written by the viewer: sits right in an accent bubble. */
-  own?: boolean;
+  /** Continues the previous row's author group: no avatar, no header. */
+  grouped?: boolean;
   /** Arrived after the first load: fades in. */
   fresh?: boolean;
 }) {
-  const isAgent = message.author.kind === 'agent' || message.author.kind === 'external_agent';
-  const time = new Date(message.createdAt);
+  const name = authorName(message.author);
+  const actions = MESSAGE_ACTIONS.filter((a) => a.appliesTo(message) && (!answerTo || a.onAnswers));
+  const toolbar = actions.filter((a) => a.placement === 'toolbar');
+  const flow = actions.filter((a) => a.placement !== 'toolbar');
+  const time = formatTime(message.createdAt);
+  const fullTime = new Date(message.createdAt).toLocaleString();
   return (
     <div
       id={`message-${message.id}`}
       data-testid={answerTo ? 'answer' : 'message'}
       data-seq={message.seq}
       data-author-kind={message.author.kind}
-      className={cx('flex scroll-mt-4 gap-2.5', own && 'flex-row-reverse', fresh && ARRIVE)}
+      className={cx(
+        'group/row relative grid scroll-mt-4 grid-cols-[36px_minmax(0,1fr)] gap-x-3 px-4 transition-[background-color] duration-150 hover:bg-sunken focus-within:bg-sunken',
+        grouped ? 'py-0.5' : 'pt-2 pb-0.5',
+        fresh && ARRIVE,
+      )}
     >
-      <Avatar name={authorName(message.author)} kind={avatarKind(message.author)} size={28} />
-      <div className={cx('flex min-w-0 max-w-2xl flex-col', own ? 'items-end' : 'items-start')}>
+      {grouped ? (
+        <time
+          dateTime={message.createdAt}
+          title={fullTime}
+          className={cx(
+            'pt-1 text-right text-[11px] leading-5 text-ink-muted tabular-nums',
+            REVEAL,
+          )}
+        >
+          {gutterTime(message.createdAt)}
+        </time>
+      ) : (
+        <Avatar name={name} kind={avatarKind(message.author)} size={36} />
+      )}
+      <div className="min-w-0">
         {answerTo && (
-          <p className="mb-0.5 text-xs text-ink-muted">
+          <div className="mb-0.5 text-xs text-ink-muted">
             {message.replyToId ? (
               <a
                 href={`#message-${message.replyToId}`}
@@ -76,73 +118,94 @@ export function Item({
             ) : (
               answerLabel(answerTo)
             )}
-          </p>
+          </div>
         )}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-          <span className="font-medium text-ink-strong">{authorName(message.author)}</span>
-          {labels(message.author).map((label) => (
-            <Badge key={label} tone={LABEL_TONE[label] ?? 'neutral'}>
-              {label}
-            </Badge>
-          ))}
-          <time
-            dateTime={message.createdAt}
-            title={time.toLocaleString()}
-            className="text-ink-muted"
-          >
-            {time.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-          </time>
-        </div>
+        {grouped ? (
+          <span className="sr-only">{name}</span>
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm leading-5">
+            <span className="font-semibold text-ink-strong">{name}</span>
+            {labels(message.author).map((label) => (
+              <Badge key={label} tone={LABEL_TONE[label] ?? 'neutral'}>
+                {label}
+              </Badge>
+            ))}
+            <time dateTime={message.createdAt} title={fullTime} className="text-xs text-ink-muted">
+              {time}
+            </time>
+          </div>
+        )}
         {message.readOnly && message.author.kind === 'agent' && (
-          <p data-testid="read-only-label" className="mt-1">
+          <div data-testid="read-only-label" className="mt-1">
             <Badge>
               <Lock aria-hidden size={12} strokeWidth={2} absoluteStrokeWidth />
               Read-only
             </Badge>
-          </p>
+          </div>
         )}
         {releaseLabel(message.release) && (
-          <p data-testid="release-label" className="mt-1">
+          <div data-testid="release-label" className="mt-1">
             <Badge tone="info">{releaseLabel(message.release)}</Badge>
-          </p>
+          </div>
         )}
-        <div
-          className={cx(
-            'mt-1 min-w-0 max-w-full text-sm text-ink-strong',
-            own && 'rounded-container rounded-tr-control bg-accent-soft px-3 py-2',
-            !own &&
-              isAgent &&
-              'rounded-container rounded-tl-control border border-transparent bg-app px-3 py-2 shadow-border',
-          )}
-        >
+        <div className="min-w-0 max-w-full text-sm leading-5 text-ink-strong">
           <p className="break-words whitespace-pre-wrap">{message.body}</p>
           {message.author.kind === 'agent' && message.runId !== null && (
             <WhyPanel messageId={message.id} />
           )}
         </div>
-        {(!answerTo || MESSAGE_ACTIONS.some((a) => a.onAnswers && a.appliesTo(message))) && (
+        {flow.length > 0 && (
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            {MESSAGE_ACTIONS.filter((a) => a.appliesTo(message) && (!answerTo || a.onAnswers)).map(
-              (a) => (
-                <a.component key={a.id} message={message} />
-              ),
-            )}
+            {flow.map((a) => (
+              <a.component key={a.id} message={message} />
+            ))}
           </div>
         )}
       </div>
+      {toolbar.length > 0 && (
+        <div
+          role="toolbar"
+          aria-label="Row tools"
+          className={cx(
+            'absolute top-0 right-4 flex -translate-y-1/2 items-center gap-1 rounded-control border border-transparent bg-surface px-1 shadow-raised',
+            TOUCH_FLOW,
+            REVEAL,
+          )}
+        >
+          {toolbar.map((a) => (
+            <a.component key={a.id} message={message} />
+          ))}
+        </div>
+      )}
     </div>
   );
+}
+
+function entryOf(message: MessageDto, interrupted: boolean): GroupEntry {
+  return {
+    authorId: message.author.id,
+    createdAt: message.createdAt,
+    interrupted,
+    authorLabelled: labels(message.author).length > 0,
+    labelled:
+      (message.readOnly === true && message.author.kind === 'agent') ||
+      releaseLabel(message.release) !== null,
+  };
 }
 
 export function MessageList({
   messages,
   roomId: roomIdProp,
+  scroller = null,
 }: {
   messages: MessageDto[];
   roomId?: string;
+  /**
+   * The scrolling ancestor, as an element held in state: a parent's ref is attached after this
+   * component's first layout effects, so a ref object would still be null on the first load.
+   */
+  scroller?: HTMLElement | null;
 }) {
-  const end = useRef<HTMLDivElement>(null);
-  const count = messages.length;
   const roomId = messages[0]?.roomId ?? roomIdProp ?? '';
   const requests = useReplyRequests(roomId);
   useJudgmentFeed(roomId);
@@ -150,52 +213,99 @@ export function MessageList({
   // Messages present at first render are the initial load; only later ones animate in.
   const [initial] = useState(() => new Set(messages.map((m) => m.id)));
   const isFresh = (id: string) => !initial.has(id);
+
+  // Follow the newest message only from near the bottom or after the viewer's own send.
+  const near = useRef(true);
+  const seenNewest = useRef<string | null>(null);
+  const [behind, setBehind] = useState(false);
+  const newest = messages[messages.length - 1];
+  const content = useRef<HTMLDivElement>(null);
+  const scrollToEnd = (smooth: boolean) => {
+    if (!scroller) return;
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true;
+    scroller.scrollTo?.({
+      top: scroller.scrollHeight,
+      behavior: smooth && !calm ? 'smooth' : 'auto',
+    });
+  };
   useEffect(() => {
-    end.current?.scrollIntoView?.({ block: 'end' });
-  }, [count]);
+    if (!scroller) return;
+    const onScroll = () => {
+      near.current = isNearBottom(scroller);
+      setBehind(!near.current);
+    };
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    // Content that grows after the first paint (chips, notes, events) or a resized box (window,
+    // composer) keeps a viewer who was at the bottom there, and leaves one who scrolled up alone.
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            if (near.current) scrollToEnd(false);
+          });
+    observer?.observe(scroller);
+    if (content.current) observer?.observe(content.current);
+    return () => {
+      scroller.removeEventListener('scroll', onScroll);
+      observer?.disconnect();
+    };
+  }, [scroller]);
+  useLayoutEffect(() => {
+    if (!scroller || !newest || newest.id === seenNewest.current) return;
+    const first = seenNewest.current === null;
+    seenNewest.current = newest.id;
+    if (
+      first ||
+      followNewest({ nearBottom: near.current, newestIsOwn: newest.author.id === viewerId })
+    ) {
+      scrollToEnd(false);
+      near.current = true;
+      setBehind(false);
+    } else {
+      setBehind(true);
+    }
+  });
 
   if (messages.length === 0) {
     return (
-      <>
+      <div ref={content}>
         <EmptyState icon={MessageCircle} title="Start the conversation">
           People talk here freely. Address an agent with @, a reply or the agent picker to get an
           answer.
         </EmptyState>
         <TimelineEvents roomId={roomId} />
-      </>
+      </div>
     );
   }
   let lastDay = '';
+  let previous: GroupEntry | null = null;
   return (
-    <>
-      <ol className="flex flex-col gap-4 p-4" aria-label="Messages">
+    <div ref={content}>
+      <ol className="flex flex-col py-3" aria-label="Messages">
         {attachAnswers(messages).map(({ message, answers }) => {
           const day = dayKey(message.createdAt);
           const divider = day !== lastDay;
           lastDay = day;
           const asked = requests.get(message.id) ?? [];
+          const entry = entryOf(message, asked.length > 0 || answers.length > 0);
+          const grouped = !divider && continuesGroup(previous, entry);
+          previous = entry;
           return (
             <Fragment key={message.id}>
               {divider && (
-                <li className="flex items-center gap-3 text-xs text-ink-muted" role="presentation">
+                <li
+                  className="flex items-center gap-3 px-4 pt-3 pb-1 text-xs text-ink-muted"
+                  role="presentation"
+                >
                   <span className="h-px flex-1 bg-line" />
                   {dayLabel(message.createdAt)}
                   <span className="h-px flex-1 bg-line" />
                 </li>
               )}
               <li className="text-sm">
-                <Item
-                  message={message}
-                  own={message.author.id === viewerId}
-                  fresh={isFresh(message.id)}
-                />
+                <Item message={message} grouped={grouped} fresh={isFresh(message.id)} />
                 {asked.length > 0 && (
-                  <div
-                    className={cx(
-                      'mt-1.5 flex flex-wrap gap-1.5',
-                      message.author.id === viewerId ? 'justify-end pr-9' : 'pl-9',
-                    )}
-                  >
+                  <div className="flex flex-wrap gap-1.5 pt-1 pr-4 pl-16">
                     {asked.map((request) => (
                       <ReplyChip
                         key={request.id}
@@ -207,7 +317,10 @@ export function MessageList({
                   </div>
                 )}
                 {answers.length > 0 && (
-                  <ol className="mt-3 ml-3.5 flex flex-col gap-3 border-l-2 border-accent-soft pl-4">
+                  <ol
+                    aria-label="Answers"
+                    className="mt-1 mb-1 ml-[34px] flex flex-col border-l-2 border-field-line"
+                  >
                     {answers.map((answer) => (
                       <li key={answer.id}>
                         <Item
@@ -223,9 +336,25 @@ export function MessageList({
             </Fragment>
           );
         })}
-        <div ref={end} />
       </ol>
       <TimelineEvents roomId={roomId} />
-    </>
+      {behind && (
+        <div className="pointer-events-none sticky bottom-3 h-0">
+          <div className="absolute bottom-0 left-1/2 -translate-x-1/2">
+            <Button
+              variant="secondary"
+              size="sm"
+              className="pointer-events-auto rounded-full shadow-raised"
+              onClick={() => {
+                scrollToEnd(true);
+              }}
+            >
+              <ArrowDown aria-hidden size={14} strokeWidth={2} absoluteStrokeWidth />
+              Jump to latest
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
