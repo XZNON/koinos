@@ -6,6 +6,7 @@ const at = (iso: string): GroupEntry => ({
   createdAt: iso,
   interrupted: false,
   labelled: false,
+  authorLabelled: false,
 });
 
 describe('continuesGroup (same author within 5 minutes, same day, nothing between)', () => {
@@ -52,5 +53,11 @@ describe('continuesGroup (same author within 5 minutes, same day, nothing betwee
 
   it('breaks on an unparsable time', () => {
     expect(continuesGroup(prev, at('not a date'))).toBe(false);
+  });
+
+  it('never groups an agent, external or simulated author (their labels stay visible)', () => {
+    expect(continuesGroup(prev, { ...at('2026-12-10T10:01:00.000Z'), authorLabelled: true })).toBe(
+      false,
+    );
   });
 });

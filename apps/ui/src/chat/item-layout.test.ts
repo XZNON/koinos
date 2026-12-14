@@ -53,6 +53,12 @@ describe('message row layout', () => {
     expect(html).toContain('Hello there');
   });
 
+  it('on touch the toolbar leaves the overlay and joins the flow', () => {
+    const html = render(false);
+    expect(html).toContain('[@media(hover:none)]:static');
+    expect(html).toContain('[@media(hover:none)]:col-start-2');
+  });
+
   it('only the body is a paragraph (the skeleton e2e reads message paragraphs)', () => {
     expect(render(true).match(/<p[ >]/g)).toHaveLength(1);
     expect(render(false).match(/<p[ >]/g)).toHaveLength(1);

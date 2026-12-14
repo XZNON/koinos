@@ -46,6 +46,10 @@ const ARRIVE =
 const REVEAL =
   'opacity-0 transition-[opacity] duration-150 group-hover/row:opacity-100 group-focus-within/row:opacity-100 [@media(hover:none)]:opacity-100';
 
+/** On touch the toolbar is always visible, so it joins the flow under the text and covers nothing. */
+export const TOUCH_FLOW =
+  '[@media(hover:none)]:static [@media(hover:none)]:col-start-2 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:justify-self-start [@media(hover:none)]:px-0 [@media(hover:none)]:shadow-none';
+
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
@@ -164,6 +168,7 @@ export function Item({
           aria-label="Row tools"
           className={cx(
             'absolute top-0 right-4 flex -translate-y-1/2 items-center gap-1 rounded-control border border-transparent bg-surface px-1 shadow-raised',
+            TOUCH_FLOW,
             REVEAL,
           )}
         >
@@ -181,6 +186,7 @@ function entryOf(message: MessageDto, interrupted: boolean): GroupEntry {
     authorId: message.author.id,
     createdAt: message.createdAt,
     interrupted,
+    authorLabelled: labels(message.author).length > 0,
     labelled:
       (message.readOnly === true && message.author.kind === 'agent') ||
       releaseLabel(message.release) !== null,

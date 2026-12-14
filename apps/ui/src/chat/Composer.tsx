@@ -12,7 +12,7 @@ import {
   suggest,
   toggleSelection,
 } from './mentions.js';
-import { decideKey } from './composer-keys.js';
+import { decideKey, isExactHighlight } from './composer-keys.js';
 import { Button, IconButton, Select, cx } from '../ui/index.js';
 
 const MAX_HEIGHT = 200;
@@ -39,8 +39,8 @@ export function Composer({ roomId }: { roomId: string }) {
   const listOpen = query !== null && text.slice(0, caret) !== closedFor;
   const suggestions = listOpen ? suggest(query, candidates) : [];
   const activeIndex = Math.min(active, Math.max(suggestions.length - 1, 0));
-  const exactMatch =
-    query !== null && suggestions.some((c) => c.name.toLowerCase() === query.toLowerCase());
+  // Only the highlighted agent counts: "@Front" with "Front End" highlighted picks, not sends.
+  const exactMatch = isExactHighlight(query, suggestions, activeIndex);
   const isHome = detail.data?.kind === 'home';
   const aboutRooms = (home.data?.houses ?? [])
     .flatMap((h) => h.rooms)
@@ -90,12 +90,15 @@ export function Composer({ roomId }: { roomId: string }) {
       key: event.key,
       shiftKey: event.shiftKey,
       isComposing: event.nativeEvent.isComposing,
+      keyCode: event.keyCode,
+      repeat: event.repeat,
       suggestionCount: suggestions.length,
       activeIndex,
       exactMatch,
     });
     if (decision.type === 'none') return;
     event.preventDefault();
+    if (decision.type === 'ignore') return;
     if (decision.type === 'send') send();
     else if (decision.type === 'move') setActive(decision.index);
     else if (decision.type === 'pick') pick(decision.index);

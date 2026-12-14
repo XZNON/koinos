@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decideKey, type KeyInput } from './composer-keys.js';
+import { decideKey, isExactHighlight, type KeyInput } from './composer-keys.js';
 
 const base: KeyInput = {
   key: 'Enter',
@@ -23,6 +23,16 @@ describe('decideKey', () => {
   it('ignores Enter during IME composition, and the legacy keyCode 229 key', () => {
     expect(decideKey(key({ isComposing: true }))).toEqual({ type: 'none' });
     expect(decideKey(key({ key: 'Process' }))).toEqual({ type: 'none' });
+  });
+
+  it('treats keyCode 229 as composing (Safari confirms with isComposing false)', () => {
+    expect(decideKey(key({ keyCode: 229 }))).toEqual({ type: 'none' });
+  });
+
+  it('swallows a held Enter: no pick, no send', () => {
+    expect(decideKey(key({ repeat: true }))).toEqual({ type: 'ignore' });
+    expect(decideKey(key({ repeat: true, suggestionCount: 2 }))).toEqual({ type: 'ignore' });
+    expect(decideKey(key({ repeat: true, shiftKey: true }))).toEqual({ type: 'none' });
   });
 
   it('leaves ordinary keys alone', () => {
@@ -75,5 +85,16 @@ describe('decideKey', () => {
     it('clamps a stale index', () => {
       expect(decideKey(key({ ...open, activeIndex: 9 }))).toEqual({ type: 'pick', index: 2 });
     });
+  });
+});
+
+describe('isExactHighlight', () => {
+  const list = [{ name: 'Front' }, { name: 'Front End' }];
+  it('is true only for the highlighted suggestion', () => {
+    expect(isExactHighlight('Front', list, 0)).toBe(true);
+    expect(isExactHighlight('front', list, 0)).toBe(true);
+    expect(isExactHighlight('Front', list, 1)).toBe(false);
+    expect(isExactHighlight(null, list, 0)).toBe(false);
+    expect(isExactHighlight('Front', [], 0)).toBe(false);
   });
 });
