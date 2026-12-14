@@ -1,6 +1,6 @@
-import type { RoomAccess, RoomRole } from '@koinos/contracts';
 import { useState } from 'react';
 import { AgentsList } from '../../agents/AgentsList.js';
+import { useRoomAgents } from '../../agents/api.js';
 import { isNotFound } from '../../api/client.js';
 import {
   useHouse,
@@ -12,16 +12,8 @@ import {
 import { useSession } from '../../api/queries.js';
 import { attribute } from '../../lib/attribution.js';
 import { Avatar, Badge, Button, Card, Select } from '../../ui/index.js';
+import { MemberRoles } from './MemberRoles.js';
 import { memberRows } from './member-rows.js';
-
-const ROLES: RoomRole[] = [
-  'publisher',
-  'editor',
-  'backup_reviewer',
-  'disclosure_owner',
-  'decision_authority',
-  'override_stale',
-];
 
 /** Room · members (10 §2): the lead adds members and sets access and roles. */
 export function Members({ roomId }: { roomId: string }) {
@@ -29,6 +21,7 @@ export function Members({ roomId }: { roomId: string }) {
   const room = useRoomDetail(roomId);
   const houses = useHouses();
   const house = useHouse(room.data?.houseId ?? '');
+  const roomAgents = useRoomAgents(roomId);
   const setMember = useSetMember(roomId);
   const remove = useRemoveMember(roomId);
   const [adding, setAdding] = useState('');
@@ -42,6 +35,17 @@ export function Members({ roomId }: { roomId: string }) {
     isHouseAdmin: Boolean(myHouse?.myGrant?.isAdmin),
   });
   const present = new Set(view.rows.map((r) => r.principalId));
+  // An agent is listed once: in the Agents section below, with its access and roles.
+  const agentIds = new Set(roomAgents.data?.items.map((a) => a.principal.id) ?? []);
+  const people = view.rows.filter((r) => !agentIds.has(r.principalId));
+  const rolesFor = (row: (typeof view.rows)[number]) => (
+    <MemberRoles
+      row={row}
+      member={room.data.members.find((m) => m.principal.id === row.principalId)}
+      pending={setMember.isPending}
+      onChange={(change) => setMember.mutate({ principalId: row.principalId, ...change })}
+    />
+  );
   // Only holders of a House grant, and the House's agents, can join a room (ruling 5).
   const candidates = [
     ...(house.data?.grants.map((g) => g.principal) ?? []),
@@ -52,7 +56,7 @@ export function Members({ roomId }: { roomId: string }) {
   return (
     <div className="p-3 text-sm">
       <ul className="flex flex-col gap-2">
-        {view.rows.map((row) => {
+        {people.map((row) => {
           const member = room.data.members.find((m) => m.principal.id === row.principalId);
           const who = member ? attribute(member.principal) : { name: row.name, labels: [] };
           return (
@@ -75,10 +79,6 @@ export function Members({ roomId }: { roomId: string }) {
                       {row.isLead && <Badge tone="accent">Lead</Badge>}
                       {row.viaHouse && <Badge>via House</Badge>}
                     </div>
-                    <div className="text-xs text-ink-muted">
-                      {row.accessLabel}
-                      {row.roles.length > 0 ? ` · ${row.roles.join(', ')}` : ''}
-                    </div>
                   </div>
                   {row.canRemove && (
                     <Button
@@ -91,45 +91,7 @@ export function Members({ roomId }: { roomId: string }) {
                     </Button>
                   )}
                 </div>
-                {row.canEdit && member && (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-2">
-                    {!row.accessFixed && (
-                      <Select
-                        dense
-                        aria-label={`Access for ${row.name}`}
-                        value={member.access}
-                        onChange={(e) =>
-                          setMember.mutate({
-                            principalId: row.principalId,
-                            access: e.target.value as RoomAccess,
-                            roles: row.roles,
-                          })
-                        }
-                      >
-                        <option value="direct">Direct</option>
-                        <option value="ask_only">Ask only</option>
-                      </Select>
-                    )}
-                    {ROLES.map((role) => (
-                      <label key={role} className="flex items-center gap-1 text-xs">
-                        <input
-                          type="checkbox"
-                          checked={row.roles.includes(role)}
-                          onChange={(e) =>
-                            setMember.mutate({
-                              principalId: row.principalId,
-                              access: member.access,
-                              roles: e.target.checked
-                                ? [...row.roles, role]
-                                : row.roles.filter((r) => r !== role),
-                            })
-                          }
-                        />
-                        {role}
-                      </label>
-                    ))}
-                  </div>
-                )}
+                <div className="pl-9">{rolesFor(row)}</div>
               </Card>
             </li>
           );
@@ -168,7 +130,28 @@ export function Members({ roomId }: { roomId: string }) {
           {error.message}
         </p>
       )}
-      <AgentsList roomId={roomId} />
+      <AgentsList
+        roomId={roomId}
+        membership={(id) => {
+          const row = view.rows.find((r) => r.principalId === id);
+          if (!row) return null;
+          return (
+            <div className="flex items-start justify-between gap-2 pl-9">
+              {rolesFor(row)}
+              {row.canRemove && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={remove.isPending}
+                  onClick={() => remove.mutate(row.principalId)}
+                >
+                  Remove {row.name}
+                </Button>
+              )}
+            </div>
+          );
+        }}
+      />
     </div>
   );
 }

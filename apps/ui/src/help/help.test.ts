@@ -106,6 +106,21 @@ describe('help content', () => {
     expect(topicBySlug('nope')).toBeUndefined();
   });
 
+  it('opens every topic and guide with one short plain sentence', () => {
+    for (const topic of topics) {
+      const first = topic.body[0] ?? '';
+      expect(first.startsWith('In short: '), topic.slug).toBe(true);
+      expect(first.length, topic.slug).toBeLessThan(240);
+      expect(first.match(/\./g)?.length, topic.slug).toBe(1);
+    }
+  });
+
+  it('explains agent roles, helpers and tools', () => {
+    const roles = topicBySlug('agent-roles');
+    expect(roles?.body.join(' ')).toContain('helper by <creator>');
+    expect(roles?.body.join(' ')).toContain('Advanced');
+  });
+
   it('keeps the glossary names of the spec', () => {
     const terms = glossary.map((g) => g.term);
     expect(terms).toEqual(expect.arrayContaining(['Workspace', 'House', 'Room master', 'Fencing']));

@@ -27,7 +27,7 @@ export function Releases({ roomId }: { roomId: string }) {
 
   // A member who is not direct in this room gets not_found; the panel says who can see answers.
   if (isNotFound(list.error)) return <p className="p-3 text-sm">{emptyLine(roomName)}</p>;
-  if (!list.data) return <p className="p-3 text-sm text-gray-500">Loading…</p>;
+  if (!list.data) return <p className="p-3 text-sm text-ink-muted">Loading…</p>;
   const rows = releaseRows(list.data);
   const canAct = rows.some((r) => r.buttons.length > 0);
 

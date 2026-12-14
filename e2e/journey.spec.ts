@@ -167,6 +167,7 @@ const newTask = async (
 ): Promise<string> => {
   await go(`/rooms/${frontend}?panel=tasks`);
   const panel = page.getByRole('complementary', { name: 'Tasks' });
+  await panel.getByRole('button', { name: 'New task' }).click();
   await panel.getByLabel('Title').fill(title);
   await panel.getByLabel('Brief').fill(brief);
   await panel.getByLabel('Expected result').fill('A finding');
@@ -306,6 +307,7 @@ test('5 dependency: the verify child waits for Build 42; Ben completes it; the Q
 
 test('6 hold: the agent revises the draft; Ben places an editing hold; the card says Paused by Ben', async () => {
   await go(`/rooms/${frontend}?panel=drafts`);
+  await page.getByRole('button', { name: 'New draft' }).click();
   await page.getByLabel('Draft title').fill('Status update');
   await page.getByLabel('Draft text').fill('Checkout status.');
   await page.getByRole('button', { name: 'Create draft' }).click();
@@ -569,6 +571,7 @@ test('13 unknown outcome: the dropped Jira reply shows the P0 bar; Check again r
   // 10 section 8 step 13: Casey has led Frontend since step 11, so the session goes back to Asha, who writes the draft.
   await transferBackToAsha();
   await go(`/rooms/${frontend}?panel=drafts`);
+  await page.getByRole('button', { name: 'New draft' }).click();
   await page.getByLabel('Draft title').fill('Second update');
   await page.getByLabel('Draft text').fill('Checkout retries are now at most 5.');
   await page.getByRole('button', { name: 'Create draft' }).click();
@@ -632,6 +635,7 @@ test('14 own agent: a personal access token claims a task under a lease', async 
   await go(`/rooms/${frontend}?panel=tasks`);
   const panel = page.getByRole('complementary', { name: 'Tasks' });
   const title = `Fix the footer ${run}`;
+  await panel.getByRole('button', { name: 'New task' }).click();
   await panel.getByLabel('Title').fill(title);
   await panel.getByLabel('Brief').fill('The footer overlaps the cookie banner [fake:j-work]');
   await panel.getByLabel('Expected result').fill('A fixed footer');

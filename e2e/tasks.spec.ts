@@ -71,6 +71,7 @@ test('tasks: create, assign, accept, report; the result shows on the board, the 
   await page.goto(`${roomHref}?panel=tasks`);
   const panel = page.getByRole('complementary', { name: 'Tasks' });
   await expect(panel.getByText('No tasks yet.')).toBeVisible();
+  await panel.getByRole('button', { name: 'New task' }).click();
   await panel.getByLabel('Title').fill(title);
   await panel.getByLabel('Brief').fill('Check the checkout form end to end');
   await panel.getByLabel('Expected result').fill('A pass or fail with the finding');
@@ -119,6 +120,7 @@ test('tasks: create, assign, accept, report; the result shows on the board, the 
     const agentTitle = `Verify cart ${run}`;
     await page.goto(`${roomHref}?panel=tasks`);
     const tasks = page.getByRole('complementary', { name: 'Tasks' });
+    await tasks.getByRole('button', { name: 'New task' }).click();
     await tasks.getByLabel('Title').fill(agentTitle);
     await tasks.getByLabel('Brief').fill('Check the cart');
     await tasks.getByLabel('Expected result').fill('A finding');
