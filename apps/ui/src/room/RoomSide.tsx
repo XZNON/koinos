@@ -1,5 +1,6 @@
 import type { RoomKind } from '@koinos/contracts';
 import type { ReactNode } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { useRoomDetail, useRoomPresence } from '../api/places.js';
 import { avatarKind } from '../chat/avatar-kind.js';
@@ -34,11 +35,11 @@ function PresenceStack({ roomId }: { roomId: string }) {
             name={attribute(p).name}
             kind={avatarKind(p)}
             size={24}
-            className="ring-2 ring-surface"
+            className="ring-2 ring-header"
           />
         ))}
         {more > 0 && (
-          <span className="z-10 flex size-6 items-center justify-center rounded-full bg-sunken text-[10px] font-medium text-ink ring-2 ring-surface">
+          <span className="z-10 flex size-6 items-center justify-center rounded-full bg-sunken text-[10px] font-medium text-ink ring-2 ring-header">
             +{more}
           </span>
         )}
@@ -61,9 +62,9 @@ export function RoomFrame({ roomId, children }: { roomId: string; children: Reac
   const Panel = active?.component;
   const kindBadge = detail.data ? KIND_BADGE[detail.data.kind] : undefined;
   return (
-    <div className="flex h-full flex-col bg-surface">
+    <div className="flex h-full flex-col bg-chat">
       {loaded && detail.data && (
-        <header className="border-b border-line px-4 pt-3">
+        <header className="shrink-0 border-b border-line bg-header px-4 pt-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
               <h1 className="truncate text-base font-semibold text-ink-strong">
@@ -80,7 +81,11 @@ export function RoomFrame({ roomId, children }: { roomId: string; children: Reac
             </div>
             <PresenceStack roomId={roomId} />
           </div>
-          <div role="tablist" data-tour="room-tabs" className="mt-2 flex gap-1">
+          <div
+            role="tablist"
+            data-tour="room-tabs"
+            className="-mx-4 mt-2 flex gap-1 overflow-x-auto overscroll-x-contain px-4 pb-px"
+          >
             {ROOM_PANELS.map((p) => {
               const on = active?.id === p.id;
               return (
@@ -89,7 +94,10 @@ export function RoomFrame({ roomId, children }: { roomId: string; children: Reac
                   role="tab"
                   aria-selected={on}
                   to={on ? '?' : `?panel=${p.id}`}
-                  className={tabClass(on, 'inline-flex items-center gap-1.5')}
+                  className={tabClass(
+                    on,
+                    'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap',
+                  )}
                 >
                   <p.icon aria-hidden size={16} strokeWidth={on ? 2 : 1.5} absoluteStrokeWidth />
                   {p.title}
@@ -99,14 +107,21 @@ export function RoomFrame({ roomId, children }: { roomId: string; children: Reac
           </div>
         </header>
       )}
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         <div className="min-w-0 flex-1">{children}</div>
         {loaded && active && Panel && (
           <aside
             aria-label={active.title}
-            className="flex w-96 shrink-0 flex-col overflow-hidden border-l border-line bg-app"
+            className="flex flex-col overflow-hidden border-line bg-panel max-lg:absolute max-lg:inset-0 max-lg:z-10 lg:w-96 lg:shrink-0 lg:border-l"
           >
-            <div className="flex items-center gap-2 border-b border-line bg-surface px-4 py-1.5 text-sm font-semibold text-ink-strong">
+            <div className="flex items-center gap-2 border-b border-line bg-panel-head px-4 py-1.5 text-sm font-semibold text-ink-strong">
+              <Link
+                to="?"
+                aria-label="Back to chat"
+                className="-ml-2 inline-flex size-8 items-center justify-center rounded-control text-ink hover:bg-sunken hover:text-ink-strong lg:hidden"
+              >
+                <ArrowLeft aria-hidden size={16} strokeWidth={1.5} absoluteStrokeWidth />
+              </Link>
               <span aria-hidden className="flex items-center gap-2">
                 <active.icon size={16} strokeWidth={2} absoluteStrokeWidth />
                 {active.title}

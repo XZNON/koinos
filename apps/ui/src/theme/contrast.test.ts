@@ -1,0 +1,131 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+
+/** `--color-x: oklch(L C H);` declarations inside the block that starts at `marker`. */
+function tokens(marker: string, base: Record<string, string> = {}): Record<string, string> {
+  const at = css.indexOf(marker);
+  if (at < 0) throw new Error(`no block ${marker}`);
+  const open = css.indexOf('{', at);
+  let depth = 0;
+  let close = open;
+  for (let i = open; i < css.length; i += 1) {
+    if (css[i] === '{') depth += 1;
+    if (css[i] === '}') depth -= 1;
+    if (depth === 0) {
+      close = i;
+      break;
+    }
+  }
+  const out = { ...base };
+  for (const m of css.slice(open, close).matchAll(/--color-([\w-]+):\s*(oklch\([^)]*\))/g)) {
+    out[m[1] as string] = m[2] as string;
+  }
+  return out;
+}
+
+function luminance(oklch: string): number {
+  const [l = 0, c = 0, h = 0] = (oklch.match(/oklch\(([^)]*)\)/)?.[1] ?? '')
+    .split(/[\s/]+/)
+    .map(Number);
+  const a = c * Math.cos((h * Math.PI) / 180);
+  const b = c * Math.sin((h * Math.PI) / 180);
+  const l_ = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m_ = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s_ = (l - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const rgb = [
+    4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+    -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+    -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_,
+  ].map((v) => Math.min(1, Math.max(0, v)));
+  return 0.2126 * (rgb[0] ?? 0) + 0.7152 * (rgb[1] ?? 0) + 0.0722 * (rgb[2] ?? 0);
+}
+
+function ratio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const light = tokens('@theme static');
+const themes = { light, dark: tokens(":root[data-theme='dark']", light) };
+const SURFACES = [
+  'app',
+  'surface',
+  'sunken',
+  'header',
+  'sidebar',
+  'chat',
+  'composer',
+  'panel',
+  'panel-head',
+  'rail',
+];
+const PAIRS: [string, string][] = [
+  ['on-accent', 'accent'],
+  ['on-accent', 'accent-strong'],
+  ['accent-ink', 'accent-soft'],
+  ['on-danger', 'danger'],
+  ['on-danger', 'danger-strong'],
+  ['danger-ink', 'danger-soft'],
+  ['info-ink', 'info-soft'],
+  ['success-ink', 'success-soft'],
+  ['warning-ink', 'warning-soft'],
+  ['on-agent', 'agent'],
+  ['advisory-ink', 'advisory-soft'],
+  ['advisory-ink', 'advisory-hover'],
+  ['amber-ink', 'amber-soft'],
+  ['on-p0', 'p0'],
+  ['on-p0', 'p0-ok'],
+  ['ink', 'accent-soft'],
+];
+
+describe.each(Object.entries(themes))('%s theme contrast', (_name, t) => {
+  const get = (k: string) => {
+    const v = t[k];
+    if (!v) throw new Error(`missing token ${k}`);
+    return v;
+  };
+  it.each(['ink-strong', 'ink', 'ink-muted'].flatMap((i) => SURFACES.map((s) => [i, s])))(
+    'text %s on %s is at least 4.5:1',
+    (ink, surface) => {
+      expect(ratio(get(ink), get(surface))).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+  it.each(SURFACES)('input border is at least 3:1 on %s', (surface) => {
+    expect(ratio(get('field-line'), get(surface))).toBeGreaterThanOrEqual(3);
+  });
+  it.each(PAIRS)('%s on %s is at least 4.5:1', (fg, bg) => {
+    expect(ratio(get(fg), get(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+  it('neighbouring regions differ and the divider is visible', () => {
+    const pairs: [string, string][] = [
+      ['header', 'sidebar'],
+      ['sidebar', 'app'],
+      ['chat', 'composer'],
+      ['chat', 'rail'],
+      ['chat', 'panel'],
+      ['panel', 'panel-head'],
+      ['header', 'chat'],
+    ];
+    for (const [a, b] of pairs) expect(get(a)).not.toBe(get(b));
+    for (const s of SURFACES) expect(ratio(get('line'), get(s))).toBeGreaterThan(1.1);
+  });
+  it('dark redefines every colour token', () => {
+    expect(Object.keys(themes.dark).sort()).toEqual(Object.keys(light).sort());
+  });
+});
+
+describe('dark block', () => {
+  it('redefines each light colour token', () => {
+    const own = Object.keys(tokens(":root[data-theme='dark']"));
+    expect(own.sort()).toEqual(Object.keys(light).sort());
+  });
+});
+
+describe('ratio', () => {
+  it('measures white on black as 21:1 and oklch 0.5 grey on white as 6:1', () => {
+    expect(ratio('oklch(1 0 0)', 'oklch(0 0 0)')).toBeCloseTo(21, 0);
+    expect(ratio('oklch(0.5 0 0)', 'oklch(1 0 0)')).toBeCloseTo(6, 1);
+  });
+});

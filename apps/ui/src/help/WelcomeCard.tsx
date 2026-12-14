@@ -42,7 +42,7 @@ export function WelcomeCard() {
       </Part>
       <Part index={2}>
         <div className="mt-4 flex gap-2">
-          <Button size="sm" onClick={tour.start}>
+          <Button variant="primary" size="sm" onClick={tour.start}>
             Start the tour
           </Button>
           <Button

@@ -1,4 +1,4 @@
-import { ChevronRight, Search } from 'lucide-react';
+import { ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useParams } from 'react-router';
 import { Badge, Button, Card, cx, Input } from '../ui/index.js';
@@ -22,20 +22,21 @@ const navItem = ({ isActive }: { isActive: boolean }) =>
     'block rounded-control px-2 py-1.5 text-sm transition-[background-color,color] duration-100 ease-out',
     isActive
       ? 'bg-accent-soft font-medium text-accent-ink'
-      : 'text-ink hover:bg-line/60 hover:text-ink-strong',
+      : 'text-ink hover:bg-line hover:text-ink-strong',
   );
 
 /** `/help` and `/help/:topic`: static content written from docs/spec, searched on the client. */
 export function Help() {
   const { topic: slug } = useParams();
   const [query, setQuery] = useState('');
+  const [topicsOpen, setTopicsOpen] = useState(false);
   const tour = useTour();
   const searching = query.trim() !== '';
   const hits = searchHelp(query);
 
   return (
     <div className="flex min-h-full flex-col md:flex-row">
-      <aside className="shrink-0 border-b border-line bg-sunken p-3 md:w-64 md:border-r md:border-b-0">
+      <aside className="shrink-0 border-b border-line bg-sidebar p-3 md:w-64 md:border-r md:border-b-0">
         <label className="relative block">
           <span className="sr-only">Search help</span>
           <Search
@@ -53,7 +54,31 @@ export function Help() {
             className="pl-8"
           />
         </label>
-        <nav aria-label="Help topics" className="mt-3 flex flex-col gap-3">
+        <button
+          type="button"
+          aria-expanded={topicsOpen}
+          aria-controls="help-topics"
+          onClick={() => setTopicsOpen((open) => !open)}
+          className="mt-2 flex h-8 w-full items-center justify-between rounded-control px-2 text-sm font-medium text-ink-strong hover:bg-line md:hidden"
+        >
+          Topics
+          <ChevronDown
+            aria-hidden
+            size={16}
+            strokeWidth={1.5}
+            absoluteStrokeWidth
+            className={cx(
+              'motion-safe:transition-[rotate] motion-safe:duration-150',
+              topicsOpen && 'rotate-180',
+            )}
+          />
+        </button>
+        <nav
+          id="help-topics"
+          aria-label="Help topics"
+          onClick={() => setTopicsOpen(false)}
+          className={cx('mt-3 flex-col gap-3 md:flex', topicsOpen ? 'flex' : 'hidden')}
+        >
           {GROUPS.map((group) => (
             <div key={group}>
               <p className="mb-1 px-2 text-xs font-medium tracking-wide text-ink-muted uppercase">
@@ -139,7 +164,13 @@ function FlowStrip() {
       <ol className="flex flex-wrap items-center gap-1.5">
         {flowStrip.map((item, index) => (
           <li key={item.label} className="flex items-center gap-1.5">
-            {index > 0 && (
+            <Link
+              to={`/help/${item.topic}`}
+              className="rounded-control bg-accent-soft px-2.5 py-1 text-sm font-medium text-accent-ink hover:bg-accent-soft/60"
+            >
+              {item.label}
+            </Link>
+            {index < flowStrip.length - 1 && (
               <ChevronRight
                 aria-hidden
                 size={16}
@@ -148,12 +179,6 @@ function FlowStrip() {
                 className="text-ink-muted"
               />
             )}
-            <Link
-              to={`/help/${item.topic}`}
-              className="rounded-control bg-accent-soft px-2.5 py-1 text-sm font-medium text-accent-ink hover:bg-accent-soft/60"
-            >
-              {item.label}
-            </Link>
           </li>
         ))}
       </ol>

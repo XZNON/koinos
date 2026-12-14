@@ -12,10 +12,12 @@ export function InboxBell() {
     <Link
       to="/inbox"
       aria-label="Inbox"
-      className="flex h-8 items-center gap-1.5 rounded-control px-2 text-sm text-ink transition-[background-color,color] duration-150 ease-out hover:bg-sunken hover:text-ink-strong"
+      className="flex h-8 items-center gap-1.5 rounded-control px-2 max-md:px-1.5 text-sm text-ink transition-[background-color,color] duration-150 ease-out hover:bg-sunken hover:text-ink-strong"
     >
       <Bell aria-hidden size={16} strokeWidth={1.5} absoluteStrokeWidth />
-      <span aria-hidden>Inbox</span>
+      <span aria-hidden className="max-md:hidden">
+        Inbox
+      </span>
       {view.label && (
         <Badge tone="neutral" data-testid="bell-unread" className="px-1.5 py-0">
           {view.label}

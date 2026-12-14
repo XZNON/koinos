@@ -11,7 +11,7 @@ export function AmberBar() {
     <p
       role="status"
       data-testid="amber-bar"
-      className="flex items-center gap-2 border-b border-amber-300 bg-amber-100 px-4 py-1.5 text-sm text-amber-900"
+      className="flex items-center gap-2 border-b border-amber-line bg-amber-soft px-4 py-1.5 text-sm text-amber-ink"
     >
       <TriangleAlert
         aria-hidden
