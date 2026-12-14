@@ -56,7 +56,7 @@ export function IdName({
         className,
       )}
     >
-      {textured ? <span className="id-plate px-0.5">{children}</span> : children}
+      {children}
     </span>
   );
 }
