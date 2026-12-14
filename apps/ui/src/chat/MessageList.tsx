@@ -1,7 +1,6 @@
 import type { MessageDto, PrincipalRef } from '@koinos/contracts';
 import { ArrowDown, Lock, MessageCircle } from 'lucide-react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { RefObject } from 'react';
 import { useJudgmentFeed } from '../api/judgments.js';
 import { useReplyRequests } from '../api/chat-queries.js';
 import { useSession } from '../api/queries.js';
@@ -15,6 +14,7 @@ import { Avatar, Badge, Button, EmptyState, cx, type Tone } from '../ui/index.js
 import { avatarKind } from './avatar-kind.js';
 import { dayKey, dayLabel } from './day.js';
 import { continuesGroup, type GroupEntry } from './group.js';
+import { gutterTime } from './time.js';
 import { followNewest, isNearBottom } from './scroll.js';
 
 /** 10 §3: people by display name; agents carry a label; system is "Koinos". */
@@ -96,7 +96,7 @@ export function Item({
             REVEAL,
           )}
         >
-          {time}
+          {gutterTime(message.createdAt)}
         </time>
       ) : (
         <Avatar name={name} kind={avatarKind(message.author)} size={36} />
@@ -190,12 +190,15 @@ function entryOf(message: MessageDto, interrupted: boolean): GroupEntry {
 export function MessageList({
   messages,
   roomId: roomIdProp,
-  scrollRef,
+  scroller = null,
 }: {
   messages: MessageDto[];
   roomId?: string;
-  /** The scrolling ancestor. Without it the list never moves the view. */
-  scrollRef?: RefObject<HTMLElement | null>;
+  /**
+   * The scrolling ancestor, as an element held in state: a parent's ref is attached after this
+   * component's first layout effects, so a ref object would still be null on the first load.
+   */
+  scroller?: HTMLElement | null;
 }) {
   const roomId = messages[0]?.roomId ?? roomIdProp ?? '';
   const requests = useReplyRequests(roomId);
@@ -210,24 +213,39 @@ export function MessageList({
   const seenNewest = useRef<string | null>(null);
   const [behind, setBehind] = useState(false);
   const newest = messages[messages.length - 1];
+  const content = useRef<HTMLDivElement>(null);
   const scrollToEnd = (smooth: boolean) => {
-    const el = scrollRef?.current;
-    if (!el) return;
+    if (!scroller) return;
     const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true;
-    el.scrollTo?.({ top: el.scrollHeight, behavior: smooth && !calm ? 'smooth' : 'auto' });
+    scroller.scrollTo?.({
+      top: scroller.scrollHeight,
+      behavior: smooth && !calm ? 'smooth' : 'auto',
+    });
   };
   useEffect(() => {
-    const el = scrollRef?.current;
-    if (!el) return;
+    if (!scroller) return;
     const onScroll = () => {
-      near.current = isNearBottom(el);
+      near.current = isNearBottom(scroller);
       setBehind(!near.current);
     };
-    el.addEventListener('scroll', onScroll, { passive: true });
-    return () => el.removeEventListener('scroll', onScroll);
-  }, [scrollRef]);
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    // Content that grows after the first paint (chips, notes, events) or a resized box (window,
+    // composer) keeps a viewer who was at the bottom there, and leaves one who scrolled up alone.
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            if (near.current) scrollToEnd(false);
+          });
+    observer?.observe(scroller);
+    if (content.current) observer?.observe(content.current);
+    return () => {
+      scroller.removeEventListener('scroll', onScroll);
+      observer?.disconnect();
+    };
+  }, [scroller]);
   useLayoutEffect(() => {
-    if (!newest || newest.id === seenNewest.current) return;
+    if (!scroller || !newest || newest.id === seenNewest.current) return;
     const first = seenNewest.current === null;
     seenNewest.current = newest.id;
     if (
@@ -244,19 +262,19 @@ export function MessageList({
 
   if (messages.length === 0) {
     return (
-      <>
+      <div ref={content}>
         <EmptyState icon={MessageCircle} title="Start the conversation">
           People talk here freely. Address an agent with @, a reply or the agent picker to get an
           answer.
         </EmptyState>
         <TimelineEvents roomId={roomId} />
-      </>
+      </div>
     );
   }
   let lastDay = '';
   let previous: GroupEntry | null = null;
   return (
-    <>
+    <div ref={content}>
       <ol className="flex flex-col py-3" aria-label="Messages">
         {attachAnswers(messages).map(({ message, answers }) => {
           const day = dayKey(message.createdAt);
@@ -331,6 +349,6 @@ export function MessageList({
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

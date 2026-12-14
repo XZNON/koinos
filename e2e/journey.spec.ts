@@ -271,6 +271,23 @@ test('3b composer keys: Enter posts exactly once, Shift+Enter adds a line and do
   );
 });
 
+test('3c a room with more messages than fit opens on the newest one', async () => {
+  await go(`/rooms/${frontend}`);
+  for (const n of [1, 2, 3, 4, 5, 6]) {
+    await page.getByRole('textbox', { name: 'Message', exact: true }).fill(`scroll filler ${n}`);
+    await page.getByRole('textbox', { name: 'Message', exact: true }).press('Enter');
+    await expect(page.getByText(`scroll filler ${n}`, { exact: true })).toBeVisible();
+  }
+  await page.setViewportSize({ width: 1280, height: 420 });
+  try {
+    await go(`/rooms/${frontend}`);
+    await expect(page.getByText('scroll filler 6', { exact: true })).toBeInViewport();
+    await expect(page.getByText('scroll filler 1', { exact: true })).not.toBeInViewport();
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+});
+
 test('4 ask: the Frontend master asks Backend, Ben releases, Frontend sees it; Why? names the unreadable request', async () => {
   await go(`/rooms/${frontend}`);
   await say(`@Frontend master ask Backend about retries [fake:j-ask=${backend}]`);
