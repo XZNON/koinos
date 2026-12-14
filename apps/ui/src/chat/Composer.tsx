@@ -106,7 +106,7 @@ export function Composer({ roomId }: { roomId: string }) {
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2 border-t border-line bg-surface p-3">
+    <form onSubmit={submit} className="flex flex-col gap-2 border-t border-line bg-composer p-3">
       {candidates.length > 0 && (
         <fieldset className="flex flex-wrap items-center gap-1.5 text-xs">
           <legend className="sr-only">Address agents</legend>

@@ -1,4 +1,3 @@
-import type { RoomKind } from '@koinos/contracts';
 import type { ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -9,13 +8,9 @@ import { InfoTip } from '../help/index.js';
 import { attribute } from '../lib/attribution.js';
 import { useIsDesktop } from '../shell/useIsDesktop.js';
 import { Avatar, Badge, tabClass } from '../ui/index.js';
+import { escapeBelongsToOverlay } from './escape.js';
+import { KIND_BADGE } from './kind-badge.js';
 import { ROOM_PANELS } from './panels/index.js';
-
-const KIND_BADGE: Partial<Record<RoomKind, string>> = {
-  room: 'Room',
-  private: 'Private room',
-  workroom: 'Workroom',
-};
 
 /** Who is in the room right now (10 §5): a heartbeat every 15 s, read with the 2 s poll. Shown as an avatar stack; the names stay as text. */
 function PresenceStack({ roomId }: { roomId: string }) {
@@ -123,7 +118,7 @@ export function RoomFrame({ roomId, children }: { roomId: string; children: Reac
                   to={on ? '?' : `?panel=${p.id}`}
                   className={tabClass(
                     on,
-                    'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap',
+                    'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap focus-visible:outline-offset-[-2px]',
                   )}
                 >
                   <p.icon aria-hidden size={16} strokeWidth={on ? 2 : 1.5} absoluteStrokeWidth />
@@ -142,7 +137,8 @@ export function RoomFrame({ roomId, children }: { roomId: string; children: Reac
           <aside
             aria-label={active.title}
             onKeyDown={(event) => {
-              if (event.key === 'Escape' && covering) void navigate('?');
+              if (event.key === 'Escape' && covering && !escapeBelongsToOverlay(event.target))
+                void navigate('?');
             }}
             className="flex flex-col overflow-hidden border-line bg-panel max-lg:absolute max-lg:inset-0 max-lg:z-10 lg:w-96 lg:shrink-0 lg:border-l"
           >

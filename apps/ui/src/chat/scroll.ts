@@ -15,3 +15,17 @@ export function isNearBottom(box: ScrollBox, threshold: number = NEAR_BOTTOM_PX)
 export function followNewest(input: { nearBottom: boolean; newestIsOwn: boolean }): boolean {
   return input.nearBottom || input.newestIsOwn;
 }
+
+/**
+ * Whether the reader still follows the newest message after a scroll event. Only a move upwards
+ * may end following: content that grew after a programmatic scroll to the end raises
+ * `scrollHeight` and leaves `scrollTop` where it was, which must not look like the reader left.
+ */
+export function followAfterScroll(input: {
+  box: ScrollBox;
+  lastTop: number;
+  following: boolean;
+}): boolean {
+  if (isNearBottom(input.box)) return true;
+  return input.box.scrollTop < input.lastTop ? false : input.following;
+}

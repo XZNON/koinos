@@ -49,7 +49,11 @@ export function InfoTip({
   }, [open]);
 
   return (
-    <span ref={root} className={cx('relative inline-flex', className)}>
+    <span
+      ref={root}
+      data-overlay={mounted ? '' : undefined}
+      className={cx('relative inline-flex', className)}
+    >
       <IconButton
         ref={button}
         label={`About ${screen}`}

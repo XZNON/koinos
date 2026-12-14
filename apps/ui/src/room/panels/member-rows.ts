@@ -56,3 +56,19 @@ export function memberRows(
   });
   return { rows, canAdd: canManage && manages };
 }
+
+/**
+ * The rows listed as people. An agent is listed once, in the Agents section. While the room's
+ * agents load, agent rows stay out of the people list from the start; if the query failed they
+ * are listed after all.
+ */
+export function peopleRows(
+  rows: MemberRow[],
+  agents: { status: 'pending' | 'error' | 'success'; ids: ReadonlySet<string> },
+): MemberRow[] {
+  return rows.filter((r) =>
+    agents.status === 'pending'
+      ? r.kind !== 'agent' && r.kind !== 'external_agent'
+      : !agents.ids.has(r.principalId),
+  );
+}
