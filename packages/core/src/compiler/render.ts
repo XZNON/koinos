@@ -10,7 +10,8 @@ export function wrapUntrusted(text: string): string {
 
 export function renderItem(item: Item): string {
   const body = item.untrusted ? wrapUntrusted(item.text) : item.text;
-  return item.src ? `${srcHeader(item.src)}\n${body}` : body;
+  const labelled = item.label ? `${item.label}\n${body}` : body;
+  return item.src ? `${srcHeader(item.src)}\n${labelled}` : labelled;
 }
 
 export function renderSection(title: string, items: readonly Item[]): string {

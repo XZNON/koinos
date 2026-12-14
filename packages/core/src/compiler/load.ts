@@ -12,6 +12,18 @@ import type {
 
 export const HISTORY_LIMIT = 60;
 export const ABOUT_ROOM_HISTORY_LIMIT = 20;
+/** Thread messages before the question (the root is always kept) and room messages after it. */
+export const THREAD_LIMIT = 30;
+export const AFTER_LIMIT = 30;
+
+async function threadRootOf(tx: Tx, messageId: string): Promise<string | null> {
+  const row = await tx
+    .selectFrom('message')
+    .select('thread_root_id')
+    .where('id', '=', messageId)
+    .executeTakeFirst();
+  return row?.thread_root_id ?? null;
+}
 
 export interface LoadedContext {
   snapshot: CompileSnapshot;
@@ -106,17 +118,105 @@ export async function loadSnapshot(
     });
   };
 
-  const recent = await tx
-    .selectFrom('message')
-    .select(['id', 'author_principal_id', 'body'])
-    .where('room_id', '=', room.id)
-    // A release message is compiled through section 5 while its publication is `released`.
-    .where('publication_id', 'is', null)
-    .where('id', '<>', triggerMessageId ?? crypto.randomUUID())
-    .orderBy('seq', 'desc')
-    .limit(HISTORY_LIMIT)
-    .execute();
-  let history = await toHistory(recent.reverse(), readers);
+  // Reply runs split the room around the question by `seq` (08 §2 section 7). The question, its direct
+  // parent and its thread are placed once, in the frame or the thread list, and left out of both room
+  // lists. Release messages (`publication_id` set) are compiled through section 5, never here.
+  const messageCols = ['id', 'author_principal_id', 'body'] as const;
+  type MessageRow = { id: string; author_principal_id: string; body: string };
+  let parentRow: MessageRow | undefined;
+  let threadRows: MessageRow[] = [];
+  let afterRows: MessageRow[] = [];
+  let recent: MessageRow[];
+  if (trigger) {
+    if (trigger.reply_to_id) {
+      parentRow = await tx
+        .selectFrom('message')
+        .select(messageCols)
+        .where('id', '=', trigger.reply_to_id)
+        .where('room_id', '=', room.id)
+        .where('publication_id', 'is', null)
+        .executeTakeFirst();
+    }
+    // A reply to a top-level message starts that message's thread (as the bridge does for agents).
+    const rootId =
+      trigger.thread_root_id ??
+      (parentRow ? ((await threadRootOf(tx, parentRow.id)) ?? parentRow.id) : null);
+    const placed = new Set([trigger.id, ...(parentRow ? [parentRow.id] : [])]);
+    if (rootId) {
+      const base = () =>
+        tx
+          .selectFrom('message')
+          .select(messageCols)
+          .where('room_id', '=', room.id)
+          .where('publication_id', 'is', null)
+          .where('seq', '<', trigger.seq)
+          .where('id', 'not in', [...placed]);
+      const replies = await base()
+        .where('thread_root_id', '=', rootId)
+        .orderBy('seq', 'desc')
+        .limit(THREAD_LIMIT)
+        .execute();
+      const root = placed.has(rootId)
+        ? undefined
+        : await base().where('id', '=', rootId).executeTakeFirst();
+      threadRows = [...(root ? [root] : []), ...replies.reverse()];
+    }
+    for (const r of threadRows) placed.add(r.id);
+    recent = await tx
+      .selectFrom('message')
+      .select(messageCols)
+      .where('room_id', '=', room.id)
+      .where('publication_id', 'is', null)
+      .where('seq', '<', trigger.seq)
+      .where('id', 'not in', [...placed])
+      .orderBy('seq', 'desc')
+      .limit(HISTORY_LIMIT)
+      .execute();
+    afterRows = await tx
+      .selectFrom('message')
+      .select(messageCols)
+      .where('room_id', '=', room.id)
+      .where('publication_id', 'is', null)
+      .where('seq', '>', trigger.seq)
+      .where('id', 'not in', [...placed])
+      .orderBy('seq', 'desc')
+      .limit(AFTER_LIMIT)
+      .execute();
+    afterRows.reverse();
+  } else {
+    recent = await tx
+      .selectFrom('message')
+      .select(messageCols)
+      .where('room_id', '=', room.id)
+      // A release message is compiled through section 5 while its publication is `released`.
+      .where('publication_id', 'is', null)
+      .orderBy('seq', 'desc')
+      .limit(HISTORY_LIMIT)
+      .execute();
+  }
+  // A message with its own reply request for this agent is answered in a separate run.
+  const candidateIds = [...recent, ...afterRows, ...threadRows].map((m) => m.id);
+  const separate = new Set(
+    candidateIds.length === 0
+      ? []
+      : (
+          await tx
+            .selectFrom('reply_request')
+            .select('message_id')
+            .where('room_id', '=', room.id)
+            .where('agent_principal_id', '=', run.agent_principal_id)
+            // A failed, declined or cancelled request is not answered anywhere; a retry is a new row.
+            .where('state', 'in', ['queued', 'running', 'answered'])
+            .where('message_id', 'in', candidateIds)
+            .execute()
+        ).map((r) => r.message_id),
+  );
+  const mark = (list: HistoryMessage[]): HistoryMessage[] =>
+    list.map((m) => (separate.has(m.id) ? { ...m, answeredSeparately: true } : m));
+  let history = mark(await toHistory(recent.reverse(), readers));
+  const historyAfter = mark(await toHistory(afterRows, readers));
+  const thread = mark(await toHistory(threadRows, readers));
+  const triggerParent = parentRow ? ((await toHistory([parentRow], readers))[0] ?? null) : null;
 
   // INV-06: a Home message may be about a room its owner can read; nothing else outside the Home.
   if (room.kind === 'home' && trigger?.about_room_id) {
@@ -319,6 +419,7 @@ export async function loadSnapshot(
       ...(inputExchange ? { inputExchange } : {}),
       decisions,
       publications,
+      ...(trigger ? { triggerParent, thread, historyAfter } : {}),
       history,
     },
     toolGrant,

@@ -10,7 +10,7 @@ import type { CompileResult, CompileSnapshot, Item, ManifestSource, Section } fr
  * truncated: if they exceed the budget the result is `context_overflow`. Unpinned sections drop their
  * oldest items first.
  */
-export function compile(
+function compileOnce(
   snapshot: CompileSnapshot,
   sections: readonly Section[] = SECTIONS,
 ): CompileResult {
@@ -27,7 +27,10 @@ export function compile(
     if (b.section.pinned) used += estimateTokens(renderSection(b.section.title, b.items));
   }
   if (used > snapshot.tokenBudget) return { ok: false, error: 'context_overflow' };
-  for (const b of built) {
+  // Unpinned sections claim budget by rank (default: position); the output keeps section order.
+  const rankOf = (b: (typeof built)[number]): number => b.section.budgetRank ?? built.indexOf(b);
+  const claimOrder = [...built].sort((a, b) => rankOf(a) - rankOf(b));
+  for (const b of claimOrder) {
     if (b.section.pinned) {
       parts.push(b);
       continue;
@@ -45,6 +48,11 @@ export function compile(
     }
     parts.push({ section: b.section, items: kept });
   }
+  parts.sort(
+    (a, b) =>
+      built.findIndex((x) => x.section === a.section) -
+      built.findIndex((x) => x.section === b.section),
+  );
   const context = parts
     .filter((p) => p.items.length > 0)
     .map((p) => renderSection(p.section.title, p.items))
@@ -61,4 +69,24 @@ export function compile(
     publicationIds: sources.filter((s) => s.kind === 'publication').map((s) => s.id),
     tokenBudget: snapshot.tokenBudget,
   };
+}
+
+/**
+ * Pinning the parent must never fail a run that would compile without it: when the pinned frame
+ * overflows with the parent in it, the parent moves to the droppable thread list and the budget decides.
+ */
+export function compile(
+  snapshot: CompileSnapshot,
+  sections: readonly Section[] = SECTIONS,
+): CompileResult {
+  const result = compileOnce(snapshot, sections);
+  if (result.ok || !snapshot.triggerParent) return result;
+  return compileOnce(
+    {
+      ...snapshot,
+      triggerParent: null,
+      thread: [...(snapshot.thread ?? []), snapshot.triggerParent],
+    },
+    sections,
+  );
 }
