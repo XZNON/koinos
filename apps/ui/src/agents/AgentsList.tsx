@@ -44,7 +44,12 @@ export function AgentsList({
                         className="underline-offset-2 hover:underline"
                         onClick={() => setOpen(a.principal.id)}
                       >
-                        <IdName id={a.principal.id} kind={a.principal.kind} className="font-medium">
+                        <IdName
+                          id={a.principal.id}
+                          kind={a.principal.kind}
+                          tag
+                          className="font-medium"
+                        >
                           {who.name}
                         </IdName>
                       </button>

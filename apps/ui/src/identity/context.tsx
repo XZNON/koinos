@@ -10,20 +10,17 @@ export function useIdentity(id: string | undefined, kind: PrincipalKind): Identi
 }
 
 /** Inline custom properties read by `.id-tex` and the colour classes (tokens only). */
-export function identityStyle(identity: Identity, strong = false): CSSProperties {
-  const n = identity.slot + 1;
-  // The strip beside agent text swaps fill and line so the pattern shows at 4 px.
-  if (strong) {
-    return {
-      '--id-ink': `var(--color-id-${n})`,
-      '--id-soft': `var(--color-id-${n})`,
-      '--id-line': `var(--color-id-${n}-soft)`,
-    } as CSSProperties;
-  }
+export function identityStyle(identity: Identity, strip = false): CSSProperties {
+  const n = `--color-id-${identity.slot + 1}`;
   return {
-    '--id-ink': `var(--color-id-${n})`,
-    '--id-soft': `var(--color-id-${n}-soft)`,
-    '--id-line': `var(--color-id-${n}-pattern)`,
+    '--id-ink': `var(${n})`,
+    '--id-deep': `var(${n}-deep)`,
+    '--id-solid': `var(${n}-solid)`,
+    '--id-on': `var(${n}-on)`,
+    // The strip beside agent text swaps fill and line so the pattern shows at 6 px.
+    '--id-soft': strip ? `var(${n}-solid)` : `var(${n}-soft)`,
+    '--id-line': strip ? `var(${n}-soft)` : `var(${n}-pattern)`,
+    ...(strip ? { '--id-p': '6px' } : {}),
   } as CSSProperties;
 }
 
@@ -53,12 +50,13 @@ export function IdName({
     <span
       style={identityStyle(identity)}
       className={cx(
-        'text-(--id-ink)',
-        textured && `id-tex id-tex-${identity.pattern} rounded-control px-1.5`,
+        textured
+          ? `id-tex id-tex-${identity.pattern} rounded-control -my-0.5 px-1.5 py-0.5`
+          : 'text-(--id-ink)',
         className,
       )}
     >
-      {children}
+      {textured ? <span className="id-plate px-0.5">{children}</span> : children}
     </span>
   );
 }

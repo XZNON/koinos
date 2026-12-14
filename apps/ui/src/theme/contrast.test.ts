@@ -47,6 +47,25 @@ function ratio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+function oklab(oklch: string): [number, number, number] {
+  const [l = 0, c = 0, h = 0] = (oklch.match(/oklch\(([^)]*)\)/)?.[1] ?? '')
+    .split(/[\s/]+/)
+    .map(Number);
+  return [l, c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)];
+}
+
+function oklabDistance(a: string, b: string): number {
+  const [l1, a1, b1] = oklab(a);
+  const [l2, a2, b2] = oklab(b);
+  return Math.hypot(l1 - l2, a1 - a2, b1 - b2);
+}
+
+/** Smallest OKLab distance allowed between two name colours in one theme (tuned from the tokens). */
+const MIN_NAME_DISTANCE = 0.11;
+const MIN_RED_DISTANCE = 0.08;
+/** Pattern lines against the label fill, so stripes, dots and grids are obvious. */
+const MIN_PATTERN_RATIO = 1.6;
+
 const light = tokens('@theme static');
 const themes = { light, dark: tokens(":root[data-theme='dark']", light) };
 const SURFACES = [
@@ -106,13 +125,34 @@ describe.each(Object.entries(themes))('%s theme contrast', (_name, t) => {
       expect(ratio(get('edge'), get(surface))).toBeGreaterThanOrEqual(1.5);
     },
   );
-  describe.each(Array.from({ length: 10 }, (_, i) => i + 1))('identity colour %i', (n) => {
-    it.each(['chat', 'sunken', 'surface', 'panel', `id-${n}-soft`, `id-${n}-pattern`])(
-      'name colour is at least 4.5:1 on %s',
-      (bg) => {
-        expect(ratio(get(`id-${n}`), get(bg))).toBeGreaterThanOrEqual(4.5);
-      },
-    );
+  describe.each(Array.from({ length: 8 }, (_, i) => i + 1))('identity colour %i', (n) => {
+    it.each(['chat', 'sunken', 'surface', 'panel'])('name colour is at least 4.5:1 on %s', (bg) => {
+      expect(ratio(get(`id-${n}`), get(bg))).toBeGreaterThanOrEqual(4.5);
+    });
+    it.each([`id-${n}-soft`, `id-${n}-pattern`])('label text is at least 4.5:1 on %s', (bg) => {
+      expect(ratio(get(`id-${n}-deep`), get(bg))).toBeGreaterThanOrEqual(4.5);
+    });
+    it('initials are at least 4.5:1 on the solid avatar fill', () => {
+      expect(ratio(get(`id-${n}-on`), get(`id-${n}-solid`))).toBeGreaterThanOrEqual(4.5);
+    });
+    it('the pattern shows against its fill', () => {
+      expect(ratio(get(`id-${n}-pattern`), get(`id-${n}-soft`))).toBeGreaterThanOrEqual(
+        MIN_PATTERN_RATIO,
+      );
+    });
+  });
+  it(`any two name colours are at least ${MIN_NAME_DISTANCE} apart in OKLab`, () => {
+    const names = Array.from({ length: 8 }, (_, i) => get(`id-${i + 1}`));
+    for (let i = 0; i < names.length; i += 1)
+      for (let j = i + 1; j < names.length; j += 1)
+        expect(oklabDistance(names[i] as string, names[j] as string)).toBeGreaterThanOrEqual(
+          MIN_NAME_DISTANCE,
+        );
+  });
+  it(`name colours stay ${MIN_RED_DISTANCE} from danger red and the advisory yellow`, () => {
+    for (let i = 1; i <= 8; i += 1)
+      for (const fixed of ['danger-ink', 'advisory-ink'])
+        expect(oklabDistance(get(`id-${i}`), get(fixed))).toBeGreaterThanOrEqual(MIN_RED_DISTANCE);
   });
   it('neighbouring regions differ and the divider is visible', () => {
     const pairs: [string, string][] = [

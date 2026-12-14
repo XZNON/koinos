@@ -81,7 +81,7 @@ export const topics: readonly Topic[] = [
       'In short: An agent is an AI helper in a room; it answers only when you address it, with an @mention, a reply or the agent picker.',
       'You address an agent with an @mention, by replying to its message or by selecting it in the composer, up to 3 agents per message. A message that addresses nobody activates no agent in a shared room.',
       'Each addressed agent gets its own reply request, answered in arrival order. The answer attaches to the message that asked, with "Answer to <requester>".',
-      'People each have their own colour, and agents have a colour with a pattern (stripes, dots, grid or crosshatch) on their avatar and name, so you can tell them apart; the Agent label always says which is which.',
+      'People each have their own solid colour, and agents have a colour with a bold pattern (stripes, dots, grid or crosshatch) on their avatar and name, so you can tell them apart; the Agent label always says which is which.',
       'The room master coordinates the room. People can add Worker and Reviewer agents with a name and a duty; a helper is an agent made for one task and shown as "<name> · helper by <creator>".',
       'Why? on an agent message lists the sources the agent used that you may see, and "N sources not shown" for the rest.',
     ],

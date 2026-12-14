@@ -120,7 +120,7 @@ export function Item({
             aria-hidden
             data-testid="agent-strip"
             style={identityStyle(identity, true)}
-            className={`id-tex id-tex-${identity.pattern} absolute inset-y-[-2px] -left-2 w-1 rounded-full`}
+            className={`id-tex id-tex-${identity.pattern} absolute inset-y-[-2px] -left-[10px] w-1.5 rounded-full`}
           />
         )}
         {answerTo && (

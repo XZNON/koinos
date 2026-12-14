@@ -82,37 +82,55 @@
   --color-p0: oklch(0.505 0.213 27);
   --color-p0-ok: oklch(0.49 0.14 150);
   --color-on-p0: oklch(1 0 0);
-  /* Identity colours (#119): per person a name colour and soft fill; per agent also a pattern colour. Ten hues keep clear of danger red and advisory yellow. */
-  --color-id-1: oklch(0.43 0.13 340);
-  --color-id-1-soft: oklch(0.94 0.04 340);
-  --color-id-1-pattern: oklch(0.86 0.08 340);
-  --color-id-2: oklch(0.43 0.13 52);
-  --color-id-2-soft: oklch(0.94 0.04 52);
-  --color-id-2-pattern: oklch(0.86 0.08 52);
-  --color-id-3: oklch(0.43 0.13 122);
-  --color-id-3-soft: oklch(0.94 0.04 122);
-  --color-id-3-pattern: oklch(0.86 0.08 122);
-  --color-id-4: oklch(0.43 0.13 150);
-  --color-id-4-soft: oklch(0.94 0.04 150);
-  --color-id-4-pattern: oklch(0.86 0.08 150);
-  --color-id-5: oklch(0.43 0.13 178);
-  --color-id-5-soft: oklch(0.94 0.04 178);
-  --color-id-5-pattern: oklch(0.86 0.08 178);
-  --color-id-6: oklch(0.43 0.13 206);
-  --color-id-6-soft: oklch(0.94 0.04 206);
-  --color-id-6-pattern: oklch(0.86 0.08 206);
-  --color-id-7: oklch(0.43 0.13 234);
-  --color-id-7-soft: oklch(0.94 0.04 234);
-  --color-id-7-pattern: oklch(0.86 0.08 234);
-  --color-id-8: oklch(0.43 0.13 262);
-  --color-id-8-soft: oklch(0.94 0.04 262);
-  --color-id-8-pattern: oklch(0.86 0.08 262);
-  --color-id-9: oklch(0.43 0.13 290);
-  --color-id-9-soft: oklch(0.94 0.04 290);
-  --color-id-9-pattern: oklch(0.86 0.08 290);
-  --color-id-10: oklch(0.43 0.13 315);
-  --color-id-10-soft: oklch(0.94 0.04 315);
-  --color-id-10-pattern: oklch(0.86 0.08 315);
+  /* Identity colours (#119): eight hues far apart, clear of danger red and advisory yellow. Per hue: name colour, deep text for labels, soft label fill, pattern colour, solid avatar fill and the text on it. */
+  --color-id-1: oklch(0.53 0.17 50);
+  --color-id-1-deep: oklch(0.3 0.1 50);
+  --color-id-1-soft: oklch(0.965 0.04 50);
+  --color-id-1-pattern: oklch(0.68 0.12 50);
+  --color-id-1-solid: oklch(0.57 0.19 50);
+  --color-id-1-on: oklch(1 0 0);
+  --color-id-2: oklch(0.5 0.17 122);
+  --color-id-2-deep: oklch(0.3 0.1 122);
+  --color-id-2-soft: oklch(0.965 0.04 122);
+  --color-id-2-pattern: oklch(0.68 0.12 122);
+  --color-id-2-solid: oklch(0.545 0.19 122);
+  --color-id-2-on: oklch(1 0 0);
+  --color-id-3: oklch(0.48 0.17 160);
+  --color-id-3-deep: oklch(0.3 0.1 160);
+  --color-id-3-soft: oklch(0.965 0.04 160);
+  --color-id-3-pattern: oklch(0.685 0.12 160);
+  --color-id-3-solid: oklch(0.515 0.19 160);
+  --color-id-3-on: oklch(1 0 0);
+  --color-id-4: oklch(0.47 0.17 200);
+  --color-id-4-deep: oklch(0.3 0.1 200);
+  --color-id-4-soft: oklch(0.965 0.04 200);
+  --color-id-4-pattern: oklch(0.69 0.12 200);
+  --color-id-4-solid: oklch(0.505 0.19 200);
+  --color-id-4-on: oklch(1 0 0);
+  --color-id-5: oklch(0.5 0.17 240);
+  --color-id-5-deep: oklch(0.3 0.1 240);
+  --color-id-5-soft: oklch(0.965 0.04 240);
+  --color-id-5-pattern: oklch(0.685 0.12 240);
+  --color-id-5-solid: oklch(0.54 0.19 240);
+  --color-id-5-on: oklch(1 0 0);
+  --color-id-6: oklch(0.525 0.17 278);
+  --color-id-6-deep: oklch(0.3 0.1 278);
+  --color-id-6-soft: oklch(0.965 0.04 278);
+  --color-id-6-pattern: oklch(0.68 0.12 278);
+  --color-id-6-solid: oklch(0.57 0.19 278);
+  --color-id-6-on: oklch(1 0 0);
+  --color-id-7: oklch(0.54 0.21 318);
+  --color-id-7-deep: oklch(0.3 0.1 318);
+  --color-id-7-soft: oklch(0.965 0.04 318);
+  --color-id-7-pattern: oklch(0.68 0.12 318);
+  --color-id-7-solid: oklch(0.58 0.19 318);
+  --color-id-7-on: oklch(1 0 0);
+  --color-id-8: oklch(0.525 0.21 352);
+  --color-id-8-deep: oklch(0.3 0.1 352);
+  --color-id-8-soft: oklch(0.965 0.04 352);
+  --color-id-8-pattern: oklch(0.685 0.12 352);
+  --color-id-8-solid: oklch(0.58 0.19 352);
+  --color-id-8-on: oklch(1 0 0);
   /* Behind the mobile drawer. */
   --color-scrim: oklch(0.15 0.02 270 / 0.45);
 
@@ -200,36 +218,54 @@
   --color-p0: oklch(0.52 0.2 27);
   --color-p0-ok: oklch(0.5 0.13 150);
   --color-on-p0: oklch(1 0 0);
-  --color-id-1: oklch(0.84 0.1 340);
-  --color-id-1-soft: oklch(0.3 0.05 340);
-  --color-id-1-pattern: oklch(0.4 0.08 340);
-  --color-id-2: oklch(0.84 0.1 52);
-  --color-id-2-soft: oklch(0.3 0.05 52);
-  --color-id-2-pattern: oklch(0.4 0.08 52);
-  --color-id-3: oklch(0.84 0.1 122);
-  --color-id-3-soft: oklch(0.3 0.05 122);
-  --color-id-3-pattern: oklch(0.4 0.08 122);
-  --color-id-4: oklch(0.84 0.1 150);
-  --color-id-4-soft: oklch(0.3 0.05 150);
-  --color-id-4-pattern: oklch(0.4 0.08 150);
-  --color-id-5: oklch(0.84 0.1 178);
-  --color-id-5-soft: oklch(0.3 0.05 178);
-  --color-id-5-pattern: oklch(0.4 0.08 178);
-  --color-id-6: oklch(0.84 0.1 206);
-  --color-id-6-soft: oklch(0.3 0.05 206);
-  --color-id-6-pattern: oklch(0.4 0.08 206);
-  --color-id-7: oklch(0.84 0.1 234);
-  --color-id-7-soft: oklch(0.3 0.05 234);
-  --color-id-7-pattern: oklch(0.4 0.08 234);
-  --color-id-8: oklch(0.84 0.1 262);
-  --color-id-8-soft: oklch(0.3 0.05 262);
-  --color-id-8-pattern: oklch(0.4 0.08 262);
-  --color-id-9: oklch(0.84 0.1 290);
-  --color-id-9-soft: oklch(0.3 0.05 290);
-  --color-id-9-pattern: oklch(0.4 0.08 290);
-  --color-id-10: oklch(0.84 0.1 315);
-  --color-id-10-soft: oklch(0.3 0.05 315);
-  --color-id-10-pattern: oklch(0.4 0.08 315);
+  --color-id-1: oklch(0.7 0.15 50);
+  --color-id-1-deep: oklch(0.94 0.05 50);
+  --color-id-1-soft: oklch(0.25 0.07 50);
+  --color-id-1-pattern: oklch(0.52 0.13 50);
+  --color-id-1-solid: oklch(0.605 0.17 50);
+  --color-id-1-on: oklch(0.16 0.02 50);
+  --color-id-2: oklch(0.78 0.15 122);
+  --color-id-2-deep: oklch(0.94 0.05 122);
+  --color-id-2-soft: oklch(0.25 0.07 122);
+  --color-id-2-pattern: oklch(0.51 0.13 122);
+  --color-id-2-solid: oklch(0.6 0.17 122);
+  --color-id-2-on: oklch(0.16 0.02 122);
+  --color-id-3: oklch(0.7 0.15 160);
+  --color-id-3-deep: oklch(0.94 0.05 160);
+  --color-id-3-soft: oklch(0.25 0.07 160);
+  --color-id-3-pattern: oklch(0.5 0.13 160);
+  --color-id-3-solid: oklch(0.6 0.17 160);
+  --color-id-3-on: oklch(0.16 0.02 160);
+  --color-id-4: oklch(0.78 0.15 200);
+  --color-id-4-deep: oklch(0.94 0.05 200);
+  --color-id-4-soft: oklch(0.25 0.07 200);
+  --color-id-4-pattern: oklch(0.49 0.13 200);
+  --color-id-4-solid: oklch(0.6 0.17 200);
+  --color-id-4-on: oklch(0.16 0.02 200);
+  --color-id-5: oklch(0.7 0.15 240);
+  --color-id-5-deep: oklch(0.94 0.05 240);
+  --color-id-5-soft: oklch(0.25 0.07 240);
+  --color-id-5-pattern: oklch(0.505 0.13 240);
+  --color-id-5-solid: oklch(0.6 0.17 240);
+  --color-id-5-on: oklch(0.16 0.02 240);
+  --color-id-6: oklch(0.78 0.15 278);
+  --color-id-6-deep: oklch(0.94 0.05 278);
+  --color-id-6-soft: oklch(0.25 0.07 278);
+  --color-id-6-pattern: oklch(0.52 0.13 278);
+  --color-id-6-solid: oklch(0.6 0.17 278);
+  --color-id-6-on: oklch(0.16 0.02 278);
+  --color-id-7: oklch(0.7 0.19 318);
+  --color-id-7-deep: oklch(0.94 0.05 318);
+  --color-id-7-soft: oklch(0.25 0.07 318);
+  --color-id-7-pattern: oklch(0.525 0.13 318);
+  --color-id-7-solid: oklch(0.61 0.17 318);
+  --color-id-7-on: oklch(0.16 0.02 318);
+  --color-id-8: oklch(0.78 0.19 352);
+  --color-id-8-deep: oklch(0.94 0.05 352);
+  --color-id-8-soft: oklch(0.25 0.07 352);
+  --color-id-8-pattern: oklch(0.525 0.13 352);
+  --color-id-8-solid: oklch(0.61 0.17 352);
+  --color-id-8-on: oklch(0.16 0.02 352);
   --color-scrim: oklch(0.05 0.01 270 / 0.65);
 
   --shadow-border: 0px 0px 0px 1px oklch(1 0 0 / 0.1);
@@ -325,33 +361,66 @@
 }
 
 /*
- * Agent textures (#119): `--id-soft` is the fill and `--id-line` the pattern colour, set inline
- * from the identity tokens. Plain gradients, no images.
+ * Agent textures (#119): `--id-soft` is the fill, `--id-line` the pattern colour and `--id-deep`
+ * the text on them, set inline from the identity tokens. `--id-p` is the pattern period (8 px by
+ * default, 6 px on the message strip). Plain gradients, no images.
  */
 @layer components {
   .id-tex {
+    --id-p: 8px;
     background-color: var(--id-soft);
-    color: var(--id-ink);
+    color: var(--id-deep);
     text-shadow:
       0 0 2px var(--id-soft),
       0 0 3px var(--id-soft);
   }
   .id-tex-0 {
-    background-image: repeating-linear-gradient(45deg, var(--id-line) 0 2px, transparent 2px 6px);
+    background-image: repeating-linear-gradient(
+      45deg,
+      var(--id-line) 0 calc(var(--id-p) * 0.4),
+      transparent calc(var(--id-p) * 0.4) var(--id-p)
+    );
   }
   .id-tex-1 {
-    background-image: radial-gradient(circle, var(--id-line) 1.4px, transparent 1.8px);
-    background-size: 6px 6px;
+    background-image: radial-gradient(
+      circle,
+      var(--id-line) calc(var(--id-p) * 0.22),
+      transparent calc(var(--id-p) * 0.26)
+    );
+    background-size: var(--id-p) var(--id-p);
   }
   .id-tex-2 {
     background-image:
-      linear-gradient(var(--id-line) 1.5px, transparent 1.5px),
-      linear-gradient(90deg, var(--id-line) 1.5px, transparent 1.5px);
-    background-size: 6px 6px;
+      linear-gradient(
+        var(--id-line) calc(var(--id-p) * 0.25),
+        transparent calc(var(--id-p) * 0.25)
+      ),
+      linear-gradient(
+        90deg,
+        var(--id-line) calc(var(--id-p) * 0.25),
+        transparent calc(var(--id-p) * 0.25)
+      );
+    background-size: var(--id-p) var(--id-p);
   }
   .id-tex-3 {
     background-image:
-      repeating-linear-gradient(45deg, var(--id-line) 0 1.5px, transparent 1.5px 6px),
-      repeating-linear-gradient(-45deg, var(--id-line) 0 1.5px, transparent 1.5px 6px);
+      repeating-linear-gradient(
+        45deg,
+        var(--id-line) 0 calc(var(--id-p) * 0.2),
+        transparent calc(var(--id-p) * 0.2) var(--id-p)
+      ),
+      repeating-linear-gradient(
+        -45deg,
+        var(--id-line) 0 calc(var(--id-p) * 0.2),
+        transparent calc(var(--id-p) * 0.2) var(--id-p)
+      );
+  }
+  /* The initials sit on a small plate in the fill colour, so they read over any pattern. */
+  .id-plate {
+    background-color: var(--id-soft);
+    border-radius: 4px;
+    padding: 0 2px;
+    line-height: 1.15;
+    text-shadow: none;
   }
 }
