@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NEAR_BOTTOM_PX, isNearBottom, followNewest } from './scroll.js';
+import { NEAR_BOTTOM_PX, isNearBottom, followNewest, followAfterScroll } from './scroll.js';
 
 describe('isNearBottom', () => {
   it('is true at the bottom and within the threshold', () => {
@@ -25,5 +25,26 @@ describe('followNewest', () => {
   });
   it('leaves the position alone otherwise', () => {
     expect(followNewest({ nearBottom: false, newestIsOwn: false })).toBe(false);
+  });
+});
+
+describe('followAfterScroll', () => {
+  const box = (scrollTop: number, scrollHeight = 1000) => ({
+    scrollHeight,
+    scrollTop,
+    clientHeight: 400,
+  });
+  it('keeps following when content grew after a programmatic scroll to the end', () => {
+    // Scrolled to 600 of 1000; then the content grew to 1500 and the scroll event arrives.
+    expect(followAfterScroll({ box: box(600, 1500), lastTop: 600, following: true })).toBe(true);
+  });
+  it('stops following when the reader scrolls up', () => {
+    expect(followAfterScroll({ box: box(300), lastTop: 600, following: true })).toBe(false);
+  });
+  it('stays not following while the reader scrolls down part way', () => {
+    expect(followAfterScroll({ box: box(400), lastTop: 300, following: false })).toBe(false);
+  });
+  it('follows again on reaching the bottom', () => {
+    expect(followAfterScroll({ box: box(600), lastTop: 400, following: false })).toBe(true);
   });
 });

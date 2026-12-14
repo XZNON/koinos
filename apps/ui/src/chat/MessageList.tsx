@@ -15,7 +15,7 @@ import { avatarKind } from './avatar-kind.js';
 import { dayKey, dayLabel } from './day.js';
 import { continuesGroup, type GroupEntry } from './group.js';
 import { gutterTime } from './time.js';
-import { followNewest, isNearBottom } from './scroll.js';
+import { followAfterScroll, followNewest } from './scroll.js';
 
 /** 10 §3: people by display name; agents carry a label; system is "Koinos". */
 export function authorName(author: PrincipalRef): string {
@@ -228,6 +228,7 @@ export function MessageList({
 
   // Follow the newest message only from near the bottom or after the viewer's own send.
   const near = useRef(true);
+  const lastTop = useRef(0);
   const seenNewest = useRef<string | null>(null);
   const [behind, setBehind] = useState(false);
   const newest = messages[messages.length - 1];
@@ -239,11 +240,17 @@ export function MessageList({
       top: scroller.scrollHeight,
       behavior: smooth && !calm ? 'smooth' : 'auto',
     });
+    lastTop.current = scroller.scrollTop;
   };
   useEffect(() => {
     if (!scroller) return;
     const onScroll = () => {
-      near.current = isNearBottom(scroller);
+      near.current = followAfterScroll({
+        box: scroller,
+        lastTop: lastTop.current,
+        following: near.current,
+      });
+      lastTop.current = scroller.scrollTop;
       setBehind(!near.current);
     };
     scroller.addEventListener('scroll', onScroll, { passive: true });
