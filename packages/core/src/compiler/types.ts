@@ -41,6 +41,29 @@ export interface TaskFrame extends Readability {
   completionRequires: readonly string[];
 }
 
+/** A task shown to a run: a task of the audience room (reply run) or a parent, dependency or child (attempt run). */
+export interface TaskSummary extends Readability {
+  id: string;
+  /** `task.version`: the revision of the manifest source. */
+  version: number;
+  kind: string;
+  title: string;
+  status: string;
+  assigneeName: string | null;
+  outcome: string | null;
+  /** The parent's brief (attempt runs only); the text is cut by the section. */
+  brief?: string;
+  /** Result summary and details, uncut; null while the task has no result. */
+  result: string | null;
+}
+
+/** The tasks around an attempt run's task (08 section 2, section 4). */
+export interface RelatedTasks {
+  parent?: TaskSummary;
+  dependencies: readonly TaskSummary[];
+  children: readonly TaskSummary[];
+}
+
 /** A released answer addressed to the audience room (section 5). A release record covers the audience (I-1). */
 export interface ReleasedPublication extends Readability {
   id: string;
@@ -72,6 +95,10 @@ export interface CompileSnapshot {
   /** A woken attempt run: the question the task waited on and the person's answer (R3). */
   /** An attempt run's last checkpoint (copied from the previous attempt, with a restart direction in `notes`) and how that attempt ended (08 §2 section 4). */
   checkpoint?: { attemptNo: number; lines: readonly string[]; readers: ReadonlySet<string> };
+  /** The 10 most recently changed `work`/`verify` tasks whose output room is the audience room (reply runs, section 5b). */
+  roomTasks?: readonly TaskSummary[];
+  /** Parent, dependencies and children of an attempt run's task (section 4); droppable as a whole when pinned content overflows. */
+  related?: RelatedTasks;
   inputExchange?: { question: HistoryMessage; answer: HistoryMessage };
   decisions: readonly DecisionHead[];
   /** `released` publications to the audience room, newest first (section 5). */

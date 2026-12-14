@@ -72,21 +72,29 @@ function compileOnce(
 }
 
 /**
- * Pinning the parent must never fail a run that would compile without it: when the pinned frame
- * overflows with the parent in it, the parent moves to the droppable thread list and the budget decides.
+ * Pinned additions must never fail a run that would compile without them. When the pinned sections
+ * overflow, the parent moves to the droppable thread list, and then the related tasks of section 4
+ * are left out; the budget decides what remains.
  */
 export function compile(
   snapshot: CompileSnapshot,
   sections: readonly Section[] = SECTIONS,
 ): CompileResult {
-  const result = compileOnce(snapshot, sections);
-  if (result.ok || !snapshot.triggerParent) return result;
-  return compileOnce(
-    {
-      ...snapshot,
+  let result = compileOnce(snapshot, sections);
+  if (result.ok) return result;
+  let next = snapshot;
+  if (next.triggerParent) {
+    next = {
+      ...next,
       triggerParent: null,
-      thread: [...(snapshot.thread ?? []), snapshot.triggerParent],
-    },
-    sections,
-  );
+      thread: [...(next.thread ?? []), next.triggerParent],
+    };
+    result = compileOnce(next, sections);
+    if (result.ok) return result;
+  }
+  if (next.related) {
+    const { related: _dropped, ...rest } = next;
+    result = compileOnce(rest, sections);
+  }
+  return result;
 }
