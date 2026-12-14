@@ -13,7 +13,7 @@ import { useSession } from '../../api/queries.js';
 import { attribute } from '../../lib/attribution.js';
 import { Avatar, Badge, Button, Card, Select } from '../../ui/index.js';
 import { MemberRoles } from './MemberRoles.js';
-import { memberRows } from './member-rows.js';
+import { memberRows, peopleRows } from './member-rows.js';
 
 /** Room · members (10 §2): the lead adds members and sets access and roles. */
 export function Members({ roomId }: { roomId: string }) {
@@ -37,7 +37,7 @@ export function Members({ roomId }: { roomId: string }) {
   const present = new Set(view.rows.map((r) => r.principalId));
   // An agent is listed once: in the Agents section below, with its access and roles.
   const agentIds = new Set(roomAgents.data?.items.map((a) => a.principal.id) ?? []);
-  const people = view.rows.filter((r) => !agentIds.has(r.principalId));
+  const people = peopleRows(view.rows, { status: roomAgents.status, ids: agentIds });
   const rolesFor = (row: (typeof view.rows)[number], trailing?: ReactNode) => (
     <MemberRoles
       row={row}

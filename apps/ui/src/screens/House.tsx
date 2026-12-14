@@ -7,6 +7,7 @@ import { HouseGrants } from '../admin/HouseGrants.js';
 import { InviteForm } from '../admin/InviteForm.js';
 import { isNotFound } from '../api/client.js';
 import { useCreateRoom, useHouse } from '../api/places.js';
+import { KIND_BADGE } from '../room/kind-badge.js';
 import { useSession } from '../api/queries.js';
 import { InfoTip } from '../help/index.js';
 import { Badge, Button, Card, Field, Input, Panel, SectionHeader } from '../ui/index.js';
@@ -126,7 +127,7 @@ export function House() {
                     {room.access !== 'direct' && (
                       <Lock aria-hidden size={12} strokeWidth={2} absoluteStrokeWidth />
                     )}
-                    {room.access === 'direct' ? room.kind : 'ask only'}
+                    {room.access === 'direct' ? (KIND_BADGE[room.kind] ?? room.kind) : 'ask only'}
                   </Badge>
                 </Card>
               </li>

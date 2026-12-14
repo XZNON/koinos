@@ -1,6 +1,6 @@
 import type { RoomMemberDto, PrincipalRef } from '@koinos/contracts';
 import { describe, expect, it } from 'vitest';
-import { memberRows } from './member-rows.js';
+import { memberRows, peopleRows } from './member-rows.js';
 
 const person = (n: number, name: string): PrincipalRef => ({
   id: `00000000-0000-4000-8000-00000000000${n}`,
@@ -71,5 +71,29 @@ describe('memberRows', () => {
       memberRows({ ...shared, kind: 'private' }, { id: cy.id, isHouseAdmin: true }).canAdd,
     ).toBe(false);
     expect(memberRows(shared, { id: ben.id, isHouseAdmin: false }).canAdd).toBe(false);
+  });
+});
+
+describe('peopleRows', () => {
+  const agent: PrincipalRef = { ...person(4, 'Helper'), kind: 'agent' };
+  const rows = memberRows(
+    { ...room, members: [...room.members, member(agent, 'member')] },
+    { id: ben.id, isHouseAdmin: false },
+  ).rows;
+  const names = (r: { name: string }[]) => r.map((x) => x.name);
+  it('keeps agents out of the people list while the agents load', () => {
+    expect(names(peopleRows(rows, { status: 'pending', ids: new Set() }))).toEqual([
+      'Lena',
+      'Ben',
+      'Cy',
+    ]);
+  });
+  it('lists an agent when the agents query failed', () => {
+    expect(names(peopleRows(rows, { status: 'error', ids: new Set() }))).toContain('Helper');
+  });
+  it('leaves out the agents the query returned', () => {
+    expect(names(peopleRows(rows, { status: 'success', ids: new Set([agent.id]) }))).not.toContain(
+      'Helper',
+    );
   });
 });

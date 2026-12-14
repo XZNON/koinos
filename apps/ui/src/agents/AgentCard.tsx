@@ -44,6 +44,11 @@ export function AgentCard({
       role="dialog"
       aria-label={`Agent card for ${name}`}
       data-testid="agent-card"
+      onKeyDown={(event) => {
+        // Escape closes the card only; an open Edit form keeps its typed changes.
+        const inner = (event.target as Element).closest('dialog, [data-overlay]');
+        if (event.key === 'Escape' && mode !== 'edit' && !inner) onClose();
+      }}
       className="mt-2 flex flex-col gap-3 p-4 text-sm"
     >
       <div className="flex items-start gap-3">
