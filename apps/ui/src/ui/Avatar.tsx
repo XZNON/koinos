@@ -56,13 +56,7 @@ export function Avatar({
         className,
       )}
     >
-      {kind === 'system' ? (
-        'K'
-      ) : own && kind === 'agent' ? (
-        <span className="id-plate text-(--id-deep)">{initials(name)}</span>
-      ) : (
-        initials(name)
-      )}
+      {kind === 'system' ? 'K' : initials(name)}
       {kind === 'agent' && (
         <span className="absolute -right-1 -bottom-1 flex size-3.5 items-center justify-center rounded-full bg-accent text-on-accent ring-2 ring-surface">
           <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
