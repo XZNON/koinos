@@ -136,6 +136,7 @@ test('lease then transfer: control bar, offer screen, Control changed, retired a
 
   // Step 11: an approved send, then a transfer retires the approval.
   await asha.goto(`${roomPath}?panel=drafts`);
+  await asha.getByRole('button', { name: 'New draft' }).click();
   await asha.getByLabel('Draft title').fill('Status update');
   await asha.getByLabel('Draft text').fill('Shipped today.');
   await asha.getByRole('button', { name: 'Create draft' }).click();

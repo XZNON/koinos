@@ -1,8 +1,9 @@
 import type { HouseDto } from '@koinos/contracts';
+import { Bot } from 'lucide-react';
 import { useState } from 'react';
 import { attribute } from '../lib/attribution.js';
-import { Button, SectionHeader } from '../ui/index.js';
-import { AgentCard } from './AgentCard.js';
+import { Avatar, Badge, Button, Card, EmptyState, SectionHeader } from '../ui/index.js';
+import { AgentCard, TEMPLATE_NAMES } from './AgentCard.js';
 import { AgentForm } from './AgentForm.js';
 
 /** House agent roster (10 section 4.7): each House agent with its rooms; House admins add agents and add them to rooms. */
@@ -14,20 +15,36 @@ export function HouseRoster({ house, isHouseAdmin }: { house: HouseDto; isHouseA
     <div className="flex flex-col gap-3">
       <SectionHeader title="Agents" />
       {house.agents.length === 0 ? (
-        <p className="text-sm text-ink-muted">No agents in this House.</p>
+        <EmptyState icon={Bot} title="No agents in this House.">
+          {isHouseAdmin ? 'Add an agent, then add it to rooms.' : 'A House admin can add agents.'}
+        </EmptyState>
       ) : (
-        <ul className="text-sm">
+        <ul className="flex flex-col gap-2 text-sm">
           {house.agents.map((a) => {
             const who = attribute(a.principal);
             return (
               <li key={a.principal.id} data-testid="house-agent">
-                <button type="button" className="underline" onClick={() => setOpen(a.principal.id)}>
-                  {who.name}
-                </button>{' '}
-                {who.labels.map((l) => `· ${l}`).join(' ')}
-                <span className="ml-2 text-xs text-ink-muted">
-                  {a.rooms.map((r) => r.name).join(', ') || 'no rooms'}
-                </span>
+                <Card className="flex items-start gap-2 p-3">
+                  <Avatar name={who.name} kind="agent" size={28} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        className="font-medium text-ink-strong underline-offset-2 hover:underline"
+                        onClick={() => setOpen(a.principal.id)}
+                      >
+                        {who.name}
+                      </button>
+                      {who.labels.map((l) => (
+                        <Badge key={l}>{l}</Badge>
+                      ))}
+                      <Badge tone="accent">{TEMPLATE_NAMES[a.templateKey]}</Badge>
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      {a.rooms.map((r) => r.name).join(', ') || 'no rooms'}
+                    </p>
+                  </div>
+                </Card>
               </li>
             );
           })}
@@ -35,7 +52,12 @@ export function HouseRoster({ house, isHouseAdmin }: { house: HouseDto; isHouseA
       )}
       {card && <AgentCard agent={card} houseRooms={house.rooms} onClose={() => setOpen(null)} />}
       {isHouseAdmin && !adding && (
-        <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          onClick={() => setAdding(true)}
+        >
           Add agent
         </Button>
       )}

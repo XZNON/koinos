@@ -1,22 +1,43 @@
-import { Button, fieldClass } from '../ui/index.js';
 import type { AgentDto, RoomSummaryDto, ToolName } from '@koinos/contracts';
-import { useState, type ReactNode } from 'react';
+import { useId, useState } from 'react';
 import { ApiError } from '../api/client.js';
+import { Button, Card, Field, Input, Select, Textarea } from '../ui/index.js';
 import { useAgentTemplates, useCreateAgent, useUpdateAgent, type RoleFields } from './api.js';
+import { TEAM_HINT, TEMPLATE_INFO, acceptInfo, routeInfo, toolInfo } from './labels.js';
 
-const TEMPLATE_LABEL = { worker: 'Worker', reviewer: 'Reviewer' } as const;
-
-function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
+/** One checkbox: a plain label with the identifier beside it and a one-line description below. */
+function CheckRow({
+  label,
+  code,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string;
+  code?: string;
+  description?: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const id = useId();
   return (
-    <label className="flex flex-col gap-1 text-sm">
-      <span>{label}</span>
-      {children}
-      {error && (
-        <span role="alert" className="text-xs text-danger">
-          {error}
+    <div className="flex flex-col">
+      <label className="flex items-center gap-2 text-sm text-ink-strong">
+        <input
+          type="checkbox"
+          checked={checked}
+          aria-describedby={description ? id : undefined}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        <span>{label}</span>
+        {code && code !== label && <code className="text-xs text-ink-muted">{code}</code>}
+      </label>
+      {description && (
+        <span id={id} className="pl-6 text-xs text-ink-muted">
+          {description}
         </span>
       )}
-    </label>
+    </div>
   );
 }
 
@@ -52,6 +73,7 @@ export function AgentForm(props: {
   const [team, setTeam] = useState(agent?.team ?? '');
   const [roomIds, setRoomIds] = useState<string[]>([]);
   const [saved, setSaved] = useState<string | null>(null);
+  const [advanced, setAdvanced] = useState(false);
   if (!templates.data || !template) return <p className="text-sm text-ink-muted">Loading…</p>;
 
   const toolSet = tools ?? template.toolGrant;
@@ -96,134 +118,136 @@ export function AgentForm(props: {
     }
   };
 
+  const advancedError = ['toolGrant', 'modelRoute'].some((f) => fieldError(error, f));
+  const routeText = routeInfo(routeValue);
+
   return (
-    <form
-      data-testid="agent-form"
-      className="mt-2 flex flex-col gap-2 rounded border border-line p-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-    >
-      {!agent && (
-        <Field label="Template">
-          <select
-            className={fieldClass()}
-            value={templateKey}
-            onChange={(e) => {
-              setTemplateKey(e.target.value as 'worker' | 'reviewer');
-              setTools(null);
-              setAccepts(null);
-              setRoute('');
-            }}
-          >
-            {templates.data.templates.map((t) => (
-              <option key={t.key} value={t.key}>
-                {TEMPLATE_LABEL[t.key]}
-              </option>
-            ))}
-          </select>
-        </Field>
-      )}
-      <Field label="Name" error={fieldError(error, 'name')}>
-        <input
-          className={fieldClass()}
-          maxLength={40}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </Field>
-      <Field label="What is this agent for?" error={fieldError(error, 'duty')}>
-        <textarea
-          className={fieldClass()}
-          maxLength={2000}
-          value={duty}
-          onChange={(e) => setDuty(e.target.value)}
-        />
-      </Field>
-      <fieldset>
-        <legend className="text-sm">Tools</legend>
-        {template.toolGrant.map((tool) => (
-          <label key={tool} className="mr-3 text-xs">
-            <input
-              type="checkbox"
-              checked={toolSet.includes(tool)}
-              onChange={(e) => setTools(toggle(toolSet, tool, e.target.checked))}
-            />{' '}
-            {tool}
-          </label>
-        ))}
-        {fieldError(error, 'toolGrant') && (
-          <span role="alert" className="text-xs text-danger">
-            {fieldError(error, 'toolGrant')}
-          </span>
-        )}
-      </fieldset>
-      <fieldset>
-        <legend className="text-sm">Accepts</legend>
-        {template.accepts.map((kind) => (
-          <label key={kind} className="mr-3 text-xs">
-            <input
-              type="checkbox"
-              checked={acceptSet.includes(kind)}
-              onChange={(e) => setAccepts(toggle(acceptSet, kind, e.target.checked))}
-            />{' '}
-            {kind}
-          </label>
-        ))}
-      </fieldset>
-      <Field label="Model route" error={fieldError(error, 'modelRoute')}>
-        <select
-          className={fieldClass()}
-          value={routeValue}
-          onChange={(e) => setRoute(e.target.value)}
+    <Card className="mt-2 p-4">
+      <form
+        data-testid="agent-form"
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <div className="flex flex-col gap-3">
+          {!agent && (
+            <Field label="Template" hint={TEMPLATE_INFO[templateKey]?.description}>
+              <Select
+                value={templateKey}
+                onChange={(e) => {
+                  setTemplateKey(e.target.value as 'worker' | 'reviewer');
+                  setTools(null);
+                  setAccepts(null);
+                  setRoute('');
+                }}
+              >
+                {templates.data.templates.map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {TEMPLATE_INFO[t.key]?.label ?? t.key}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          <Field label="Name" error={fieldError(error, 'name')}>
+            <Input maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field label="What is this agent for?" error={fieldError(error, 'duty')}>
+            <Textarea maxLength={2000} value={duty} onChange={(e) => setDuty(e.target.value)} />
+          </Field>
+          {!agent && 'houseId' in props.target && (
+            <fieldset className="flex flex-col gap-1">
+              <legend className="text-sm font-medium text-ink-strong">Rooms</legend>
+              {props.target.rooms
+                .filter((r) => r.access === 'direct')
+                .map((r) => (
+                  <CheckRow
+                    key={r.id}
+                    label={r.name}
+                    checked={roomIds.includes(r.id)}
+                    onChange={(on) => setRoomIds(toggle(roomIds, r.id, on))}
+                  />
+                ))}
+            </fieldset>
+          )}
+        </div>
+        <details
+          className="rounded-control border border-line p-3"
+          open={advanced || advancedError}
+          onToggle={(e) => setAdvanced(e.currentTarget.open)}
         >
-          {templates.data.routes.map((r) => (
-            <option key={r} value={r}>
-              {r}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label="Team (optional)">
-        <input
-          className={fieldClass()}
-          maxLength={40}
-          value={team}
-          onChange={(e) => setTeam(e.target.value)}
-        />
-      </Field>
-      {!agent && 'houseId' in props.target && (
-        <fieldset>
-          <legend className="text-sm">Rooms</legend>
-          {props.target.rooms
-            .filter((r) => r.access === 'direct')
-            .map((r) => (
-              <label key={r.id} className="mr-3 text-xs">
-                <input
-                  type="checkbox"
-                  checked={roomIds.includes(r.id)}
-                  onChange={(e) => setRoomIds(toggle(roomIds, r.id, e.target.checked))}
-                />{' '}
-                {r.name}
-              </label>
-            ))}
-        </fieldset>
-      )}
-      {error && !(error instanceof ApiError && error.details?.field) && (
-        <p role="alert" className="text-xs text-danger">
-          {error.message}
-        </p>
-      )}
-      {saved && <p className="text-xs text-ink">{saved}</p>}
-      <div className="flex gap-2">
-        <Button type="submit" disabled={mutation.isPending || !name.trim() || !duty.trim()}>
-          {agent ? 'Save' : 'Create agent'}
-        </Button>
-        <button type="button" className="underline" onClick={props.onDone}>
-          Close
-        </button>
-      </div>
-    </form>
+          <summary className="cursor-pointer text-sm font-medium text-ink-strong">Advanced</summary>
+          <div className="mt-3 flex flex-col gap-4">
+            <fieldset className="flex flex-col gap-2">
+              <legend className="text-sm font-medium text-ink-strong">Tools</legend>
+              {template.toolGrant.map((tool) => (
+                <CheckRow
+                  key={tool}
+                  label={toolInfo(tool).label}
+                  code={tool}
+                  description={toolInfo(tool).description}
+                  checked={toolSet.includes(tool)}
+                  onChange={(on) => setTools(toggle(toolSet, tool, on))}
+                />
+              ))}
+              {fieldError(error, 'toolGrant') && (
+                <span role="alert" className="text-xs text-danger-ink">
+                  {fieldError(error, 'toolGrant')}
+                </span>
+              )}
+            </fieldset>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="text-sm font-medium text-ink-strong">Accepts</legend>
+              {template.accepts.map((kind) => (
+                <CheckRow
+                  key={kind}
+                  label={acceptInfo(kind).label}
+                  code={kind}
+                  description={acceptInfo(kind).description}
+                  checked={acceptSet.includes(kind)}
+                  onChange={(on) => setAccepts(toggle(acceptSet, kind, on))}
+                />
+              ))}
+            </fieldset>
+            <Field
+              label="Model route"
+              hint={`${routeText.description} Identifier: ${routeValue}.`}
+              error={fieldError(error, 'modelRoute')}
+            >
+              <Select value={routeValue} onChange={(e) => setRoute(e.target.value)}>
+                {templates.data.routes.map((r) => (
+                  <option key={r} value={r}>
+                    {routeInfo(r).label === r ? r : `${routeInfo(r).label} (${r})`}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Team (optional)" hint={TEAM_HINT}>
+              <Input maxLength={40} value={team} onChange={(e) => setTeam(e.target.value)} />
+            </Field>
+          </div>
+        </details>
+        {error && !(error instanceof ApiError && error.details?.field) && (
+          <p role="alert" className="text-xs text-danger-ink">
+            {error.message}
+          </p>
+        )}
+        {saved && <p className="text-xs text-ink">{saved}</p>}
+        <div className="flex gap-2">
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={mutation.isPending || !name.trim() || !duty.trim()}
+          >
+            {agent ? 'Save' : 'Create agent'}
+          </Button>
+          <Button variant="ghost" onClick={props.onDone}>
+            Close
+          </Button>
+        </div>
+      </form>
+    </Card>
   );
 }

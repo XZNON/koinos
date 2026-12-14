@@ -103,6 +103,7 @@ test('attempts: stop is confirmed and never restarts by itself; a directed resta
 
   await page.goto(`${roomHref}?panel=tasks`);
   const panel = page.getByRole('complementary', { name: 'Tasks' });
+  await panel.getByRole('button', { name: 'New task' }).click();
   await panel.getByLabel('Title').fill(title);
   await panel.getByLabel('Brief').fill('Check the login form [fake:hang]');
   await panel.getByLabel('Expected result').fill('A finding');
@@ -150,6 +151,7 @@ test('attempts: stop is confirmed and never restarts by itself; a directed resta
   const askTitle = `Verify signup ${run}`;
   await page.goto(`${roomHref}?panel=tasks`);
   const tasks = page.getByRole('complementary', { name: 'Tasks' });
+  await tasks.getByRole('button', { name: 'New task' }).click();
   await tasks.getByLabel('Title').fill(askTitle);
   await tasks.getByLabel('Brief').fill(`Check the signup form [fake:ask=${personId}]`);
   await tasks.getByLabel('Expected result').fill('A finding');
@@ -219,6 +221,7 @@ test('recovery: kill, automatic restart, escalation, master directed restart; th
 
   await page.goto(`${roomHref}?panel=tasks`);
   const panel = page.getByRole('complementary', { name: 'Tasks' });
+  await panel.getByRole('button', { name: 'New task' }).click();
   await panel.getByLabel('Title').fill(title);
   await panel.getByLabel('Brief').fill('Check the cart [fake:hang]');
   await panel.getByLabel('Expected result').fill('A finding');
