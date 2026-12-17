@@ -1,4 +1,5 @@
 import type { HandoffDto, PrincipalRef } from '@koinos/contracts';
+import { Crown } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useHandoffCommand } from '../api/handoffs.js';
@@ -42,9 +43,16 @@ export function ControlBar({ target }: { target: ControlTarget }) {
   return (
     <div
       data-testid="control-bar"
-      className="border-b border-line bg-surface px-4 py-2 text-xs text-ink"
+      className="control-bar border-b border-line bg-surface px-4 py-2 text-xs text-ink"
     >
       <div className="flex flex-wrap items-center gap-2">
+        <Crown
+          aria-hidden
+          className="text-accent-ink"
+          size={15}
+          strokeWidth={1.5}
+          absoluteStrokeWidth
+        />
         <span data-testid="control-bar-text" className="font-medium text-ink-strong">
           {view.text}
         </span>

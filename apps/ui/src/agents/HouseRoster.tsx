@@ -13,11 +13,23 @@ export function HouseRoster({ house, isHouseAdmin }: { house: HouseDto; isHouseA
   const card = house.agents.find((a) => a.principal.id === open);
   return (
     <div className="flex flex-col gap-3">
-      <SectionHeader title="Agents" />
+      <SectionHeader
+        title="Agents"
+        actions={
+          isHouseAdmin &&
+          !adding && (
+            <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>
+              Add agent
+            </Button>
+          )
+        }
+      />
       {house.agents.length === 0 ? (
-        <EmptyState icon={Bot} title="No agents in this House.">
-          {isHouseAdmin ? 'Add an agent, then add it to rooms.' : 'A House admin can add agents.'}
-        </EmptyState>
+        <Card>
+          <EmptyState icon={Bot} title="No agents in this House.">
+            {isHouseAdmin ? 'Add an agent, then add it to rooms.' : 'A House admin can add agents.'}
+          </EmptyState>
+        </Card>
       ) : (
         <ul className="flex flex-col gap-2 text-sm">
           {house.agents.map((a) => {
@@ -51,16 +63,7 @@ export function HouseRoster({ house, isHouseAdmin }: { house: HouseDto; isHouseA
         </ul>
       )}
       {card && <AgentCard agent={card} houseRooms={house.rooms} onClose={() => setOpen(null)} />}
-      {isHouseAdmin && !adding && (
-        <Button
-          variant="secondary"
-          size="sm"
-          className="self-start"
-          onClick={() => setAdding(true)}
-        >
-          Add agent
-        </Button>
-      )}
+
       {adding && (
         <AgentForm
           target={{ houseId: house.id, rooms: house.rooms }}

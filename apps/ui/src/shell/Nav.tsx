@@ -3,17 +3,18 @@ import type { ReactNode, Ref } from 'react';
 import { NavLink } from 'react-router';
 import { useHome } from '../api/places.js';
 import { useSession } from '../api/queries.js';
+import { Scenery } from '../ui/Landscape.js';
 import { IconButton, cx } from '../ui/index.js';
 
 const ITEM =
-  'flex min-w-0 items-center gap-2 rounded-control px-2 py-1.5 text-sm transition-[background-color,color] duration-100 ease-out';
+  'nav-item flex min-w-0 items-center gap-3 rounded-control px-3 py-2.5 text-sm transition-[background-color,color] duration-100 ease-out';
 
-/** Active item is an accent-tinted pill. Nav changes are instant: no animation beyond the hover tint. */
+/** Active item uses the accent. Nav changes are instant: no animation beyond the hover tint. */
 const link = ({ isActive }: { isActive: boolean }) =>
   cx(
     ITEM,
     isActive
-      ? 'bg-accent-soft font-medium text-accent-ink'
+      ? 'bg-accent-soft font-semibold text-accent-ink'
       : 'text-ink hover:bg-line hover:text-ink-strong',
   );
 
@@ -57,7 +58,7 @@ export function Nav({
         if ((event.target as Element).closest('a')) onClose?.();
       }}
       className={cx(
-        'flex w-56 shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain border-r border-line bg-sidebar p-3 text-sm',
+        'workspace-nav flex w-60 shrink-0 flex-col gap-1 overflow-y-auto overscroll-contain border-r border-line bg-sidebar px-3 py-5 text-sm',
         // Drawer below lg: slides from the left on --ease-drawer (opacity only under reduced motion).
         'max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-40 max-lg:w-72 max-lg:max-w-[85vw] max-lg:shadow-raised',
         'max-lg:duration-200 max-lg:ease-out motion-safe:max-lg:duration-300 motion-safe:max-lg:ease-drawer',
@@ -76,6 +77,7 @@ export function Nav({
           <X aria-hidden size={16} strokeWidth={1.5} absoluteStrokeWidth />
         </IconButton>
       </div>
+      <p className="eyebrow mb-1 px-3 max-lg:hidden">Workspace</p>
       <NavLink to="/home" className={link} data-tour="nav-home">
         <Icon>
           <House {...ICON} />
@@ -88,11 +90,7 @@ export function Nav({
         </Icon>
         Inbox
       </NavLink>
-      {houses.length > 0 && (
-        <p className="mt-4 mb-1 px-2 text-xs font-medium tracking-wide text-ink-muted uppercase">
-          Houses
-        </p>
-      )}
+      {houses.length > 0 && <p className="eyebrow mt-5 px-3">Houses</p>}
       {houses.map(({ house, rooms }, index) => (
         <div
           key={house.id}
@@ -102,11 +100,13 @@ export function Nav({
         >
           <NavLink to={`/houses/${house.id}`} className={link}>
             <Icon>
-              <Building2 {...ICON} />
+              <span className="house-icon">
+                <Building2 {...ICON} />
+              </span>
             </Icon>
-            <span className="truncate">{house.name}</span>
+            <span className="truncate font-semibold">{house.name}</span>
           </NavLink>
-          <ul className="ml-4 flex flex-col gap-0.5 border-l border-line pl-1.5">
+          <ul className="ml-5 flex flex-col gap-0.5 border-l border-edge pl-2">
             {rooms.map((room) => (
               <li key={room.id}>
                 {room.access === 'direct' ? (
@@ -132,7 +132,10 @@ export function Nav({
           </ul>
         </div>
       ))}
-      <div className="mt-auto flex flex-col gap-0.5 border-t border-line pt-3">
+      <div className="mt-auto">
+        <Scenery />
+      </div>
+      <div className="flex flex-col gap-0.5 border-t border-line pt-3">
         <NavLink to="/help" className={link} data-tour="help">
           <Icon>
             <CircleHelp {...ICON} />

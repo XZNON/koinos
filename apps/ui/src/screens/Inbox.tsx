@@ -25,9 +25,9 @@ export function Inbox() {
   const now = new Date();
 
   return (
-    <section className="mx-auto flex w-full max-w-4xl flex-col gap-3 p-6">
+    <section className="workspace-page mx-auto flex w-full max-w-4xl flex-col gap-3 p-6">
       <div className="flex items-center gap-2">
-        <h1 className="text-lg font-semibold text-ink-strong">Inbox</h1>
+        <h1 className="page-title text-ink-strong">Inbox</h1>
         <InfoTip screen="notifications" topic="inbox">
           The inbox holds durable notifications with priorities P0 to P3, ordered by priority and
           then time; P0 stays pinned. An item shows only the kind of subject and the room name, and

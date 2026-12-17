@@ -7,8 +7,8 @@ export type CardProps = ComponentProps<'div'> & {
 };
 
 /**
- * Raised surface: a shadow ring in place of a gray border, 12px radius. Nest a control (8px) inside
- * `p-1`, or a card inside a container (16px) with `p-1`, so radii stay concentric.
+ * Raised surface: a shadow ring in place of a gray border, 14px radius. Nest a control (10px) inside
+ * `p-1`, or a card inside a container (18px) with `p-1`, so radii stay concentric.
  */
 export function Card({ interactive = false, className, ...props }: CardProps) {
   return (

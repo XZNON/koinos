@@ -44,7 +44,7 @@ export function Help() {
             size={16}
             strokeWidth={1.5}
             absoluteStrokeWidth
-            className="pointer-events-none absolute top-2 left-2.5 text-ink-muted"
+            className="pointer-events-none absolute top-3 left-2.5 text-ink-muted"
           />
           <Input
             type="search"
@@ -105,10 +105,10 @@ export function Help() {
           ))}
         </nav>
       </aside>
-      <div className="min-w-0 flex-1 p-6">
+      <div className="help-reading min-w-0 flex-1 p-6">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h1 className="text-lg font-semibold tracking-tight text-ink-strong">Help</h1>
-          <Button size="sm" onClick={tour.start}>
+          <h1 className="page-title text-ink-strong">Help</h1>
+          <Button variant="primary" size="sm" onClick={tour.start}>
             Start the tour
           </Button>
         </div>
@@ -136,10 +136,10 @@ function TopicView({ topic }: { topic: Topic | undefined }) {
     );
   }
   return (
-    <article className="max-w-2xl">
+    <article className="max-w-2xl rounded-container border border-transparent bg-surface p-6 shadow-border">
       <h2 className="text-base font-semibold text-ink-strong">{topic.title}</h2>
       {topic.group === 'guides' && <Badge className="mt-1">Guide</Badge>}
-      <div className="mt-2 space-y-3 text-sm leading-relaxed text-ink">
+      <div className="mt-3 space-y-4 text-[15px] leading-relaxed text-ink">
         {topic.body.map((paragraph) => (
           <p key={paragraph}>{paragraph}</p>
         ))}

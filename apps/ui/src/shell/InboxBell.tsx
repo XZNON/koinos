@@ -12,10 +12,11 @@ export function InboxBell() {
     <Link
       to="/inbox"
       aria-label="Inbox"
+      title="Inbox"
       className="flex h-8 items-center gap-1.5 rounded-control px-2 max-md:px-1.5 text-sm text-ink transition-[background-color,color] duration-150 ease-out hover:bg-sunken hover:text-ink-strong"
     >
       <Bell aria-hidden size={16} strokeWidth={1.5} absoluteStrokeWidth />
-      <span aria-hidden className="max-md:hidden">
+      <span aria-hidden className="sr-only">
         Inbox
       </span>
       {view.label && (
@@ -24,7 +25,7 @@ export function InboxBell() {
         </Badge>
       )}
       {view.hasP0 && (
-        <Badge tone="p0" data-testid="bell-p0" className="px-1.5 py-0">
+        <Badge tone="p0" data-testid="bell-p0" className="inbox-priority px-1.5 py-0">
           P0 {view.p0Label}
         </Badge>
       )}

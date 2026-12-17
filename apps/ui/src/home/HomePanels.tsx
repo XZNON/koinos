@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bell, Building2, Handshake, ListChecks } from 'lucide-react';
+import { ArrowUpRight, Bell, LayoutGrid, Building2, Handshake, ListChecks } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
@@ -26,7 +26,7 @@ function HomeCard({
   children: ReactNode;
 }) {
   return (
-    <Card {...(id ? { id } : {})} aria-label={label} role="region" className="p-3">
+    <Card {...(id ? { id } : {})} aria-label={label} role="region" className="overview-card p-4">
       <SectionHeader
         className="mb-2"
         title={
@@ -36,7 +36,7 @@ function HomeCard({
               size={16}
               strokeWidth={2}
               absoluteStrokeWidth
-              className="text-ink-muted"
+              className="overview-icon"
             />
             {title}
           </span>
@@ -48,7 +48,7 @@ function HomeCard({
 }
 
 function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-control bg-sunken px-3 py-2 text-ink-muted">{children}</p>;
+  return <p className="text-[13px] leading-5 text-ink-muted">{children}</p>;
 }
 
 /** Home side panels (10 §2): inbox top 5, my tasks, open handoff offers, places. */
@@ -69,16 +69,20 @@ export function HomePanels({ className }: { className?: string }) {
     <aside
       aria-label="Home panels"
       className={cx(
-        'min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain bg-rail p-3 text-sm lg:w-80 lg:flex-none lg:shrink-0 lg:border-l lg:border-line',
+        'overview min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain bg-rail p-4 text-sm lg:w-80 lg:flex-none lg:shrink-0 lg:border-l lg:border-line',
         className,
       )}
     >
+      <div className="eyebrow flex items-center gap-2 py-1">
+        <LayoutGrid size={14} aria-hidden absoluteStrokeWidth strokeWidth={1.5} />
+        Overview
+      </div>
       <HomeCard
         label="Inbox"
         icon={Bell}
         title={
-          <Link to="/inbox" className={LINK}>
-            Inbox
+          <Link to="/inbox" className={cx(LINK, 'inline-flex items-center gap-1.5')}>
+            Inbox <ArrowUpRight aria-hidden size={13} />
           </Link>
         }
       >

@@ -60,7 +60,7 @@ function Editor({ artifact }: { artifact: ArtifactDto }) {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6 text-sm text-ink">
+    <div className="workspace-page mx-auto flex w-full max-w-4xl flex-col gap-4 p-6 text-sm text-ink">
       <header className="flex flex-col gap-2">
         <Link
           className="inline-flex w-fit items-center gap-1 text-xs text-ink-muted transition-[color] duration-150 ease-out hover:text-ink-strong"
@@ -70,7 +70,7 @@ function Editor({ artifact }: { artifact: ArtifactDto }) {
           Drafts
         </Link>
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-semibold text-ink-strong">{artifact.title}</h1>
+          <h1 className="detail-title text-ink-strong">{artifact.title}</h1>
           <InfoTip screen="this draft" topic="drafts">
             A draft is a Markdown document with revisions; a save names the revision it is based on,
             so nobody overwrites newer work. Nothing goes to Jira until a publisher approves the

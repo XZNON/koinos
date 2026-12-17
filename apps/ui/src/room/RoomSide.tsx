@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Hash, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useRoomDetail, useRoomPresence } from '../api/places.js';
@@ -87,10 +87,13 @@ export function RoomFrame({ roomId, children }: { roomId: string; children: Reac
     <RoomIdentity roomId={roomId}>
       <div className="flex h-full flex-col bg-chat">
         {loaded && detail.data && (
-          <header className="shrink-0 border-b border-line bg-header px-4 pt-3">
+          <header className="room-header shrink-0 border-b border-line bg-header px-4 pt-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
-                <h1 className="truncate text-base font-semibold text-ink-strong">
+                <span className="room-mark">
+                  <Hash aria-hidden size={18} strokeWidth={2} absoluteStrokeWidth />
+                </span>
+                <h1 className="truncate text-xl font-semibold tracking-tight text-ink-strong">
                   {detail.data.name}
                 </h1>
                 {kindBadge && <Badge>{kindBadge}</Badge>}
@@ -143,7 +146,7 @@ export function RoomFrame({ roomId, children }: { roomId: string; children: Reac
                 if (event.key === 'Escape' && covering && !escapeBelongsToOverlay(event.target))
                   void navigate('?');
               }}
-              className="flex flex-col overflow-hidden border-line bg-panel max-lg:absolute max-lg:inset-0 max-lg:z-10 lg:w-96 lg:shrink-0 lg:border-l"
+              className="room-panel flex flex-col overflow-hidden border-line bg-panel max-lg:absolute max-lg:inset-0 max-lg:z-10 lg:w-96 lg:shrink-0 lg:border-l"
             >
               <div className="flex items-center gap-2 border-b border-line bg-panel-head px-4 py-1.5 text-sm font-semibold text-ink-strong">
                 <Link
@@ -158,6 +161,14 @@ export function RoomFrame({ roomId, children }: { roomId: string; children: Reac
                   <active.icon size={16} strokeWidth={2} absoluteStrokeWidth />
                   {active.title}
                 </span>
+                <Link
+                  to="?"
+                  aria-label="Back to chat"
+                  title="Back to chat"
+                  className="order-last ml-auto hidden size-8 items-center justify-center rounded-control text-ink-muted hover:bg-sunken lg:inline-flex"
+                >
+                  <X aria-hidden size={16} absoluteStrokeWidth strokeWidth={1.5} />
+                </Link>
                 {active.info && (
                   <InfoTip screen={active.info.screen} topic={active.info.topic}>
                     {active.info.text}
