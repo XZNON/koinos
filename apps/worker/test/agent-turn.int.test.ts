@@ -76,9 +76,12 @@ function harness(
     spawned.push(input);
     const proc = processSpawner(input);
     if (proc.pid) pids.push(proc.pid);
-    live++;
-    max = Math.max(max, live);
-    void proc.exit.then(() => live--);
+    // A run is live from its server's spawn to the server's exit; the client lives inside that.
+    if (input.args[0] === 'serve') {
+      live++;
+      max = Math.max(max, live);
+      void proc.exit.then(() => live--);
+    }
     return proc;
   };
   const supervisor = new RunSupervisor({
@@ -228,9 +231,21 @@ describe('agent turn, end to end with the fake OpenCode and fake provider', () =
     const { runId } = await mention(f, 'env check');
     const h = harness();
     await untilEnded(h, runId);
-    expect(h.spawned).toHaveLength(1);
-    expect(Object.keys(h.spawned[0]?.env ?? {}).sort()).toEqual([...RUN_ENV_KEYS].sort());
-    expect(h.spawned[0]?.args.slice(0, 4)).toEqual(['run', '--format', 'json', '--model']);
+    // #126: a server first, then the client pointed at it; each gets only its own password variable.
+    expect(h.spawned.map((p) => p.args[0])).toEqual(['serve', 'run']);
+    const [server, client] = h.spawned;
+    const base = RUN_ENV_KEYS.filter((k) => !k.includes('PASSWORD'));
+    expect(Object.keys(server?.env ?? {}).sort()).toEqual(
+      [...base, 'OPENCODE_SERVER_PASSWORD'].sort(),
+    );
+    expect(Object.keys(client?.env ?? {}).sort()).toEqual([...base, 'OPENCODE_PASSWORD'].sort());
+    expect(client?.args.slice(0, 2)).toEqual(['run', '--server']);
+    expect(client?.args.slice(3, 7)).toEqual([
+      '--format',
+      'json',
+      '--model',
+      'koinos/turns.default',
+    ]);
   });
 
   it('INV-30 after the run ends, its token gets 401 from /mcp and /gateway', async () => {
@@ -289,8 +304,9 @@ describe('agent turn, end to end with the fake OpenCode and fake provider', () =
     await untilEnded(h, runId);
     const run = await runRow(runId);
     expect([run.state, run.error]).toEqual(['failed', 'start_timeout']);
-    expect(h.pids).toHaveLength(1);
-    expect(alive(h.pids[0] ?? 0)).toBe(false);
+    // Server and client: neither is left running.
+    expect(h.pids).toHaveLength(2);
+    for (const pid of h.pids) expect(alive(pid)).toBe(false);
   });
 
   it('the injected wall clock → failed(wall_clock)', async () => {
@@ -300,7 +316,8 @@ describe('agent turn, end to end with the fake OpenCode and fake provider', () =
     await untilEnded(h, runId);
     const run = await runRow(runId);
     expect([run.state, run.error]).toEqual(['failed', 'wall_clock']);
-    expect(alive(h.pids[0] ?? 0)).toBe(false);
+    expect(h.pids).toHaveLength(2);
+    for (const pid of h.pids) expect(alive(pid)).toBe(false);
   });
 
   it('never more than the slot count of live runs', async () => {

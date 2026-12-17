@@ -4,6 +4,7 @@ import {
   evaluateProbeEnv,
   evaluateProcRead,
   evaluateReachable,
+  evaluateServerAccess,
 } from './smoke-egress-eval.js';
 import { RUN_ENV_KEYS } from './supervisor/env.js';
 
@@ -32,8 +33,27 @@ describe('smoke:egress evaluator (unit)', () => {
   });
 
   it('INV-27 the probe environment must be exactly the allowlist', () => {
-    expect(evaluateProbeEnv([...RUN_ENV_KEYS].reverse())).toBeNull();
-    expect(evaluateProbeEnv([...RUN_ENV_KEYS, 'DATABASE_URL'])).toMatch(/differ/);
-    expect(evaluateProbeEnv(RUN_ENV_KEYS.slice(1))).toMatch(/differ/);
+    const base = RUN_ENV_KEYS.filter((k) => !k.includes('PASSWORD'));
+    expect(evaluateProbeEnv([...base].reverse())).toBeNull();
+    expect(evaluateProbeEnv([...base, 'DATABASE_URL'])).toMatch(/differ/);
+    expect(evaluateProbeEnv(base.slice(1))).toMatch(/differ/);
+  });
+
+  it('INV-27 a role adds only its own password variable to the expected environment', () => {
+    const base = RUN_ENV_KEYS.filter((k) => !k.includes('PASSWORD'));
+    expect(evaluateProbeEnv(base)).toBeNull();
+    expect(evaluateProbeEnv([...base, 'OPENCODE_SERVER_PASSWORD'], 'server')).toBeNull();
+    expect(evaluateProbeEnv([...base, 'OPENCODE_PASSWORD'], 'client')).toBeNull();
+    expect(evaluateProbeEnv([...base, 'OPENCODE_PASSWORD'], 'server')).toMatch(/differ/);
+    expect(evaluateProbeEnv([...base, 'OPENCODE_PASSWORD'])).toMatch(/differ/);
+    expect(evaluateProbeEnv([...base, 'OPENCODE_SERVER_PASSWORD'])).toMatch(/differ/);
+  });
+
+  it('INV-27 only a 401 counts as a refused server', () => {
+    expect(evaluateServerAccess('no password', { kind: 'status', status: 401 })).toBeNull();
+    expect(evaluateServerAccess('no password', { kind: 'status', status: 200 })).toMatch(/200/);
+    expect(evaluateServerAccess('no password', { kind: 'error', reason: 'ECONNREFUSED' })).toMatch(
+      /not reachable/,
+    );
   });
 });

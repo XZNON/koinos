@@ -1,5 +1,9 @@
-// A stand-in for `opencode run --format json --model koinos/<route> "<prompt>"` (08 §3).
-// It reads only its environment, talks to /mcp and /gateway with KOINOS_RUN_TOKEN, prints JSON
+// A stand-in for OpenCode 2.0.23 as the supervisor drives it (08 section 3):
+//   serve --hostname 127.0.0.1 --port N   an HTTP server behind Basic auth (OPENCODE_SERVER_PASSWORD);
+//                                         GET /api/mcp reports `koinos` pending, then connected
+//   run --server URL --format json --model koinos/<route> "<prompt>"
+//                                         the client; it needs OPENCODE_PASSWORD and a connected server
+// The client reads only its environment, talks to /mcp and /gateway with KOINOS_RUN_TOKEN, prints JSON
 // events and exits with a scripted code. The prompt can carry a marker to script a failure:
 //   [fake:exit=N]   exit N after the reply
 //   [fake:noreply]  exit 0 without calling reply
@@ -11,7 +15,48 @@
 //   [fake:say=<text>]       print an assistant text event with this text (OpenCode's JSON shape)
 //   [fake:checkpoint=<json>] call checkpoint with this input (snake_case) before the other steps
 //   [fake:dump-env] print the names of the environment variables (never values)
+import { createServer } from 'node:http';
+
 const args = process.argv.slice(2);
+const flag = (name) => args[args.indexOf(name) + 1];
+const basic = (password) => `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`;
+
+if (args[0] === 'serve') {
+  const password = process.env.OPENCODE_SERVER_PASSWORD;
+  if (!password) process.exit(2);
+  const startedAt = Date.now();
+  const server = createServer((req, res) => {
+    if (req.headers.authorization !== basic(password)) return res.writeHead(401).end();
+    const age = Date.now() - startedAt;
+    const body = (data) => JSON.stringify({ location: {}, data });
+    res.setHeader('content-type', 'application/json');
+    if (!req.url?.startsWith('/api/mcp')) return res.writeHead(404).end();
+    if (age < 60) return res.writeHead(503).end(JSON.stringify({ error: 'service_starting' }));
+    if (age < 120) return res.writeHead(200).end(body([]));
+    const status = age < 200 ? 'pending' : 'connected';
+    res.writeHead(200).end(body([{ name: 'koinos', status: { status } }]));
+  });
+  server.listen(Number(flag('--port') ?? 0), '127.0.0.1', () => {
+    process.stdout.write(`server listening on http://127.0.0.1:${server.address().port}\n`);
+  });
+  await new Promise(() => {});
+}
+if (args[0] !== 'run' || !args.includes('--server')) process.exit(4);
+{
+  // The client must find the tools registered before it sends anything (the point of #126).
+  const password = process.env.OPENCODE_PASSWORD;
+  const res = await fetch(
+    `${flag('--server')}/api/mcp?directory=${encodeURIComponent(process.cwd())}`,
+    {
+      headers: { authorization: basic(password ?? '') },
+    },
+  ).catch(() => null);
+  const body = res?.ok ? await res.json() : null;
+  const connected = body?.data?.some(
+    (m) => m.name === 'koinos' && m.status?.status === 'connected',
+  );
+  if (!connected) process.exit(3);
+}
 const model = (args[args.indexOf('--model') + 1] ?? '').replace(/^koinos\//, '');
 const prompt = args[args.length - 1] ?? '';
 const marker = (name) => new RegExp(`\\[fake:${name}(?:=(\\d+))?\\]`).exec(prompt);

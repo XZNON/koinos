@@ -9,9 +9,14 @@ import {
   evaluateProbeEnv,
   evaluateProcRead,
   evaluateReachable,
+  evaluateServerAccess,
   type FetchOutcome,
 } from './smoke-egress-eval.js';
 import { buildRunEnv } from './supervisor/env.js';
+import { buildOpencodeConfig } from './supervisor/opencode-config.js';
+import { createRunDir } from './supervisor/run-dir.js';
+import { randomServerPassword, readListenUrl } from './supervisor/serve.js';
+import { stopProcess } from './supervisor/stop.js';
 import { canIsolate } from './supervisor/supervisor.js';
 import { Slots } from './supervisor/slots.js';
 import { processSpawner } from './supervisor/spawner.js';
@@ -86,6 +91,113 @@ if (!canIsolate()) {
   } catch {
     report('uid isolation probe', 'the probe produced no result');
   }
+}
+
+// The run's `opencode serve` (#126): another slot's uid is refused and cannot read its environment.
+if (canIsolate()) {
+  const slots = new Slots(2);
+  const owner = slots.acquire();
+  const other = slots.acquire();
+  if (!owner || !other) throw new Error('no slot');
+  const password = randomServerPassword();
+  const runDir = await createRunDir({
+    root: '/tmp',
+    runId: `smoke-serve-${process.pid}`,
+    config: buildOpencodeConfig('smoke', { contextWindow: 32_000, maxOutputTokens: 1_000 }),
+    context: 'smoke',
+    owner: { uid: owner.uid, gid: owner.gid },
+  });
+  const envFor = (role?: 'server') =>
+    buildRunEnv({
+      token: 'kr_probe',
+      mcpUrl: `${env.KOINOS_INTERNAL_URL}/mcp`,
+      gatewayUrl: `${env.KOINOS_INTERNAL_URL}/gateway/v1`,
+      runDir: runDir.dir,
+      configPath: runDir.configPath,
+      ...(role ? { password: { role, value: password } } : {}),
+      ...(process.env.PATH ? { path: process.env.PATH } : {}),
+    });
+  const server = processSpawner({
+    command: [env.OPENCODE_BIN],
+    args: ['serve', '--hostname', '127.0.0.1', '--port', '0'],
+    cwd: runDir.dir,
+    env: envFor('server'),
+    uid: owner.uid,
+    gid: owner.gid,
+  });
+  try {
+    const url = await Promise.race([
+      readListenUrl(server.stdout),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 20_000).unref()),
+    ]);
+    if (!url) {
+      report('run server', 'opencode serve printed no address');
+    } else {
+      const withPassword = await fetch(
+        `${url}/api/mcp?directory=${encodeURIComponent(runDir.dir)}`,
+        {
+          headers: {
+            authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`,
+          },
+        },
+      ).catch(() => null);
+      report(
+        'run server answers its own password',
+        withPassword?.status === 200 ? null : `HTTP ${withPassword?.status}`,
+      );
+      const probe = `
+        const fs = require('fs');
+        const get = (auth) => fetch(process.argv[1] + '/api/mcp', { headers: auth ? { authorization: auth } : {} })
+          .then((r) => ({ kind: 'status', status: r.status }), (e) => ({ kind: 'error', reason: e.name }));
+        (async () => {
+          let environ;
+          try { fs.readFileSync('/proc/' + process.argv[2] + '/environ'); environ = 'read'; } catch (e) { environ = e.code ?? 'error'; }
+          process.stdout.write(JSON.stringify({
+            none: await get(),
+            wrong: await get('Basic ' + Buffer.from('opencode:wrong').toString('base64')),
+            environ,
+          }));
+        })();`;
+      const prober = processSpawner({
+        command: [process.execPath, '-e', probe],
+        args: [url, String(server.pid)],
+        cwd: '/tmp',
+        env: envFor(),
+        uid: other.uid,
+        gid: other.gid,
+      });
+      let out = '';
+      prober.stdout.on('data', (d: Buffer) => (out += d.toString()));
+      await prober.exit;
+      try {
+        const seen = JSON.parse(out) as {
+          none: FetchOutcome;
+          wrong: FetchOutcome;
+          environ: string;
+        };
+        report(
+          'run server from another slot uid, no password',
+          evaluateServerAccess('no password', seen.none),
+        );
+        report(
+          'run server from another slot uid, wrong password',
+          evaluateServerAccess('wrong password', seen.wrong),
+        );
+        report(
+          'run server /proc/<pid>/environ from another slot uid',
+          evaluateProcRead({ path: 'server environ', result: seen.environ }),
+        );
+      } catch {
+        report('run server probe', 'the probe produced no result');
+      }
+    }
+  } finally {
+    const exited = await stopProcess(server);
+    report('run server stops', exited ? null : 'no exit observed');
+    if (exited) await runDir.remove();
+  }
+} else {
+  report('run server isolation', 'not running as root on Linux; the container must');
 }
 
 // OpenCode is present and pinned (08 §3).

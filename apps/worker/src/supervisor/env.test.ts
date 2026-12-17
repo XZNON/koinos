@@ -44,7 +44,10 @@ describe('buildRunEnv', () => {
         'PATH',
       ].sort(),
     );
-    expect([...RUN_ENV_KEYS].sort()).toEqual(Object.keys(env).sort());
+    // Without a server password the env is the base allowlist; the two password names are the only additions.
+    expect([...RUN_ENV_KEYS].sort()).toEqual(
+      [...Object.keys(env), 'OPENCODE_SERVER_PASSWORD', 'OPENCODE_PASSWORD'].sort(),
+    );
     const dump = JSON.stringify(env);
     for (const secret of Object.values(SECRETS)) expect(dump).not.toContain(secret);
     expect(env.HOME).toBe('/var/lib/koinos/runs/r1/home');
@@ -61,5 +64,24 @@ describe('buildRunEnv', () => {
     });
     expect(Object.keys(env)).not.toContain('KOINOS_SERVICE_TOKEN');
     expect(JSON.stringify(env)).not.toContain(SECRETS.KOINOS_SERVICE_TOKEN);
+  });
+
+  it('INV-27 the server password reaches only the server and the client password only the client, and both stay inside the allowlist', () => {
+    const base = {
+      token: 'kr_x',
+      mcpUrl: 'http://web:3000/mcp',
+      gatewayUrl: 'http://web:3000/gateway/v1',
+      runDir: '/var/lib/koinos/runs/r1',
+      configPath: '/var/lib/koinos/runs/r1/opencode.json',
+    };
+    const server = buildRunEnv({ ...base, password: { role: 'server', value: 'pw-secret' } });
+    const client = buildRunEnv({ ...base, password: { role: 'client', value: 'pw-secret' } });
+    expect(server.OPENCODE_SERVER_PASSWORD).toBe('pw-secret');
+    expect(Object.keys(server)).not.toContain('OPENCODE_PASSWORD');
+    expect(client.OPENCODE_PASSWORD).toBe('pw-secret');
+    expect(Object.keys(client)).not.toContain('OPENCODE_SERVER_PASSWORD');
+    for (const env of [server, client]) {
+      for (const key of Object.keys(env)) expect(RUN_ENV_KEYS as readonly string[]).toContain(key);
+    }
   });
 });
