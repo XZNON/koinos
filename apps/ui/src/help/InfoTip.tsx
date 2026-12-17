@@ -1,5 +1,5 @@
 import { Info } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cx, IconButton } from '../ui/index.js';
@@ -29,6 +29,25 @@ export function InfoTip({
   const root = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
+  const popover = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!mounted) return;
+    const fit = () => {
+      const anchor = root.current;
+      const pop = popover.current;
+      if (!anchor || !pop) return;
+      const bounds = anchor.closest('.room-panel,main')?.getBoundingClientRect();
+      const left = anchor.getBoundingClientRect().left;
+      const offset = Math.min(
+        0,
+        (bounds?.right ?? window.innerWidth) - left - pop.offsetWidth - 12,
+      );
+      pop.style.left = Math.max((bounds?.left ?? 0) + 12 - left, offset) + 'px';
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [mounted]);
 
   useEffect(() => {
     if (!open) return;
@@ -68,6 +87,7 @@ export function InfoTip({
       {mounted && (
         <div
           id={id}
+          ref={popover}
           data-state={leaving ? 'closed' : 'open'}
           role="group"
           aria-label={`About ${screen}`}

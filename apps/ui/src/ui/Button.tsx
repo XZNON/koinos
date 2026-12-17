@@ -6,15 +6,15 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md';
 
 export const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'border-transparent bg-accent text-on-accent hover:bg-accent-strong',
-  secondary: 'border-edge bg-control text-ink-strong hover:bg-control-hover',
+  primary: 'primary-action border-transparent bg-accent text-on-accent hover:bg-accent-strong',
+  secondary: 'secondary-action border-edge bg-control text-ink-strong hover:bg-control-hover',
   ghost: 'border-transparent text-ink hover:bg-sunken hover:text-ink-strong',
   danger: 'border-transparent bg-danger text-on-danger hover:bg-danger-strong',
 };
 
 export const SIZES: Record<ButtonSize, string> = {
-  sm: 'h-7 gap-1.5 px-2.5 text-xs',
-  md: 'h-8 gap-2 px-3 text-sm',
+  sm: 'h-8 gap-1.5 px-2.5 text-xs',
+  md: 'h-9 gap-2 px-3.5 text-sm',
 };
 
 /** Shared by Button and IconButton: transitions name their properties, press scale needs `enabled:` and motion-safe. */

@@ -73,7 +73,7 @@ export function Task() {
   const result = t.result as { summary?: string; details?: string | null } | null;
 
   return (
-    <article className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6 text-sm text-ink">
+    <article className="workspace-page mx-auto flex w-full max-w-4xl flex-col gap-4 p-6 text-sm text-ink">
       <header className="flex flex-col gap-2">
         <Link
           className="inline-flex w-fit items-center gap-1 text-xs text-ink-muted transition-[color] duration-150 ease-out hover:text-ink-strong"
@@ -83,7 +83,7 @@ export function Task() {
           Back to the room
         </Link>
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-semibold text-ink-strong">{t.title}</h1>
+          <h1 className="detail-title text-ink-strong">{t.title}</h1>
           <InfoTip screen="this page" topic="tasks">
             A task is delegated work with one accountable owner, one assignee and numbered attempts.
             Only the current attempt can change the task; a late result from an older attempt is

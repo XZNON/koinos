@@ -18,7 +18,7 @@ export function Tasks({ roomId }: { roomId: string }) {
   const columns = boardColumns(board.data.items);
   const newTask =
     board.data.canCreate && !creating ? (
-      <Button variant="secondary" size="sm" onClick={() => setCreating(true)}>
+      <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
         <Plus aria-hidden size={16} strokeWidth={2} absoluteStrokeWidth />
         New task
       </Button>

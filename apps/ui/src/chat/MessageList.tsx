@@ -1,5 +1,5 @@
 import type { MessageDto, PrincipalRef } from '@koinos/contracts';
-import { ArrowDown, Lock, MessageCircle } from 'lucide-react';
+import { ArrowDown, Lock, MessageCircleMore, Sparkles } from 'lucide-react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useJudgmentFeed } from '../api/judgments.js';
 import { useReplyRequests } from '../api/chat-queries.js';
@@ -10,7 +10,7 @@ import { WhyPanel } from './WhyPanel.js';
 import { answerLabel, arrivalLine, attachAnswers, quoteOf } from './attach.js';
 import { releaseLabel } from '../releases/release-label.js';
 import { MESSAGE_ACTIONS } from './message-actions/index.js';
-import { Avatar, Badge, Button, EmptyState, cx, type Tone } from '../ui/index.js';
+import { Avatar, Badge, Button, cx, type Tone } from '../ui/index.js';
 import { IdName, identityStyle, useIdentity } from '../identity/index.js';
 import { avatarKind } from './avatar-kind.js';
 import { dayKey, dayLabel } from './day.js';
@@ -96,7 +96,7 @@ export function Item({
       data-author-kind={message.author.kind}
       className={cx(
         'group/row relative grid scroll-mt-4 grid-cols-[36px_minmax(0,1fr)] gap-x-3 [@media(hover:none)]:grid-cols-[36px_minmax(0,1fr)_auto] px-4 transition-[background-color] duration-150 hover:bg-sunken focus-within:bg-sunken',
-        grouped ? 'py-0.5' : 'pt-2 pb-0.5',
+        grouped ? 'py-0.5' : 'pt-3 pb-1',
         fresh && ARRIVE,
       )}
     >
@@ -176,7 +176,7 @@ export function Item({
             <Badge tone="info">{releaseLabel(message.release)}</Badge>
           </div>
         )}
-        <div className="min-w-0 max-w-full text-sm leading-5 text-ink-strong">
+        <div className="min-w-0 max-w-full text-[15px] leading-6 text-ink-strong">
           <p className="break-words whitespace-pre-wrap">{message.body}</p>
           {message.author.kind === 'agent' && message.runId !== null && (
             <WhyPanel messageId={message.id} />
@@ -238,6 +238,7 @@ export function MessageList({
   messages,
   roomId: roomIdProp,
   scroller = null,
+  hasAgents = false,
 }: {
   messages: MessageDto[];
   roomId?: string;
@@ -246,6 +247,7 @@ export function MessageList({
    * component's first layout effects, so a ref object would still be null on the first load.
    */
   scroller?: HTMLElement | null;
+  hasAgents?: boolean;
 }) {
   const roomId = messages[0]?.roomId ?? roomIdProp ?? '';
   const requests = useReplyRequests(roomId);
@@ -316,11 +318,29 @@ export function MessageList({
 
   if (messages.length === 0) {
     return (
-      <div ref={content}>
-        <EmptyState icon={MessageCircle} title="Start the conversation">
-          People talk here freely. Address an agent with @, a reply or the agent picker to get an
-          answer.
-        </EmptyState>
+      <div ref={content} className="empty-thread">
+        <div className="thread-intro">
+          <div className="thread-art" aria-hidden>
+            <span>
+              <Sparkles size={23} absoluteStrokeWidth strokeWidth={1.5} />
+            </span>
+            <span>
+              <MessageCircleMore size={36} absoluteStrokeWidth strokeWidth={2} />
+            </span>
+            <Sparkles size={18} absoluteStrokeWidth strokeWidth={1.5} />
+          </div>
+          <h2 className="display text-ink-strong">Start the conversation</h2>
+          <p className="mt-2 max-w-sm text-sm leading-relaxed text-ink-muted">
+            {hasAgents ? (
+              <>
+                Write a message below. To ask an agent, type{' '}
+                <strong className="text-accent-ink">@</strong> or choose one in the composer.
+              </>
+            ) : (
+              'Write your first message below.'
+            )}
+          </p>
+        </div>
         <TimelineEvents roomId={roomId} />
       </div>
     );

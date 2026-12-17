@@ -18,10 +18,10 @@ export function EmptyState({
 }) {
   return (
     <div className={cx('flex flex-col items-center gap-2 px-6 py-10 text-center', className)}>
-      <span className="flex size-10 items-center justify-center rounded-card bg-sunken text-ink-muted">
+      <span className="empty-emblem flex size-12 items-center justify-center rounded-container bg-accent-soft text-accent-ink">
         <Icon aria-hidden size={20} strokeWidth={1.5} absoluteStrokeWidth />
       </span>
-      <p className="text-sm font-medium text-ink-strong">{title}</p>
+      <p className="text-base font-semibold tracking-tight text-ink-strong">{title}</p>
       {children && <p className="max-w-sm text-sm text-ink-muted">{children}</p>}
       {action && <div className="mt-1">{action}</div>}
     </div>

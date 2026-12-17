@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
+import { Landscape } from '../ui/Landscape.js';
+import { ThemeToggle } from '../theme/index.js';
 import { Wordmark } from '../ui/index.js';
 
-/** Centered card on the app background for the signed-out screens: wordmark, what Koinos is, then the form. */
 export function AuthCard({
   title,
   intro,
@@ -12,17 +13,28 @@ export function AuthCard({
   children?: ReactNode;
 }) {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-app p-4">
-      <div className="flex flex-col items-center gap-1 text-center">
-        <Wordmark size={24} className="text-base" />
-        <p className="text-sm text-ink-muted">
-          A shared workspace where people and agents work together in rooms.
-        </p>
+    <main className="auth">
+      <div className="auth-cover">
+        <Landscape full />
+        <Wordmark size={34} className="auth-brand" />
+        <div className="auth-copy">
+          <p className="display">
+            One room.
+            <br />
+            <em>Many minds.</em>
+          </p>
+          <p>A shared workspace where people and agents work together in rooms.</p>
+        </div>
       </div>
-      <div className="w-full max-w-sm rounded-container border border-transparent bg-surface p-6 shadow-border">
-        <h1 className="text-lg font-semibold text-ink-strong">{title}</h1>
-        {intro && <p className="mt-1 text-sm text-ink-muted">{intro}</p>}
-        {children && <div className="mt-4">{children}</div>}
+      <div className="auth-side">
+        <div className="absolute right-5 top-5">
+          <ThemeToggle />
+        </div>
+        <section className="auth-form">
+          <h1 className="display text-ink-strong">{title}</h1>
+          {intro && <p className="mt-2 text-sm text-ink-muted">{intro}</p>}
+          {children && <div className="mt-8">{children}</div>}
+        </section>
       </div>
     </main>
   );

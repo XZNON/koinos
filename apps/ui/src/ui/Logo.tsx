@@ -1,10 +1,6 @@
 import { cx } from './cx.js';
 
-/**
- * The Koinos mark: a rounded accent tile with two figures meeting in the middle (people and agents
- * in one room). Plain strokes so it stays legible at 16 px; colours are tokens, so it follows the
- * theme. Decorative: the wordmark beside it carries the name.
- */
+/** Folded K. Each wing is visible down to favicon size. */
 export function LogoMark({ size = 20, className }: { size?: number; className?: string }) {
   return (
     <svg
@@ -15,16 +11,10 @@ export function LogoMark({ size = 20, className }: { size?: number; className?: 
       viewBox="0 0 24 24"
       className={cx('shrink-0 text-accent', className)}
     >
-      <rect width="24" height="24" rx="6" fill="currentColor" />
-      <g
-        fill="none"
-        stroke="var(--color-on-accent)"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M8 6v12" />
-        <path d="M16.5 6.5 8 12l8.5 5.5" />
+      <g fill="currentColor">
+        <path d="M1 6Q1 1 6 1h2v17q0 5-5 5H1z" />
+        <path d="M9 11 14.6 3.6Q16.4 1 19.4 1H24L16 12z" />
+        <path opacity=".72" d="m9 11 7 1 8 11h-5q-3 0-4.8-2.7L9 13z" />
       </g>
     </svg>
   );
@@ -43,7 +33,7 @@ export function Wordmark({
   return (
     <span
       className={cx(
-        'flex items-center gap-2 font-semibold tracking-tight text-ink-strong',
+        'flex items-center gap-2 font-bold tracking-[-0.045em] text-ink-strong',
         className,
       )}
     >
