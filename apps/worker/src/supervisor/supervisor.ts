@@ -63,6 +63,8 @@ interface LiveRun {
   server: Handle;
   client?: Handle;
   reason?: SupervisorExit['reason'];
+  /** The tools are connected and the client was spawned: the start timeout no longer applies. */
+  started?: boolean;
   /** `onStopUnconfirmed` was called for this run. */
   unconfirmed?: boolean;
 }
@@ -161,6 +163,7 @@ export class RunSupervisor implements Supervisor {
             'client',
           );
           run.client = client;
+          run.started = true;
           observed = observe(client.proc.stdout);
           exit = await client.proc.exit;
         } else {
@@ -184,6 +187,8 @@ export class RunSupervisor implements Supervisor {
         bytes: seen?.bytes ?? 0,
         events: seen?.events ?? 0,
       });
+      // The client can only have exited 0 on its own if its server was still there.
+      if (!run.reason && server.exited) serverDied = true;
       if (serverDied && exit.code === 0 && exit.signal === null) exit = { code: 1, signal: null };
       const clean = exit.code === 0 && exit.signal === null && !run.reason;
       return {
@@ -192,19 +197,24 @@ export class RunSupervisor implements Supervisor {
         ...(!clean && seen?.tail ? { tail: seen.tail } : {}),
       };
     } finally {
-      this.live.delete(input.runId);
-      const handles = entry ? [entry.server, ...(entry.client ? [entry.client] : [])] : [];
-      const gone = (await Promise.all(handles.map((h) => this.stopHandle(h)))).every((e) => e);
-      const cleanup = async (): Promise<void> => {
-        await dir?.remove();
-        o.slots.release(slot);
-      };
-      if (gone) {
-        await cleanup();
-      } else {
-        // A process is still alive: its uid and directory stay taken until it is gone.
-        this.reportUnconfirmed(input.runId, entry);
-        void Promise.all(handles.map((h) => h.proc.exit)).then(cleanup);
+      // Q-03, INV-19: the run is not over, and stays live for stop() and the watchdog, until BOTH
+      // processes have exited; only then are its directory removed and its slot (uid) freed.
+      try {
+        const handles = entry ? [entry.server, ...(entry.client ? [entry.client] : [])] : [];
+        const gone = (await Promise.all(handles.map((h) => this.stopHandle(h)))).every((e) => e);
+        if (!gone) {
+          this.reportUnconfirmed(input.runId, entry);
+          await Promise.all(handles.map((h) => h.proc.exit));
+        }
+      } finally {
+        this.live.delete(input.runId);
+        try {
+          await dir?.remove();
+        } catch {
+          o.log?.('run directory removal failed', { runId: input.runId });
+        } finally {
+          o.slots.release(slot);
+        }
       }
     }
   }
@@ -288,7 +298,7 @@ export class RunSupervisor implements Supervisor {
       if (status && status.state !== 'starting') contacted = true;
       if (status?.tokenRevoked) return stop('revoked');
       if (active >= o.wallClockMs) return stop('wall_clock');
-      if (!contacted && elapsed >= (o.startTimeoutMs ?? START_TIMEOUT_MS))
+      if ((!entry.started || !contacted) && elapsed >= (o.startTimeoutMs ?? START_TIMEOUT_MS))
         return stop('start_timeout');
     };
     const timer = setInterval(() => void tick(), o.pollMs ?? 2_000);

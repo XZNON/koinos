@@ -343,12 +343,17 @@ describe('RunSupervisor stops both processes on every end path (#126, Q-03)', ()
     expect(confirmed).toBeNull();
     expect(fake.serve()?.signals).toEqual(['SIGTERM', 'SIGKILL']);
     expect(existsSync(dir)).toBe(true);
-    const exit = await run;
-    expect(exit.reason).toBe('stopped');
-    expect(existsSync(dir)).toBe(true);
+    // Q-03: run() does not resolve, and the run stays live, while the server is alive.
+    let settled = false;
+    void run.then(() => (settled = true));
+    await tick();
+    expect(settled).toBe(false);
+    expect(supervisor.liveRuns).toBe(1);
     fake.serve()?.finish({ code: null, signal: 'SIGKILL' });
+    expect((await run).reason).toBe('stopped');
     await until(() => !existsSync(dir));
     expect(existsSync(dir)).toBe(false);
+    expect(supervisor.liveRuns).toBe(0);
   });
 
   it('a stop request while the server is still connecting stops the server and spawns no client', async () => {
@@ -417,16 +422,77 @@ describe('RunSupervisor stops both processes on every end path (#126, Q-03)', ()
     const dir = fake.run()?.input.cwd ?? '';
     fake.run()?.finish();
     await vi.advanceTimersByTimeAsync(1_000);
-    await run;
+    // INV-19 and Q-03: run() has not resolved, so nobody confirms the stop or restarts under a live server.
+    let settled = false;
+    void run.then(() => (settled = true));
+    await tick();
+    expect(settled).toBe(false);
+    expect(supervisor.liveRuns).toBe(1);
     expect(unconfirmed).toEqual(['r1']);
     expect(existsSync(dir)).toBe(true);
     expect(slots.acquire()).toBeNull();
-    // Once the server is finally gone the directory is removed and the slot freed.
+    // The watchdog's stop() still reaches the run, and the server's late exit confirms it.
     fake.serve()?.finish({ code: null, signal: 'SIGKILL' });
     await vi.advanceTimersByTimeAsync(10);
+    expect((await run).code).toBe(0);
+    expect(await supervisor.stop('r1')).toBeNull();
     await until(() => !existsSync(dir));
     expect(existsSync(dir)).toBe(false);
     await until(() => slots.free > 0);
     expect(slots.acquire()).not.toBeNull();
+  });
+});
+
+describe('review fixes on #127', () => {
+  it('stop() on a run whose server is still shutting down after a clean client exit confirms the exit and does not report it unconfirmed', async () => {
+    const fake = fakeOpencode({ stubborn: 'serve' });
+    const unconfirmed: string[] = [];
+    const supervisor = setup({
+      spawner: fake.spawner,
+      stopTimings: { termGraceMs: 5_000, exitWaitMs: 5_000 },
+      onStopUnconfirmed: (id) => unconfirmed.push(id),
+    });
+    const run = supervisor.run(input());
+    while (!fake.run()) await tick(1);
+    fake.run()?.finish();
+    await tick();
+    // The wall-clock watchdog fires now, while the server is still going down.
+    let stopped: unknown = 'pending';
+    void supervisor.stop('r1', 'wall_clock').then((e) => (stopped = e));
+    await vi.advanceTimersByTimeAsync(100);
+    fake.serve()?.finish({ code: null, signal: 'SIGTERM' });
+    await vi.advanceTimersByTimeAsync(10);
+    expect((await run).code).toBe(0);
+    expect(stopped).not.toBeNull();
+    expect(stopped).not.toBe('pending');
+    expect(unconfirmed).toEqual([]);
+  });
+
+  it('the start timeout applies until the tools are connected, whatever the run state: the server contacting the bridge does not end it', async () => {
+    const fake = fakeOpencode();
+    const supervisor = setup({
+      spawner: fake.spawner,
+      mcpConnected: () => Promise.resolve(false),
+      // The server's own MCP initialize already moved the run out of `starting`.
+      status: () => Promise.resolve({ state: 'running', tokenRevoked: false }),
+      startTimeoutMs: 60_000,
+      pollMs: 2_000,
+    });
+    const run = supervisor.run(input());
+    await until(() => !!fake.serve());
+    await vi.advanceTimersByTimeAsync(70_000);
+    expect((await run).reason).toBe('start_timeout');
+    expect(fake.run()).toBeUndefined();
+    expect(fake.serve()?.exited).toBe(true);
+  });
+
+  it('a client that exits 0 when the server is already gone is not a clean run', async () => {
+    const fake = fakeOpencode();
+    const run = setup({ spawner: fake.spawner }).run(input());
+    while (!fake.run()) await tick(1);
+    fake.serve()?.finish({ code: 0, signal: null });
+    fake.run()?.finish({ code: 0, signal: null });
+    const exit = await run;
+    expect(exit.code === 0 && exit.signal === null).toBe(false);
   });
 });

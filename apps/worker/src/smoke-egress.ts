@@ -133,17 +133,23 @@ if (canIsolate()) {
     if (!url) {
       report('run server', 'opencode serve printed no address');
     } else {
-      const withPassword = await fetch(
-        `${url}/api/mcp?directory=${encodeURIComponent(runDir.dir)}`,
-        {
+      // The server answers 503 `service_starting` first: poll, bounded, until it answers 200.
+      let answered: number | undefined;
+      for (let i = 0; i < 50 && answered !== 200; i++) {
+        answered = await fetch(`${url}/api/mcp?directory=${encodeURIComponent(runDir.dir)}`, {
           headers: {
             authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`,
           },
-        },
-      ).catch(() => null);
+          signal: AbortSignal.timeout(2_000),
+        }).then(
+          (res) => res.status,
+          () => undefined,
+        );
+        if (answered !== 200) await new Promise((resolve) => setTimeout(resolve, 200));
+      }
       report(
         'run server answers its own password',
-        withPassword?.status === 200 ? null : `HTTP ${withPassword?.status}`,
+        answered === 200 ? null : `HTTP ${answered ?? 'no answer'} after 10 s`,
       );
       const probe = `
         const fs = require('fs');
