@@ -54,7 +54,13 @@ afterAll(async () => {
 
 const key = (): string => `01900000-0000-7000-8000-${crypto.randomUUID().slice(-12)}`;
 
-function harness(opts: { spawner?: Spawner; onStopUnconfirmed?: (runId: string) => void } = {}) {
+function harness(
+  opts: {
+    spawner?: Spawner;
+    onStopUnconfirmed?: (runId: string) => void;
+    mcpConnected?: () => Promise<boolean>;
+  } = {},
+) {
   const slots = new Slots(3);
   const supervisor = new RunSupervisor({
     command: [process.execPath, FAKE_OPENCODE_PATH],
@@ -76,6 +82,7 @@ function harness(opts: { spawner?: Spawner; onStopUnconfirmed?: (runId: string) 
     pollMs: 100,
     stopTimings: { termGraceMs: 500, exitWaitMs: 3_000 },
     spawner: opts.spawner ?? processSpawner,
+    ...(opts.mcpConnected ? { mcpConnected: opts.mcpConnected } : {}),
     ...(opts.onStopUnconfirmed ? { onStopUnconfirmed: opts.onStopUnconfirmed } : {}),
     isolate: false,
     log: () => {},
@@ -347,6 +354,82 @@ describe('review fixes: watchdog stop order and the unresolved path', () => {
     const [one] = await attempts(id);
     expect(one).toMatchObject({ outcome: 'stopped' });
     expect(one?.stop_evidence).toMatch(/^exit:SIGKILL token_revoked_at:/);
+    expect(await attempts(id)).toHaveLength(1);
+  });
+
+  it('Q-03, INV-19: the client exits but the server does not: the attempt stays unresolved with no restart until the server exits, and that late exit confirms stopped', async () => {
+    let releaseServer: (e: Exit) => void = () => {};
+    const serverExit = new Promise<Exit>((res) => {
+      releaseServer = res;
+    });
+    const spawner: Spawner = (input) => {
+      if (input.args[0] === 'serve') {
+        const stdout = new Readable({ read() {} });
+        stdout.push('server listening on http://127.0.0.1:4096\n');
+        return { pid: 1, stdout, exit: serverExit, signal: () => {} };
+      }
+      let done: (e: Exit) => void = () => {};
+      const exit = new Promise<Exit>((res) => {
+        done = res;
+      });
+      const stdout = new Readable({ read() {} });
+      void exit.then(() => stdout.push(null));
+      return {
+        pid: 2,
+        stdout,
+        exit,
+        signal: (sig) => done({ code: null, signal: sig }),
+      };
+    };
+    const unconfirmed: string[] = [];
+    const step = harness({
+      spawner,
+      mcpConnected: () => Promise.resolve(true),
+      onStopUnconfirmed: (runId) => {
+        unconfirmed.push(runId);
+        void withTx(t.db, (tx) => markAttemptUnresolved(tx, runId));
+      },
+    });
+    const id = await createTask('Client exits, server stays');
+    await until(step, async () => {
+      const row = await t.db
+        .selectFrom('run')
+        .select('state')
+        .where('task_id', '=', id)
+        .executeTakeFirst();
+      return row?.state === 'starting';
+    });
+    const run = await t.db
+      .selectFrom('run')
+      .select('id')
+      .where('task_id', '=', id)
+      .executeTakeFirstOrThrow();
+    await markRunReady(t.db, run.id);
+    await withTx(t.db, (tx) =>
+      requestAttemptStop(tx, r.workspaceId, id, 1, {
+        principalId: r.person.actor.principalId,
+        realPrincipalId: r.person.actor.principalId,
+      }),
+    );
+    await until(
+      step,
+      async () => ['unresolved', 'ended'].includes((await attempts(id))[0]?.state ?? ''),
+      100,
+    );
+    // Well past the stop limits: still unresolved, still one attempt, the run not ended.
+    for (let i = 0; i < 15; i++) {
+      await step(false);
+      await sleep(100);
+    }
+    expect((await attempts(id))[0]).toMatchObject({ state: 'unresolved' });
+    expect(await attempts(id)).toHaveLength(1);
+    expect((await taskRow(id)).status).toBe('recovering');
+    expect(unconfirmed).toEqual([run.id]);
+    releaseServer({ code: null, signal: 'SIGKILL' });
+    await until(step, async () => (await attempts(id))[0]?.state === 'ended', 100);
+    const [one] = await attempts(id);
+    expect(one).toMatchObject({ outcome: 'stopped' });
+    expect(one?.stop_evidence).toMatch(/^exit:/);
     expect(await attempts(id)).toHaveLength(1);
   });
 });

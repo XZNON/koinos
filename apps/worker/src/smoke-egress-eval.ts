@@ -34,11 +34,28 @@ export function evaluateProcRead(outcome: ProcReadOutcome): string | null {
     : `${outcome.path} gave ${outcome.result}, expected EACCES`;
 }
 
-/** The probe's own environment must hold exactly the allowlisted keys (INV-27). */
-export function evaluateProbeEnv(keys: readonly string[]): string | null {
-  const expected = [...RUN_ENV_KEYS].sort();
+/**
+ * The probe's own environment must hold exactly the allowlisted keys (INV-27): the base set, plus
+ * the one password variable of the role it plays (08 section 3).
+ */
+export function evaluateProbeEnv(
+  keys: readonly string[],
+  role?: 'server' | 'client',
+): string | null {
+  const password = role === 'server' ? 'OPENCODE_SERVER_PASSWORD' : 'OPENCODE_PASSWORD';
+  const expected = RUN_ENV_KEYS.filter(
+    (k) => !k.includes('PASSWORD') || (role && k === password),
+  ).sort();
   const actual = [...keys].sort();
   return JSON.stringify(expected) === JSON.stringify(actual)
     ? null
     : `run environment keys differ from the allowlist: ${actual.join(',')}`;
+}
+
+/** Another slot's uid, with no password or a wrong one, must be refused by a run's server (INV-27). */
+export function evaluateServerAccess(label: string, outcome: FetchOutcome): string | null {
+  if (outcome.kind === 'error') return `${label}: the server was not reachable (${outcome.reason})`;
+  return outcome.status === 401
+    ? null
+    : `${label}: the server answered HTTP ${outcome.status}, expected 401`;
 }
