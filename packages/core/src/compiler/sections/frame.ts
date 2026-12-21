@@ -9,6 +9,10 @@ export const DRAFT_RULE_SAVE =
 export const DRAFT_RULE_NO_SAVE =
   'You cannot save drafts in this run. When asked to draft or write text meant for elsewhere, put the text in your reply and say it is not saved.';
 
+/** Delegate rule of a reply run whose grant has `delegate` (08 section 2): a helper request creates a helper. */
+export const DELEGATE_RULE =
+  'When the person asks you to get a helper or hand work to an agent, call delegate first, then reply naming the task.';
+
 /** Section 2: the run frame: trigger or task, acting-for person, read-only flag, tool grant, usage rules. */
 export const frameSection: Section = {
   name: 'frame',
@@ -30,6 +34,7 @@ export const frameSection: Section = {
               'If a later message changes your answer, say so and name its author. If a reference such as "it" could mean two things, ask which. A message marked "answered separately" gets its own answer: leave it out of yours.',
             ]),
         ...(task ? [] : [toolGrant.includes('save_draft') ? DRAFT_RULE_SAVE : DRAFT_RULE_NO_SAVE]),
+        ...(!task && toolGrant.includes('delegate') ? [DELEGATE_RULE] : []),
         'Never say you did something you did not do. Say so when a source is missing.',
       ]
         .filter(Boolean)
