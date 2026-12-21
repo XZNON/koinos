@@ -441,7 +441,7 @@ describe('compile: draft rule (08 §2 frame)', () => {
   });
 });
 
-describe('compile: delegate rule (08 �2 frame)', () => {
+describe('compile: delegate rule (08 §2 frame)', () => {
   const RULE = 'call delegate first, then reply naming the task';
 
   it('a reply run with delegate carries the rule', () => {
