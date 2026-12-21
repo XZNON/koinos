@@ -2,6 +2,7 @@ import type { Tx } from '@koinos/db';
 import { sql } from 'kysely';
 import { houseGrantHolders, roomReaders } from '../authz/audience.js';
 import { KoinosError } from '../errors.js';
+import { loadRoomDrafts } from './load-drafts.js';
 import { loadRelatedTasks, loadRoomTasks } from './load-tasks.js';
 import { attemptRunGrant, replyRunGrant } from '../tools/grant.js';
 import type {
@@ -378,6 +379,11 @@ export async function loadSnapshot(
   const related =
     task && attemptNo != null ? await loadRelatedTasks(tx, run.workspace_id, task) : undefined;
   const roomTasks = task ? undefined : await loadRoomTasks(tx, run.workspace_id, room.id);
+  // Drafts of the audience room alone (a Home run gets only its own Home's); their readers are the
+  // room's readers, exactly who may open the draft over HTTP (`room.read`).
+  const roomDrafts = task
+    ? undefined
+    : await loadRoomDrafts(tx, run.workspace_id, room.id, readers);
 
   const isMaster = room.master_agent_id === run.agent_principal_id;
   const toolGrant = task
@@ -425,6 +431,7 @@ export async function loadSnapshot(
       ...(checkpoint ? { checkpoint } : {}),
       ...(related ? { related } : {}),
       ...(roomTasks ? { roomTasks } : {}),
+      ...(roomDrafts ? { roomDrafts } : {}),
       ...(inputExchange ? { inputExchange } : {}),
       decisions,
       publications,

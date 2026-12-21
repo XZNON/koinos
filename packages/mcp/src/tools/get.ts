@@ -5,7 +5,7 @@ import type { Tool } from './index.js';
 export const getTool: Tool = {
   name: 'get',
   description:
-    'Read a source of this run. ref: "context" (the compiled context, paged by after), "message:<id>", "thread:<message_id>", "room:<id>", "room:<id>/messages", "room:<id>/tasks" or "task:<id>" (a task of this run\'s context: brief and result, paged by after). Anything else is not found.',
+    'Read a source of this run. ref: "context" (the compiled context, paged by after), "message:<id>", "thread:<message_id>", "room:<id>", "room:<id>/messages", "room:<id>/tasks", "task:<id>" (a task of this run\'s context: brief and result, paged by after), "artifact:<id>" (the head revision of a draft listed in this run\'s context) or "artifact:<id>@<rev_no>" (that revision; paged by after). Anything else is not found.',
   inputSchema: {
     type: 'object',
     properties: {

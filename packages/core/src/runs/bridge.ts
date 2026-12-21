@@ -120,7 +120,7 @@ export async function bridgeGet(db: Db, auth: RunAuth, input: GetInput): Promise
 async function getFromManifest(db: Db, auth: RunAuth, input: GetInput): Promise<GetOutput> {
   const manifest = await db
     .selectFrom('manifest')
-    .select(['sources', 'context', 'decision_revision_ids'])
+    .select(['sources', 'context', 'decision_revision_ids', 'publication_ids'])
     .where('run_id', '=', auth.runId)
     .where('workspace_id', '=', auth.workspaceId)
     .executeTakeFirst();
@@ -207,6 +207,59 @@ async function getFromManifest(db: Db, auth: RunAuth, input: GetInput): Promise<
       kind: 'task',
       revision: t.version,
       markdown: wrapUntrusted(text.slice(start, start + CONTEXT_PAGE_CHARS)),
+      ...(more ? { next_after: (input.after ?? 0) + 1 } : {}),
+    };
+  }
+  // A draft is served only when this run's manifest lists it and it still lives in the run's audience
+  // room; anything else is `not_found`. The head is read now, so a revision saved after compile is
+  // served as the head (`save_draft` needs the current head); `@<rev_no>` names any revision.
+  if (kind === 'artifact') {
+    const at = rest.indexOf('@');
+    const artifactId = at < 0 ? rest : rest.slice(0, at);
+    const revText = at < 0 ? undefined : rest.slice(at + 1);
+    const revNo = revText === undefined ? undefined : Number(revText);
+    const validRev = revText === undefined || /^[1-9][0-9]{0,8}$/.test(revText);
+    const listed = (manifest.sources as unknown as StoredSource[]).some(
+      (s) => s.kind === 'artifact' && s.id === artifactId,
+    );
+    if (!listed || !validRev || !UUID.test(artifactId)) throw notFound();
+    const a = await db
+      .selectFrom('artifact')
+      .select(['title', 'head_rev_no'])
+      .where('id', '=', artifactId)
+      .where('workspace_id', '=', auth.workspaceId)
+      .where('room_id', '=', auth.audienceRoomId)
+      .executeTakeFirst();
+    const r = a
+      ? await db
+          .selectFrom('artifact_revision as r')
+          .innerJoin('principal as p', 'p.id', 'r.author_principal_id')
+          .select([
+            'r.rev_no',
+            'r.body',
+            'r.stale',
+            'r.cites_publication_ids',
+            'p.display_name as author_name',
+          ])
+          .where('r.artifact_id', '=', artifactId)
+          .where('r.rev_no', '=', revNo ?? a.head_rev_no)
+          .executeTakeFirst()
+      : undefined;
+    if (!a || !r) throw notFound();
+    // A revision citing a publication this run's manifest does not carry (one saved after compile) is
+    // not served: its cites would be missing from the run's effective cites (INV-14). No write here.
+    const carried = new Set(manifest.publication_ids);
+    if (!r.cites_publication_ids.every((id) => carried.has(id))) throw notFound();
+    // The ID and revision numbers are Koinos' words and stay outside `<untrusted>`.
+    const header = `Draft ${artifactId}, revision ${r.rev_no}, head revision ${a.head_rev_no}, ${r.stale ? 'stale' : 'not stale'}.`;
+    const text = `Title: ${a.title}\nAuthor: ${r.author_name}\n${r.body}`;
+    const start = (input.after ?? 0) * CONTEXT_PAGE_CHARS;
+    const more = start + CONTEXT_PAGE_CHARS < text.length;
+    return {
+      ref,
+      kind: 'artifact',
+      revision: r.rev_no,
+      markdown: `${header}\n${wrapUntrusted(text.slice(start, start + CONTEXT_PAGE_CHARS))}`,
       ...(more ? { next_after: (input.after ?? 0) + 1 } : {}),
     };
   }

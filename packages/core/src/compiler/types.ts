@@ -1,5 +1,5 @@
 export type SourceKind =
-  'agent_definition' | 'message' | 'decision_revision' | 'task' | 'publication';
+  'agent_definition' | 'message' | 'decision_revision' | 'task' | 'publication' | 'artifact';
 
 export interface SourceRef {
   kind: SourceKind;
@@ -57,6 +57,20 @@ export interface TaskSummary extends Readability {
   result: string | null;
 }
 
+/** A draft of the audience room as a reply run sees it: its head revision at compile time (section 4c). */
+export interface DraftSummary extends Readability {
+  id: string;
+  title: string;
+  /** `artifact.head_rev_no`: the revision of the manifest source. */
+  headRevNo: number;
+  stale: boolean;
+  authorName: string;
+  /** The head's text, uncut; the section cuts it. */
+  body: string;
+  /** Publications cited by any revision of the draft: they join the run's effective cites (INV-14). */
+  cites: readonly string[];
+}
+
 /** The tasks around an attempt run's task (08 section 2, section 4). */
 export interface RelatedTasks {
   parent?: TaskSummary;
@@ -97,6 +111,8 @@ export interface CompileSnapshot {
   checkpoint?: { attemptNo: number; lines: readonly string[]; readers: ReadonlySet<string> };
   /** The 10 most recently changed `work`/`verify` tasks whose output room is the audience room (reply runs, section 5b). */
   roomTasks?: readonly TaskSummary[];
+  /** The 10 most recently changed drafts of the audience room (reply runs, section 4c). */
+  roomDrafts?: readonly DraftSummary[];
   /** Parent, dependencies and children of an attempt run's task (section 4); droppable as a whole when pinned content overflows. */
   related?: RelatedTasks;
   inputExchange?: { question: HistoryMessage; answer: HistoryMessage };
@@ -116,6 +132,8 @@ export interface CompileSnapshot {
 /** One rendered piece of a section. A piece with a `src` is a manifest source and passes I-1. */
 export interface Item extends Partial<Readability> {
   src?: SourceRef;
+  /** Publications this item's text may carry: kept items add them to the run's effective publications. */
+  cites?: readonly string[];
   text: string;
   /** Koinos' own words, rendered between the header and the text and never inside `<untrusted>`. */
   label?: string;
