@@ -440,3 +440,43 @@ describe('compile: draft rule (08 §2 frame)', () => {
     expect(ctx).not.toContain('save it with the koinos save_draft tool');
   });
 });
+
+describe('compile: delegate rule (08 §2 frame)', () => {
+  const RULE = 'call delegate first, then reply naming the task';
+
+  it('a reply run with delegate carries the rule', () => {
+    const r = compile(snapshot({ toolGrant: ['get', 'reply', 'delegate'] }));
+    const ctx = r.ok ? r.context : '';
+    expect(ctx).toContain(
+      'When the person asks you to get a helper or hand work to an agent, call delegate first, then reply naming the task.',
+    );
+  });
+
+  it('a read-only reply run and a Home grant do not', () => {
+    for (const over of [
+      { readOnly: true, toolGrant: ['get', 'reply'] },
+      { toolGrant: ['get', 'reply', 'save_draft'] },
+    ]) {
+      const r = compile(snapshot(over));
+      expect(r.ok ? r.context : '').not.toContain(RULE);
+    }
+  });
+
+  it('a task run whose grant includes delegate does not', () => {
+    const r = compile(
+      snapshot({
+        toolGrant: ['get', 'report', 'delegate'],
+        task: {
+          id: 'task-self',
+          kind: 'work',
+          title: 'Self',
+          brief: 'b',
+          expectedResult: 'e',
+          completionRequires: ['work'],
+          readers: readers(...CHECKOUT),
+        },
+      }),
+    );
+    expect(r.ok ? r.context : '').not.toContain(RULE);
+  });
+});
