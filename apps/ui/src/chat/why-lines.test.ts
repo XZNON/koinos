@@ -29,7 +29,7 @@ describe('why lines', () => {
       sourceLine(
         src({ kind: 'artifact', title: 'Payment retry plan', revision: 2, reason: 'room-drafts' }),
       ),
-    ).toBe('draft � Payment retry plan � revision 2 � room-drafts');
+    ).toBe('draft · Payment retry plan · revision 2 · room-drafts');
   });
 
   it('keeps the plain line for other kinds', () => {

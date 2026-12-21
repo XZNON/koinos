@@ -488,11 +488,12 @@ const draftOf = (id: string, over: Partial<DraftSummary> = {}): DraftSummary => 
   stale: false,
   authorName: 'Casey',
   body: `Text of ${id}`,
+  cites: [],
   readers: readers(...CHECKOUT),
   ...over,
 });
 
-describe('compile: drafts in this room (08 �2 section 4c)', () => {
+describe('compile: drafts in this room (08 §2 section 4c)', () => {
   it('INV-05 a reply run lists drafts as artifact sources; a draft a member cannot read is dropped', () => {
     const r = compile(
       snapshot({
@@ -552,5 +553,49 @@ describe('compile: drafts in this room (08 �2 section 4c)', () => {
       if (got.includes('th-1') && !got.includes('d-1')) droppedOnlyDrafts = true;
     }
     expect(droppedOnlyDrafts).toBe(true);
+  });
+});
+
+describe('compile: drafts and effective publications (INV-14)', () => {
+  const pubIds = (r: ReturnType<typeof compile>): string[] => (r.ok ? r.publicationIds : []);
+
+  it('the publications cited by a kept draft join the run publication IDs; a dropped draft adds none', () => {
+    const r = compile(
+      snapshot({
+        roomDrafts: [
+          draftOf('d-ok', { cites: ['pub-1', 'pub-2'] }),
+          draftOf('d-private', { cites: ['pub-secret'], readers: readers('p1', 'agent') }),
+        ],
+      }),
+    );
+    expect(pubIds(r).sort()).toEqual(['pub-1', 'pub-2']);
+    // They are not manifest sources: Why? and `get publication:` still see released ones only.
+    expect(ids(r)).not.toContain('pub-1');
+  });
+
+  it('a draft the budget drops adds no publication', () => {
+    const base = snapshot({
+      thread: [message('th-1', 't'.repeat(200))],
+      roomDrafts: [draftOf('d-1', { body: 'r'.repeat(500), cites: ['pub-1'] })],
+    });
+    expect(pubIds(compile({ ...base, tokenBudget: 8000 }))).toEqual(['pub-1']);
+    for (let budget = 500; budget <= 3000; budget += 10) {
+      const got = compile({ ...base, tokenBudget: budget });
+      expect(pubIds(got).includes('pub-1')).toBe(ids(got).includes('d-1'));
+    }
+  });
+
+  it('names save_draft in the label only when the grant has it', () => {
+    const withGrant = compile(
+      snapshot({ toolGrant: ['get', 'save_draft'], roomDrafts: [draftOf('d-1')] }),
+    );
+    const without = compile(
+      snapshot({ toolGrant: ['get', 'reply'], roomDrafts: [draftOf('d-1')] }),
+    );
+    expect(withGrant.ok && withGrant.context).toContain(
+      'save_draft with artifact_id d-1 and base_rev_no 3',
+    );
+    expect(without.ok && without.context).not.toContain('save_draft');
+    expect(without.ok && without.context).toContain('head revision 3');
   });
 });

@@ -66,7 +66,14 @@ function compileOnce(
     digest: sha256(context),
     sources,
     decisionRevisionIds: sources.filter((s) => s.kind === 'decision_revision').map((s) => s.id),
-    publicationIds: sources.filter((s) => s.kind === 'publication').map((s) => s.id),
+    // A kept draft's cited publications are effective cites whatever their state (INV-14), so a
+    // save by this run carries them; sources and `get publication:` still list released ones only.
+    publicationIds: [
+      ...new Set([
+        ...sources.filter((s) => s.kind === 'publication').map((s) => s.id),
+        ...parts.flatMap((p) => p.items.flatMap((i) => i.cites ?? [])),
+      ]),
+    ],
     tokenBudget: snapshot.tokenBudget,
   };
 }

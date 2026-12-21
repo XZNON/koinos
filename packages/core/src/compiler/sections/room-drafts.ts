@@ -15,15 +15,18 @@ export const roomDraftsSection: Section = {
   pinned: false,
   newestFirst: true,
   budgetRank: 5.06,
-  build: ({ roomDrafts }) =>
+  build: ({ roomDrafts, toolGrant }) =>
     (roomDrafts ?? []).map((d): Item => {
       const cut = d.body.length > DRAFT_TEXT_MAX_CHARS;
       return {
         src: { kind: 'artifact', id: d.id, revision: d.headRevNo },
         readers: d.readers,
+        cites: d.cites,
         label:
-          `Draft, artifact ${d.id}, head revision ${d.headRevNo}, ${d.stale ? 'stale' : 'not stale'}. ` +
-          `To revise it, save_draft with artifact_id ${d.id} and base_rev_no ${d.headRevNo}.` +
+          `Draft, artifact ${d.id}, head revision ${d.headRevNo}, ${d.stale ? 'stale' : 'not stale'}.` +
+          (toolGrant.includes('save_draft')
+            ? ` To revise it, save_draft with artifact_id ${d.id} and base_rev_no ${d.headRevNo}.`
+            : '') +
           (cut
             ? ` (text cut to ${DRAFT_TEXT_MAX_CHARS} characters; read all with the koinos get tool, ref "artifact:${d.id}")`
             : ''),

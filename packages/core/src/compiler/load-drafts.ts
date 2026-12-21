@@ -36,6 +36,23 @@ export async function loadRoomDrafts(
     .orderBy('a.id', 'desc')
     .limit(ROOM_DRAFTS_LIMIT)
     .execute();
+  const revisions = rows.length
+    ? await tx
+        .selectFrom('artifact_revision')
+        .select(['artifact_id', 'cites_publication_ids'])
+        .where(
+          'artifact_id',
+          'in',
+          rows.map((r) => r.id),
+        )
+        .execute()
+    : [];
+  const cites = new Map<string, Set<string>>();
+  for (const rev of revisions) {
+    const set = cites.get(rev.artifact_id) ?? new Set<string>();
+    for (const id of rev.cites_publication_ids) set.add(id);
+    cites.set(rev.artifact_id, set);
+  }
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
@@ -43,6 +60,7 @@ export async function loadRoomDrafts(
     stale: r.stale,
     authorName: r.author_name,
     body: r.body,
+    cites: [...(cites.get(r.id) ?? [])],
     readers,
   }));
 }

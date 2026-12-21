@@ -6,7 +6,7 @@ export function sourceLine(s: ProvenanceSourceDto): string {
     return `released answer from ${s.sourceRoomName ?? 'another room'} · ${s.reason}`;
   if (s.kind === 'task') return `task · ${s.title ?? 'untitled'} · ${s.reason}`;
   if (s.kind === 'artifact')
-    return `draft � ${s.title ?? 'untitled'} � revision ${s.revision} � ${s.reason}`;
+    return `draft · ${s.title ?? 'untitled'} · revision ${s.revision} · ${s.reason}`;
   return `${s.kind.replace('_', ' ')} · revision ${s.revision} · ${s.reason}`;
 }
 
