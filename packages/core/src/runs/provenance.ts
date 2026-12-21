@@ -70,6 +70,22 @@ export async function getProvenance(
       .filter((r) => taskReaders.get(r.output_room_id)?.has(actor.principalId) ?? false)
       .map((r) => [r.id, r.title] as const),
   );
+  // A draft is readable by the readers of its room, as over HTTP (`room.read`).
+  const artifactIds = [...new Set(stored.filter((s) => s.kind === 'artifact').map((s) => s.id))];
+  const artifactRows = artifactIds.length
+    ? await db
+        .selectFrom('artifact')
+        .select(['id', 'title', 'room_id'])
+        .where('id', 'in', artifactIds)
+        .where('workspace_id', '=', actor.workspaceId)
+        .execute()
+    : [];
+  const artifactReaders = await roomReaders(db, [...new Set(artifactRows.map((r) => r.room_id))]);
+  const visibleArtifacts = new Map(
+    artifactRows
+      .filter((r) => artifactReaders.get(r.room_id)?.has(actor.principalId) ?? false)
+      .map((r) => [r.id, r.title] as const),
+  );
   const msgRooms = messageIds.length
     ? await db
         .selectFrom('message')
@@ -134,6 +150,7 @@ export async function getProvenance(
       s.kind === 'agent_definition' ||
       (s.kind === 'publication' && visiblePublications.has(s.id)) ||
       (s.kind === 'task' && visibleTasks.has(s.id)) ||
+      (s.kind === 'artifact' && visibleArtifacts.has(s.id)) ||
       (roomOf.has(s.id) && (readers.get(roomOf.get(s.id) ?? '')?.has(actor.principalId) ?? false));
     if (!visible) {
       hiddenCount += 1;
@@ -145,7 +162,12 @@ export async function getProvenance(
       revision: s.revision,
       reason: s.reason,
       // A release record is labelled by its source room, which the release label already shows (10 §3).
-      title: s.kind === 'task' ? (visibleTasks.get(s.id) ?? null) : null,
+      title:
+        s.kind === 'task'
+          ? (visibleTasks.get(s.id) ?? null)
+          : s.kind === 'artifact'
+            ? (visibleArtifacts.get(s.id) ?? null)
+            : null,
       sourceRoomName:
         s.kind === 'publication'
           ? (sourceRoomNames.get(sourceRoomOf.get(s.id) ?? '') ?? null)

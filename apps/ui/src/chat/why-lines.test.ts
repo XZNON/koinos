@@ -24,6 +24,14 @@ describe('why lines', () => {
     );
   });
 
+  it('names a draft by its title and revision', () => {
+    expect(
+      sourceLine(
+        src({ kind: 'artifact', title: 'Payment retry plan', revision: 2, reason: 'room-drafts' }),
+      ),
+    ).toBe('draft � Payment retry plan � revision 2 � room-drafts');
+  });
+
   it('keeps the plain line for other kinds', () => {
     expect(sourceLine(src({ kind: 'decision_revision', revision: 2, reason: 'decisions' }))).toBe(
       'decision revision · revision 2 · decisions',
