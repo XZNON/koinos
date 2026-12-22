@@ -377,6 +377,9 @@ test('5 dependency: the verify child waits for Build 42; Ben completes it; the Q
   await expect(page.getByTestId('task-status')).toContainText('Done');
   await asPersona(ME);
   await go(`/rooms/${frontend}`);
+  const activity = page.getByRole('button', { name: /^Activity/ });
+  await expect(activity).toBeVisible({ timeout: 180_000 });
+  if ((await activity.getAttribute('aria-expanded')) !== 'true') await activity.click();
   await expect(
     page.getByTestId('timeline-event').filter({ hasText: 'The submit button is hidden on mobile' }),
   ).toBeVisible({ timeout: 180_000 });
