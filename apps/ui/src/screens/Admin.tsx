@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { HouseGrants } from '../admin/HouseGrants.js';
 import { InviteForm } from '../admin/InviteForm.js';
+import { AgentSpacesSetting } from '../admin/AgentSpacesSetting.js';
 import { DemoTab } from '../admin/DemoTab.js';
 import { OpsTab } from '../admin/OpsTab.js';
 import { OnceLinkDialog } from '../admin/OnceLinkDialog.js';
@@ -187,6 +188,7 @@ function HousesTab() {
   };
   return (
     <div className="flex max-w-3xl flex-col gap-4">
+      <AgentSpacesSetting />
       <Panel>
         <form onSubmit={submit} className="flex items-end gap-3 text-sm">
           <Field label="House name" className="min-w-56 flex-1">

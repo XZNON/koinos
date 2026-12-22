@@ -25,6 +25,8 @@ Use these names verbatim in code, schemas, UI copy keys and tests. `code` is the
 | Controller | `controller_principal_id` | Whoever may issue mutating instructions in a room or task now: the owner, or the holder of an active control lease. |
 | Control generation | `control_generation` | Counter incremented on every change of controller (`ownership_generation`: on every full transfer); stale values are rejected. |
 | Agent definition | `agent_definition` | Versioned kind, base template, scope, team, accepted task kinds, model route, tool grant, prompt and duty of an agent. |
+| Space proposal | `space_proposal` | An agent's proposed House and/or rooms; `proposed → approved \| declined`; immutable payload of resolved ids (D25). |
+| Agents can create spaces | `workspace.agent_spaces` | `ask` (default) or `allow` (D25). |
 | Room master | `agent_definition.kind = 'room_master'` | The room's coordinating agent (`room.master_agent_id`), created from the `room-master` template with every room, private room and workroom; directs delegation and recovery (D18). Never a personal agent; a Home has none. |
 | Personal agent | `agent_definition.kind = 'personal'` | A person's agent in their Home. |
 | External agent | `principal.kind = 'external_agent'` | A person's own MCP client (Claude Code, Codex, Cursor…) acting for that person (D23). |

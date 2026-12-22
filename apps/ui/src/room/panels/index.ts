@@ -2,6 +2,7 @@ import {
   CheckSquare,
   FileText,
   Gavel,
+  LayoutGrid,
   Send,
   ScrollText,
   Users,
@@ -13,6 +14,7 @@ import { Decisions } from './Decisions.js';
 import { Drafts } from './Drafts.js';
 import { Members } from './Members.js';
 import { Releases } from './Releases.js';
+import { Spaces } from './Spaces.js';
 import { Tasks } from './Tasks.js';
 
 /** A side panel of the room screen, selected by `?panel=<id>` (10 §2). */
@@ -91,6 +93,17 @@ export const ROOM_PANELS: readonly RoomPanel[] = [
       screen: 'the audit trail',
       topic: 'rooms',
       text: 'The audit trail lists what happened in this room, in order, to people who may read it. It only shows what you are allowed to see.',
+    },
+  },
+  {
+    id: 'spaces',
+    title: 'Spaces',
+    icon: LayoutGrid,
+    component: Spaces,
+    info: {
+      screen: 'space proposals',
+      topic: 'rooms',
+      text: 'An agent can propose a House and rooms. A person who may create them approves or declines; nothing exists until then, unless the workspace allows agents to create spaces.',
     },
   },
 ];

@@ -105,3 +105,28 @@ describe('task.reported result card', () => {
     }
   });
 });
+
+describe('space_proposal events (D25)', () => {
+  it('say what happened without names or purposes and link to the spaces panel', () => {
+    for (const [kind, payload] of [
+      ['space_proposal.proposed', { proposalId: 'p1' }],
+      ['space_proposal.approved', { proposalId: 'p1', via: 'approval' }],
+      ['space_proposal.approved', { proposalId: 'p1', via: 'allow' }],
+      ['space_proposal.declined', { proposalId: 'p1' }],
+    ] as const) {
+      const line = renderEvent(event(kind, payload), 'r1');
+      expect(line?.to).toBe('/rooms/r1?panel=spaces');
+      expect(line?.text).toMatch(/^(An agent|Proposed rooms|A room proposal)/);
+    }
+    expect(renderEvent(event('space_proposal.approved', { via: 'allow' }), 'r1')?.text).toBe(
+      'An agent set up new rooms',
+    );
+  });
+
+  it('room.created has a line only when a proposal made the room', () => {
+    expect(renderEvent(event('room.created', {}), 'r1')).toBeNull();
+    expect(renderEvent(event('room.created', { spaceProposalId: 'p1' }), 'r1')?.text).toBe(
+      "This room was set up from an agent's proposal",
+    );
+  });
+});

@@ -263,6 +263,24 @@ CREATE TABLE handoff (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NO
 CREATE UNIQUE INDEX handoff_one_open_per_target_uq ON handoff (coalesce(room_id, task_id)) WHERE state IN ('offered','active','pending_checkpoint');
 ```
 
+## Agent-proposed spaces (D25, additive migration 0012)
+
+```sql
+ALTER TABLE workspace ADD COLUMN agent_spaces text NOT NULL DEFAULT 'ask' CHECK (agent_spaces IN ('ask','allow'));
+-- rooms: [{name, purpose, memberIds[], leadId|null, agentIds[]}], ids resolved by code, immutable.
+CREATE TABLE space_proposal (id uuid PRIMARY KEY DEFAULT uuidv7(), workspace_id uuid NOT NULL REFERENCES workspace,
+  room_id uuid NOT NULL, proposed_by uuid NOT NULL, acting_for_principal_id uuid NOT NULL, proposed_in_run_id uuid REFERENCES run,
+  house_id uuid, new_house_name text CHECK (char_length(new_house_name) BETWEEN 1 AND 100), rooms jsonb NOT NULL,
+  state text NOT NULL DEFAULT 'proposed' CHECK (state IN ('proposed','approved','declined')),
+  fell_back boolean NOT NULL DEFAULT false, created_via text CHECK (created_via IN ('approval','allow')),
+  decided_by uuid, decided_at timestamptz, created_house_id uuid, created_room_ids uuid[] NOT NULL DEFAULT '{}',
+  created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (workspace_id, id) /* FKs to room, principal, house; CHECKs as in the migration */);
+ALTER TABLE house ADD COLUMN space_proposal_id uuid REFERENCES space_proposal;
+ALTER TABLE room ADD COLUMN space_proposal_id uuid REFERENCES space_proposal, ADD COLUMN purpose text CHECK (char_length(purpose) BETWEEN 1 AND 200);
+```
+
+The migration also adds `propose_space` as a new version of every non-retired, never-narrowed `room-master` definition (versions are rows, D24).
+
 ## Judgments, spend and jobs
 ```sql
 -- Advisory judgment record (N9). Authorization and state-transition code never reads this table (INV-11).

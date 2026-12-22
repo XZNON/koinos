@@ -144,6 +144,23 @@ export const EVENT_RENDERERS: Readonly<Record<string, EventRenderer>> = {
     };
     return to && lines[to] ? { text: lines[to] } : null;
   },
+  'space_proposal.proposed': (_event, roomId) => ({
+    text: 'An agent proposed new rooms',
+    to: `/rooms/${roomId}?panel=spaces`,
+  }),
+  'space_proposal.approved': (event, roomId) => ({
+    text:
+      text(event, 'via') === 'allow' ? 'An agent set up new rooms' : 'Proposed rooms were created',
+    to: `/rooms/${roomId}?panel=spaces`,
+  }),
+  'space_proposal.declined': (_event, roomId) => ({
+    text: 'A room proposal was declined',
+    to: `/rooms/${roomId}?panel=spaces`,
+  }),
+  'room.created': (event) =>
+    text(event, 'spaceProposalId')
+      ? { text: "This room was set up from an agent's proposal" }
+      : null,
   'approval.created': (event) => ({
     text: 'A publisher approved a send',
     to: `/actions/${text(event, 'actionId') ?? event.subjectId}`,
