@@ -32,7 +32,7 @@ Numbers from Koinos, not invented: **Spend, this workspace** per day against the
 
 ### Demo
 
-Shown only in a workspace the install flagged for demo, see below.
+Shown to a workspace admin when the operator allows demo mode (`KOINOS_DEMO_MODE_ALLOWED`) and the workspace has no Houses yet, or is already a demo workspace. Creating any House first hides it. See below.
 
 ## Settings
 

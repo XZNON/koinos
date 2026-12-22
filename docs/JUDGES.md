@@ -37,7 +37,17 @@ Teammates must have access to the same Jira site and the app installed (it is pe
 
 Invitation links (Admin, People, **Invite**) are for standalone sign-in with email and password at the hosted web address. You do not need them for judging in Jira.
 
-## 4. The 10-minute tour
+## 4. Fastest start: the seeded demo (do this first)
+
+Do this **before you create any House**. The **Demo** tab in **Admin** shows to a workspace admin only while the workspace has no Houses; creating any House hides it for good.
+
+1. Open **Admin** → **Demo**.
+2. Enter a **Jira issue key** from your site, click **Review setup**, then **Set up demo**. This cannot be undone.
+3. It creates the House "Checkout" with rooms Frontend, Backend (private) and QA, and simulated people **Ben** and **Casey**. Use the persona switcher in the header to act as them. An amber bar shows who you act as; sending to Jira is off while you act as a persona.
+
+If you prefer to build your own spaces, skip this and follow the tour. See [guide/09-admin-and-demo.md](guide/09-admin-and-demo.md).
+
+## 5. The 10-minute tour
 
 You need one Jira issue key you can comment on, for example `CKO-1`. Agents answer through a hosted model; an answer normally takes seconds. If a chip shows "Agent unavailable, retrying", wait; if "Paused", the operator limit is on (see section 7).
 
@@ -81,10 +91,6 @@ You need one Jira issue key you can comment on, for example `CKO-1`. Agents answ
 2. Copy the `claude mcp add …` line (shown once) and run it in your terminal. The address is `https://koinos.xznon.online/mcp`.
 3. In Claude Code ask it to list your Koinos rooms and tasks. Expected: it uses `get` with `rooms` and `tasks:mine`. Create a task in a room with **Assignee** set to **Nobody yet**, then have it `claim_task` that task. The task shows "Claimed by Claude Code for <you> · lease ends in mm:ss". See [guide/08-external-agents-mcp.md](guide/08-external-agents-mcp.md).
 4. **Revoke** the token when done.
-
-## 5. Shortcut: the seeded demo
-
-If **Admin** shows a **Demo** tab, you can seed the whole Codegeist story in one step. It appears only when the operator enabled demo mode and the workspace has no Houses yet. Enter a **Jira issue key** from your site, **Review setup**, **Set up demo**. This cannot be undone. It creates the House "Checkout" with rooms Frontend, Backend (private) and QA, and simulated people **Ben** and **Casey**. Use the persona switcher in the header to act as them. An amber bar shows who you act as; sending to Jira is off while you act as a persona. If there is no Demo tab, use the tour above. See [guide/09-admin-and-demo.md](guide/09-admin-and-demo.md).
 
 ## 6. Not supported
 
