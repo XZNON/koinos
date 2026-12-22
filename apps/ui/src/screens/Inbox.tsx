@@ -10,6 +10,12 @@ import { Badge, Button, Card, EmptyState, type Tone } from '../ui/index.js';
 
 const PRIORITY_TONE: Record<number, Tone> = { 0: 'p0', 1: 'accent', 2: 'info' };
 
+/** Where a subject opens inside its room. */
+const PANEL_OF: Partial<Record<string, string>> = {
+  publication: '?panel=releases',
+  space_proposal: '?panel=spaces',
+};
+
 /** Inbox (10 §2): priority then time; subject kind and room name only, never content (INV-26). */
 export function Inbox() {
   const notifications = useNotifications();
@@ -75,9 +81,7 @@ export function Inbox() {
                       onSuccess: (result) => {
                         const roomId = result.subject.roomId;
                         if (roomId)
-                          void navigate(
-                            `/rooms/${roomId}${result.subject.kind === 'publication' ? '?panel=releases' : ''}`,
-                          );
+                          void navigate(`/rooms/${roomId}${PANEL_OF[result.subject.kind] ?? ''}`);
                       },
                     })
                   }

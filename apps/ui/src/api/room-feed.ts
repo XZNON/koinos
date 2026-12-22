@@ -49,6 +49,7 @@ export function invalidateForEvents(
     refresh(['action']);
   }
   if (kinds.has('decision') || kinds.has('decision_revision')) refresh(['decisions', roomId]);
+  if (kinds.has('space_proposal')) refresh(['space-proposals', roomId]);
   if (kinds.has('publication')) refresh(['publications', roomId]);
   if (kinds.has('room_member') || kinds.has('room')) refresh(['room-detail', roomId]);
   if (kinds.has('handoff')) void invalidateControl(queryClient);

@@ -53,6 +53,15 @@ export function RoomChat({ roomId, showTitle = true }: { roomId: string; showTit
           {chat.room.name}
         </h1>
       )}
+      {detail.data?.purpose && (
+        <p
+          data-testid="room-purpose"
+          className="border-b border-line px-4 py-1 text-xs text-ink-muted"
+        >
+          {detail.data.purpose}
+          {detail.data.proposedBy && ` · Set up by ${detail.data.proposedBy.displayName} (Agent)`}
+        </p>
+      )}
       {detail.data && (
         <ControlBar
           target={{

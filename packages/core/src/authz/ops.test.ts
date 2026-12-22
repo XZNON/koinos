@@ -44,6 +44,19 @@ describe('DN-6 who may do what', () => {
     expect(ws(false)).toBe('forbidden');
   });
 
+  it('workspace.settings.set: workspace admin only; another workspace is not_found', () => {
+    const ws = (isWorkspaceAdmin: boolean, workspaceId = 'ws'): Verdict =>
+      decideOp('workspace.settings.set', {
+        kind: 'workspace',
+        workspaceId,
+        principalWorkspaceId: 'ws',
+        isWorkspaceAdmin,
+      });
+    expect(ws(true)).toBe('allow');
+    expect(ws(false)).toBe('forbidden');
+    expect(ws(true, 'other')).toBe('not_found');
+  });
+
   it('room.create:room and :workroom need a House admin or a full grant', () => {
     for (const op of ['room.create:room', 'room.create:workroom'] as const) {
       expect(decideOp(op, house(false, full))).toBe('allow');

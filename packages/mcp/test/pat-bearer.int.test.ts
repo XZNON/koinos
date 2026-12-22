@@ -109,6 +109,7 @@ describe('PAT bearer', () => {
       'get',
       'propose_decision',
       'propose_send',
+      'propose_space',
       'release_task',
       'renew_lease',
       'reply',

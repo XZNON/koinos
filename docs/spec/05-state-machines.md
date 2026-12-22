@@ -186,6 +186,17 @@ A connector result that arrives after the timeout moved the action to `unknown` 
 
 `proposed → approved` (`approve` by `decision_authority`; guard: `decision.head_rev_no` equals the expected head; the previous approved revision → **superseded** and the watcher runs in the same transaction, INV-25). `proposed → rejected | withdrawn` (terminal).
 
+## Space proposal
+
+| From | Event | Guard | To | Side effects |
+| --- | --- | --- | --- | --- |
+| — | `propose` | Setting `ask`; or `allow` and the acting-for person lacks the authority (`fell_back`) | proposed | `space_proposal.proposed` (actor = agent); P2 to the acting-for person |
+| — | `propose` | `allow` and the acting-for person has the authority | approved (`created_via = allow`) | places created as that person; `space_proposal.approved` |
+| proposed | `approve` | `room.read` on the proposal room (else `not_found`); creation authority (DN-6, else `forbidden`); state `proposed` under `FOR UPDATE` (else `conflict`) | approved (`created_via = approval`) | places created as the approver; `space_proposal.approved`; notifications resolved |
+| proposed | `decline` | `room.read`; creation authority or the acting-for person | declined | `space_proposal.declined`; notifications resolved |
+
+Approve revalidates every id and re-runs `validateCreate`; a failure rolls back and the proposal stays `proposed`. The agent is never the actor of a place write (INV-32).
+
 ## Invitation
 
 | From | Event | Guard | To | Side effects |

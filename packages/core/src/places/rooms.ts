@@ -30,6 +30,16 @@ export { authorizeRoom, loadRoomResource };
 
 const notFound = (): KoinosError => new KoinosError('not_found', 'Not found');
 
+/** The agent behind a room's space proposal (D25). */
+async function spaceProposer(db: Db, proposalId: string): Promise<string | null> {
+  const row = await db
+    .selectFrom('space_proposal')
+    .select('proposed_by')
+    .where('id', '=', proposalId)
+    .executeTakeFirst();
+  return row?.proposed_by ?? null;
+}
+
 /** Builds the `RoomDto` as `principalId` sees it. The caller has checked `room.read`. */
 export async function buildRoomDto(
   db: Db,
@@ -75,7 +85,8 @@ export async function buildRoomDto(
       (v): v is string => v !== null,
     ),
   ];
-  const refs = await principalRefs(db, workspaceId, ids);
+  const proposer = room.space_proposal_id ? await spaceProposer(db, room.space_proposal_id) : null;
+  const refs = await principalRefs(db, workspaceId, proposer ? [...ids, proposer] : ids);
   const ref = (id: string | null): PrincipalRef | null => (id ? (refs.get(id) ?? null) : null);
   const openHandoff = await openHandoffFor(db, { roomId }, principalId);
   const fullSet = new Set(fullGrantIds);
@@ -113,6 +124,7 @@ export async function buildRoomDto(
     judgmentsEnabled: room.judgments_enabled,
     lastSeq: int8ToNumber(room.last_seq),
     ...(openHandoff ? { openHandoff } : {}),
+    ...(room.space_proposal_id ? { purpose: room.purpose, proposedBy: ref(proposer) } : {}),
     // The rule `offerHandoffCommand` checks: the lead of a non-Home room, with no open handoff.
     viewerCan: {
       offerControl:
@@ -221,7 +233,21 @@ export async function listRooms(
 export const CREATE_ROOM_ROUTE_ID = 'POST /rooms';
 export const UPDATE_ROOM_ROUTE_ID = 'PATCH /rooms/:id';
 
-async function validateCreate(tx: Tx, actor: Actor, body: CreateRoomBody): Promise<void> {
+export type CreateRoomInput = Omit<CreateRoomBody, 'commandKey'>;
+
+/** What a space proposal adds to a new room (D25): its lead, one-line purpose and the proposal. */
+export interface RoomCreateExtras {
+  leadPrincipalId?: string | undefined;
+  purpose?: string | undefined;
+  spaceProposalId?: string | undefined;
+}
+
+async function validateCreate(
+  tx: Tx,
+  actor: Actor,
+  body: CreateRoomInput,
+  extras: RoomCreateExtras = {},
+): Promise<void> {
   const ids = [...new Set([...body.memberIds, ...body.agentIds])];
   const found = ids.length
     ? await tx
@@ -246,6 +272,13 @@ async function validateCreate(tx: Tx, actor: Actor, body: CreateRoomBody): Promi
       throw new KoinosError('validation_failed', 'Members must hold a grant in the House');
     }
   }
+  const lead = extras.leadPrincipalId;
+  if (lead && lead !== actor.principalId) {
+    // A named lead is a person who is a member of the new room.
+    if (!body.memberIds.includes(lead) || byId.get(lead)?.kind !== 'user') {
+      throw new KoinosError('validation_failed', 'The lead must be a person among the members');
+    }
+  }
   for (const id of body.agentIds) {
     const p = byId.get(id);
     if (!p || p.status !== 'active' || (p.kind !== 'agent' && p.kind !== 'external_agent')) {
@@ -264,6 +297,86 @@ async function validateCreate(tx: Tx, actor: Actor, body: CreateRoomBody): Promi
     // The actor must be able to read the room the task lives in (ruling 7).
     await authorizeRoom(tx, actor, task.room_id, 'room.read');
   }
+}
+
+/**
+ * Creates a room in the actor's name, in the caller's transaction: authorizes, validates, writes the
+ * room, its own new room master (D24) and the members, and appends `room.created` as seq 1 (INV-23).
+ * Shared by `POST /rooms` and an approved space proposal (D25); the actor is always a person.
+ */
+export async function createRoomTx(
+  tx: Tx,
+  actor: Actor,
+  body: CreateRoomInput,
+  extras: RoomCreateExtras = {},
+): Promise<string> {
+  const house = await authorizeHouse(tx, actor, body.houseId, 'house.read');
+  check(actor, `room.create:${body.kind}`, house);
+  await validateCreate(tx, actor, body, extras);
+  const lead = extras.leadPrincipalId ?? actor.principalId;
+  const room = await tx
+    .insertInto('room')
+    .values({
+      workspace_id: actor.workspaceId,
+      house_id: body.houseId,
+      kind: body.kind,
+      name: body.name,
+      lead_principal_id: lead,
+      origin_task_id: body.originTaskId ?? null,
+      purpose: extras.purpose ?? null,
+      space_proposal_id: extras.spaceProposalId ?? null,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  // D24: the master is always a new `room-master` agent; `agentIds` only add members.
+  const master = await createRoomMaster(tx, {
+    workspaceId: actor.workspaceId,
+    roomId: room.id,
+    roomName: body.name,
+    addedBy: actor.principalId,
+  });
+  const memberIds = [
+    ...new Set([actor.principalId, lead, ...body.memberIds, ...body.agentIds]),
+  ].filter((id) => id !== master);
+  await tx
+    .insertInto('room_member')
+    .values(
+      memberIds.map((principalId) => ({
+        workspace_id: actor.workspaceId,
+        room_id: room.id,
+        principal_id: principalId,
+        access: 'direct',
+        added_by: actor.principalId,
+      })),
+    )
+    .execute();
+  await appendEvent(tx, {
+    workspaceId: actor.workspaceId,
+    roomId: room.id,
+    kind: 'room.created',
+    subjectKind: 'room',
+    subjectId: room.id,
+    actorPrincipalId: actor.principalId,
+    realPrincipalId: actor.realPrincipalId,
+    payload: {
+      roomId: room.id,
+      kind: body.kind,
+      name: body.name,
+      ...(extras.spaceProposalId ? { spaceProposalId: extras.spaceProposalId } : {}),
+    },
+  });
+  // 05 Agent definition: the master's creation is written after `room.created`, which stays seq 1.
+  await appendEvent(tx, {
+    workspaceId: actor.workspaceId,
+    roomId: room.id,
+    kind: 'agent.created',
+    subjectKind: 'agent',
+    subjectId: master,
+    actorPrincipalId: actor.principalId,
+    realPrincipalId: actor.realPrincipalId,
+    payload: { principalId: master, scope: 'room', templateKey: 'room-master' },
+  });
+  return room.id;
 }
 
 /** `POST /rooms` as an idempotent command (INV-24); `room.created` is the room's seq 1 (INV-23). */
@@ -286,66 +399,10 @@ export function createRoomCommand(
       body,
     },
     async (tx) => {
-      await authorize(tx);
-      await validateCreate(tx, actor, body);
-      const room = await tx
-        .insertInto('room')
-        .values({
-          workspace_id: actor.workspaceId,
-          house_id: body.houseId,
-          kind: body.kind,
-          name: body.name,
-          lead_principal_id: actor.principalId,
-          origin_task_id: body.originTaskId ?? null,
-        })
-        .returning('id')
-        .executeTakeFirstOrThrow();
-      // D24: the master is always a new `room-master` agent; `agentIds` only add members.
-      const master = await createRoomMaster(tx, {
-        workspaceId: actor.workspaceId,
-        roomId: room.id,
-        roomName: body.name,
-        addedBy: actor.principalId,
-      });
-      const memberIds = [
-        ...new Set([actor.principalId, ...body.memberIds, ...body.agentIds]),
-      ].filter((id) => id !== master);
-      await tx
-        .insertInto('room_member')
-        .values(
-          memberIds.map((principalId) => ({
-            workspace_id: actor.workspaceId,
-            room_id: room.id,
-            principal_id: principalId,
-            access: 'direct',
-            added_by: actor.principalId,
-          })),
-        )
-        .execute();
-      await appendEvent(tx, {
-        workspaceId: actor.workspaceId,
-        roomId: room.id,
-        kind: 'room.created',
-        subjectKind: 'room',
-        subjectId: room.id,
-        actorPrincipalId: actor.principalId,
-        realPrincipalId: actor.realPrincipalId,
-        payload: { roomId: room.id, kind: body.kind, name: body.name },
-      });
-      // 05 Agent definition: the master's creation is written after `room.created`, which stays seq 1.
-      await appendEvent(tx, {
-        workspaceId: actor.workspaceId,
-        roomId: room.id,
-        kind: 'agent.created',
-        subjectKind: 'agent',
-        subjectId: master,
-        actorPrincipalId: actor.principalId,
-        realPrincipalId: actor.realPrincipalId,
-        payload: { principalId: master, scope: 'room', templateKey: 'room-master' },
-      });
+      const roomId = await createRoomTx(tx, actor, body);
       return {
         status: 201,
-        body: await buildRoomDto(tx, actor.workspaceId, actor.principalId, room.id),
+        body: await buildRoomDto(tx, actor.workspaceId, actor.principalId, roomId),
       };
     },
   );

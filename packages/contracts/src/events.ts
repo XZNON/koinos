@@ -26,6 +26,7 @@ export const SubjectKind = z.enum([
   'judgment',
   'demo',
   'pat',
+  'space_proposal',
 ]);
 export type SubjectKind = z.infer<typeof SubjectKind>;
 
@@ -100,6 +101,9 @@ export const EVENT_KINDS = [
   'agent.updated',
   'agent.rooms_changed',
   'agent.retired',
+  'space_proposal.proposed',
+  'space_proposal.approved',
+  'space_proposal.declined',
 ] as const;
 
 export const EventKind = z.enum(EVENT_KINDS);

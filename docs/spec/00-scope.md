@@ -31,6 +31,7 @@ V1 is a functional product: the whole MVP tier plus the Should items, no cut lin
 - **V1-20** Stop an agent: stop recorded first, abort plus token revocation is the confirmed stop. (Q-03, D18)
 - **V1-54** Agent roles made by people (S15): a room lead adds agents to the room, and a House admin adds House agents to rooms of the House, from the `worker` or `reviewer` template, with a name, a duty, a tool grant and accepted task kinds within the template's, a selectable model route and an optional team; an edit makes a new version; a role can be retired. (D24, D05, D10, DN-6)
 - **V1-55** Helpers (S16): `delegate`, or a person creating a task, names a new task-scoped helper `{name, duty}` instead of an existing assignee; code sets everything else; the helper is a member of the task's room only while the task is open; ≤ 3 open helper tasks per parent task or reply request. (D24, D12, D17, Q-06)
+- **V1-56** Agents propose Houses and rooms (`propose_space`) under the workspace setting Agents can create spaces (`ask` default, `allow`); a person with DN-6 authority approves or declines in the room's `spaces` panel. (D25, DN-6, D24)
 
 ### Tasks, delegation and recovery
 - **V1-21** Native tasks with accountable owner, assignee, expected result, completion criteria, dependencies and status on a room task board; a person assignee reports the result directly. (D06, D16)

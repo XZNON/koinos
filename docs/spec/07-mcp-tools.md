@@ -52,6 +52,12 @@ Bearer: **R** run token, **P** PAT. Side effects always include the `event` row(
 - Checks: room = audience room (R) or `direct` room (P); `expected_head_rev_no` = head → else `head_moved`; source messages in that room. Never approves (only a `decision_authority` person does, INV-25).
 - Side effects: `decision` (new key), `decision_revision` (`proposed_in_run_id` for R); P2 notification to the room's `decision_authority` members.
 
+### `propose_space` — R, P
+- In: `{ house_name?: string (1–100, a NEW House; omit for the House of this room), rooms: [{ name (1–100), purpose (1–200), members?: string[] ≤ 20, lead?: string, agents?: string[] ≤ 3 }] (1–8, names unique ignoring case) }` + P `{ command_key, room_id }`. People and agents are named as the room shows them; code resolves them.
+- Out: `{ proposal_id, state: 'proposed'|'approved', fell_back, house_id (a House the call created, else null), room_ids }`.
+- Checks: tool in the grant, not read-only (R); room = audience room (R) or a room the person can read and post in (P); a `room` or `workroom` only (never private, I-1); names resolve to exactly one reader (people) or direct agent member (agents, addable per INV-31); `lead` among the members; for an existing House every member holds a grant in it; INV-22 generation (R).
+- Side effects: `space_proposal`; `ask`: `space_proposal.proposed` and a P2 to the acting-for person. `allow` and the acting-for person may create those places: House and rooms created as that person, `space_proposal.approved`; otherwise it waits with `fell_back`. Only code creates places (INV-32, D25).
+
 ### `delegate` — R, P
 - In: `{ title, brief, expected_result, kind: 'work'|'verify', assignee_id?: uuid, helper?: { name: string (1–40), duty: string (1–2 000) }, reviewer_id?: uuid, completion_requires?: string[], depends_on?: uuid[], tool_grant?: string[] }` + P `{ command_key, task_id, attempt_no }`. Exactly one of `assignee_id` and `helper`, else `validation_failed`; `helper` is S16 (D24).
 - Out: `{ task_id, status, depth }`; `status` is the task status after the acceptance check: `unassigned` (unsuitable), `offered` (a person or an external agent), or `active`/`waiting` (an internal agent accepted).
@@ -116,6 +122,7 @@ Bearer: **R** run token, **P** PAT. Side effects always include the `event` row(
 | --- | --- | --- | --- | --- | --- |
 | `get`, `reply` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `save_draft`, `propose_decision` | ✓ | ✓ | — | ✓ (Home only) | ✓ |
+| `propose_space` | ✓ | ✓ | — | — | ✓ |
 | `delegate`, `ask`, `propose_send` | ✓ | ✓ | — | — | ✓ |
 | `checkpoint`, `report`, `request_input` | — | ✓ | — | — | ✓ |
 | `direct_task` | ✓ (room master) | ✓ (room master) | — | — | — |

@@ -36,6 +36,10 @@ export const RoomDto = z.object({
   judgmentsEnabled: z.boolean(),
   lastSeq: z.number().int().nonnegative(),
   openHandoff: HandoffDto.optional(),
+  /** One line on what the room is for, from an agent's space proposal (D25). */
+  purpose: z.string().nullable().optional(),
+  /** The agent whose approved space proposal created this room (D25). */
+  proposedBy: PrincipalRef.nullable().optional(),
   /**
    * The server's answer for this viewer: `offerControl` is the lead of a non-Home room with no open
    * handoff; `control` is the effective controller (others' agent turns are read-only, INV-10).

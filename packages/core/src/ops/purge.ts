@@ -27,6 +27,7 @@ export const PURGE_ORDER = [
   'artifact_revision',
   'decision',
   'artifact',
+  'space_proposal',
   'run',
   'agent_definition',
   'attempt',
@@ -101,6 +102,14 @@ export async function purgeWorkspace(
       throw new KoinosError('validation_failed', 'The confirmation name does not match');
     }
     for (const table of PURGE_ORDER) {
+      if (table === 'space_proposal') {
+        // Rooms and Houses point at the proposal that made them, and the proposal at them: break the cycle.
+        for (const t of ['room', 'house']) {
+          await sql`UPDATE ${sql.table(t)} SET space_proposal_id = NULL WHERE workspace_id = ${workspaceId}`.execute(
+            tx,
+          );
+        }
+      }
       await sql`DELETE FROM ${sql.table(table)} WHERE ${scope(table, workspaceId)}`.execute(tx);
     }
   });

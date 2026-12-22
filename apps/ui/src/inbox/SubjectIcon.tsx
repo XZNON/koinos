@@ -6,6 +6,7 @@ import {
   FileText,
   Gavel,
   Hand,
+  LayoutGrid,
   ListChecks,
   MessageSquare,
   Send,
@@ -30,6 +31,7 @@ const ICONS: Partial<Record<SubjectKind, LucideIcon>> = {
   room: Users,
   room_member: Users,
   house: Users,
+  space_proposal: LayoutGrid,
 };
 
 /** Decorative icon for what a notification is about; the kind is also spelled out in the row text. */

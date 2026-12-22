@@ -6,6 +6,7 @@ import { checkpointTool } from './checkpoint.js';
 import { directTaskTool } from './direct-task.js';
 import { proposeDecisionTool } from './propose-decision.js';
 import { proposeSendTool } from './propose-send.js';
+import { proposeSpaceTool } from './propose-space.js';
 import { delegateTool, reportTool } from './delegate.js';
 import { replyTool } from './reply.js';
 import { requestInputTool } from './request-input.js';
@@ -40,6 +41,7 @@ export const TOOLS: readonly Tool[] = [
   requestInputTool,
   proposeDecisionTool,
   askTool,
+  proposeSpaceTool,
 ];
 
 /** `tools/list` for a run: the implemented tools ∩ the run's tool grant (07). */

@@ -101,6 +101,8 @@ Each block: capabilities · INV first · owns · depends on · frozen by · acce
 - Depends on S15. Starts only if S15 merged by end of Dec 13; otherwise after Codegeist. Nothing in S15 depends on it; without S16 the `task` scope stays unused. Frozen by 07 `delegate`; 05 Task (create with a helper, Helper end) and Agent definition (S16 rows); 06 `CreateTaskBody.helper`; 08 §2 section 1, §5 selectable routes; 10 §4.7 (S16 lines).
 - Accept: the room master delegates a `verify` task to a new helper "Checker"; its finding arrives in the requesting room labelled "Checker · helper by <room name> master"; the helper's card shows its duty under "Duty written by <room name> master"; after `done` the helper is gone from the Agents list and its definition is `retired`; a fourth open helper under one parent → `limit_exceeded` and a P1 to the owner; a person creates a task with "New helper…"; the helper's runs use the creator run's route.
 
+**S17 · Agent-proposed spaces (D25, #133).** V1-56. INV first: INV-32.
+
 ## Parallel lanes and schedule
 
 At most three slices are open at once, one per lane; their owned paths are disjoint. A slice that misses its end date moves its lane one day; the freeze date does not move and Phase 4 absorbs the slip.

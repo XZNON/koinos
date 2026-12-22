@@ -47,6 +47,7 @@ export const IMPLEMENTED_TOOLS = [
   'checkpoint',
   'propose_decision',
   'ask',
+  'propose_space',
 ] as const;
 
 /** `ask` (07): a question to another room's agent; the answer comes back only as a released publication. */

@@ -24,6 +24,11 @@ export const TOOL_INFO: Record<ToolName, Described> = {
     label: 'Propose decisions',
     description: 'Proposes a decision; only a person with the decision authority role approves it.',
   },
+  propose_space: {
+    label: 'Propose spaces',
+    description:
+      'Proposes a House and rooms; a person who may create them approves, or the workspace setting allows it at once.',
+  },
   delegate: {
     label: 'Delegate tasks',
     description: 'Creates a child task for another person or agent, or for a new helper.',
