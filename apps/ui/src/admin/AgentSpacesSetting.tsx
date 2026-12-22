@@ -1,5 +1,6 @@
 import type { AgentSpacesMode } from '@koinos/contracts';
 import { useSetAgentSpaces, useWorkspaceSettings } from '../api/spaces.js';
+import { InfoTip } from '../help/index.js';
 import { Panel } from '../ui/index.js';
 
 const OPTIONS: { value: AgentSpacesMode; label: string; help: string }[] = [
@@ -18,7 +19,13 @@ export function AgentSpacesSetting() {
   const current = settings.data?.agentSpaces;
   return (
     <Panel className="flex flex-col gap-2 text-sm">
-      <h2 className="font-semibold text-ink-strong">Agents can create spaces</h2>
+      <div className="flex items-center gap-2">
+        <h2 className="font-semibold text-ink-strong">Agents can create spaces</h2>
+        <InfoTip screen="agent spaces" topic="agent-spaces">
+          Ask: a person approves each space an agent proposes. Allow: the rooms are created at once
+          for the person the agent acts for, if they may create them.
+        </InfoTip>
+      </div>
       <div role="radiogroup" aria-label="Agents can create spaces" className="flex flex-col gap-1">
         {OPTIONS.map((o) => (
           <label key={o.value} className="flex items-start gap-2">

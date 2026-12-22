@@ -121,6 +121,27 @@ describe('help content', () => {
     expect(roles?.body.join(' ')).toContain('Advanced');
   });
 
+  it('explains the features merged since the first help text', () => {
+    const text = (slug: string) => topicBySlug(slug)?.body.join(' ') ?? '';
+    expect(text('activity')).toContain('Activity');
+    expect(text('agent-spaces')).toContain('Agents can create spaces');
+    expect(text('agent-spaces')).toContain('Set up by');
+    expect(text('workspace-layout')).toContain('Focus on chat');
+    expect(text('workspace-layout')).toContain('Show panels');
+    expect(topicBySlug('sign-in')?.body.join(' ')).toContain('Show password');
+    const steps = (slug: string) => topicBySlug(slug)?.steps?.join(' ') ?? '';
+    expect(steps('guide-approve-agent-spaces')).toContain('Approve');
+    expect(steps('guide-agent-spaces-setting')).toContain('Allow');
+  });
+
+  it('finds the new topics and glossary terms by search', () => {
+    expect(searchHelp('activity row').topics.map((t) => t.slug)).toContain('activity');
+    expect(searchHelp('decline proposal').topics.map((t) => t.slug)).toContain('agent-spaces');
+    expect(searchHelp('focus mode').topics.map((t) => t.slug)).toContain('workspace-layout');
+    expect(searchHelp('space proposal').glossary.map((g) => g.term)).toContain('Space proposal');
+    expect(searchHelp('activity').glossary.map((g) => g.term)).toContain('Activity row');
+  });
+
   it('keeps the glossary names of the spec', () => {
     const terms = glossary.map((g) => g.term);
     expect(terms).toEqual(expect.arrayContaining(['Workspace', 'House', 'Room master', 'Fencing']));
