@@ -104,14 +104,15 @@ providers:
   subq:       { kind: openai_compatible, base_url_env: SUBQ_BASE_URL, api_key_env: SUBQ_API_KEY, systemone: true }
   openrouter: { kind: openai_compatible, base_url_env: OPENROUTER_BASE_URL, api_key_env: OPENROUTER_API_KEY, systemone: true }
 routes:
-  turns.default:  { kind: chat, provider: openrouter, model: anthropic/claude-haiku-5.5, context_window: 128000, max_output_tokens: 16000,
+  turns.default:  { kind: chat, provider: subq, model: subq-savant-1.5, context_window: 4000000, max_output_tokens: 16000, context_tokens: 32000,
+                    selectable: true, drop_params: [temperature], price_usd_per_mtok: { input: <n>, output: <n>, cached_input: <n> } }
+  turns.alt:      { kind: chat, provider: openrouter, model: anthropic/claude-haiku-5.5, context_window: 128000, max_output_tokens: 16000,
                     context_tokens: 32000, selectable: true, price_usd_per_mtok: { input: <n>, output: <n> }, request_extra: { provider: { order: [Anthropic], allow_fallbacks: false } } }
-  turns.savant:   { kind: chat, provider: subq, model: subq-savant-1.4, …, drop_params: [temperature] }  # defined, not used for turns
   judgments.default:  { kind: systemone, provider: subq, model: subq-snap-1.3, systemone_adapter: subq, timeout_ms: 2000, max_output_tokens: 512, fallback: judgments.fallback, price_usd_per_mtok: { input: <n>, output: <n> } }  # a route has price_usd_per_mtok or price_usd_per_call
   judgments.fallback: { kind: systemone, provider: openrouter, model: <configured>, systemone_adapter: chat_json, timeout_ms: 5000, max_output_tokens: 512, price_usd_per_mtok: { input: <n>, output: <n> }, request_extra: { provider: { order: [Anthropic], allow_fallbacks: false } } }
 ```
 
-`turns.default` is the OpenRouter route: the Q-10 fallback applied after S1c, where Savant answered through OpenCode in plain text (finish_reason `stop`, no `tool_calls`) and never called `get` or `reply`, while Haiku 5.5 did. Switching a route is configuration, not code. Boot requires `OPENROUTER_API_KEY` (route in use) and `SUBQ_API_KEY` (the primary judgment route `judgments.default`). Route names carry no provider name, so `core/judgments` and the worker can name them (INV-28).
+`turns.default` is the Savant 1.5 route (Q-10, changed 2026-12-22). Through OpenCode Code Mode, Savant 1.4 answered in plain text (finish_reason `stop`, no `tool_calls`) in S1c, so turns moved to Haiku 5.5 on OpenRouter; Savant 1.5 returned `tool_calls` 3 of 3 in a direct probe and on the live stack made helper requests 10 of 10, ordinary questions 10 of 10 without a task, and draft revisions 10 of 10 (#135). Only temperature 1 is accepted, so the route drops it. Its context window is 4M tokens; `context_tokens` stays 32000. `turns.alt` keeps Haiku 5.5 as a selectable alternative. Switching a route is configuration, not code. Boot requires `SUBQ_API_KEY` (`turns.default` and the primary judgment route `judgments.default`) and `OPENROUTER_API_KEY`: boot counts every selectable route as in use, so `turns.alt` needs it; the fallback route's key alone is optional at boot. Route names carry no provider name, so `core/judgments` and the worker can name them (INV-28).
 
 **Selectable routes (D24).** `selectable: true` (default false, `kind: chat` routes only) marks the routes a person may choose for an agent role (V1-54); `GET /agent-templates` lists their names only. A helper's route is its creator run's route, or the template's default when a person or a PAT creates it (V1-55); it need not be selectable. A run still uses only its pinned definition's route.
 

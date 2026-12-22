@@ -42,7 +42,7 @@ Start prompt: "You are the orchestrator for Koinos. Read docs/STATUS.md, AGENTS.
 ## Needed from the user
 
 - Run the live checklist: [docs/ops/live-checklist.md](ops/live-checklist.md).
-- SubQ funding: the unlimited key ends about Dec 16; judgments (`subq-snap-1.3`) then bill. `OPENROUTER_API_KEY` is also required (turns and judgment fallback).
+- SubQ funding: the unlimited key ends about Dec 16; judgments (`subq-snap-1.3`) then bill. `OPENROUTER_API_KEY` is also required (selectable `turns.alt` and judgment fallback).
 - Off-VM backup destination (`KOINOS_BACKUP_REMOTE`, optional).
 - The VM and the deploy, including production `forge deploy`. Agents never deploy.
 

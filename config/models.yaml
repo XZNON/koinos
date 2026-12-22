@@ -18,8 +18,23 @@ providers:
 routes:
   turns.default:
     kind: chat
+    provider: subq
+    # Agent turns (Q-10, changed 2026-12-22): Savant 1.5 calls tools through OpenCode Code Mode (#135).
+    # Context window is 4000000 tokens (documented); Koinos compiles 32000 and keeps max output at 16000
+    # (the docs state no max output). Only temperature 1 is accepted, so the gateway drops it.
+    # Price is the list price read 2026-12-22 at https://docs.subq.ai/using-the-api/models/ and
+    # https://subq.ai/pricing; the 50% promo until Dec 27 is ignored on purpose so the ceiling stays conservative.
+    model: subq-savant-1.5
+    context_window: 4000000
+    max_output_tokens: 16000
+    context_tokens: 32000
+    selectable: true
+    drop_params: [temperature]
+    price_usd_per_mtok: { input: 0.10, output: 0.50, cached_input: 0.01 }
+  turns.alt:
+    kind: chat
     provider: openrouter
-    # Agent turns (Q-10 fallback): this route called get and reply through OpenCode in S1c.
+    # Selectable alternative for agent turns; it was the default from S1c (Q-10 fallback) until 2026-12-22.
     # Pinned to one upstream so the cited price is the price billed (ruling 9 on #23).
     # Price read 2026-12-10 at https://openrouter.ai/anthropic/claude-haiku-5.5
     # (no cached-input price is shown, so cached tokens are charged at the input price).
@@ -31,18 +46,6 @@ routes:
     price_usd_per_mtok: { input: 0.10, output: 0.50 }
     request_extra:
       provider: { order: [Anthropic], allow_fallbacks: false }
-  turns.savant:
-    kind: chat
-    provider: subq
-    # Kept defined, not used for turns: through OpenCode Code Mode Savant answered in plain text with
-    # finish_reason stop and no tool_calls (S1c, 2026-12-10), so Q-10 moved agent turns to OpenRouter.
-    # https://subq.ai/pricing and https://docs.subq.ai/using-the-api/models/
-    model: subq-savant-1.4
-    context_window: 128000
-    max_output_tokens: 16000
-    context_tokens: 32000
-    drop_params: [temperature]
-    price_usd_per_mtok: { input: 0.10, output: 0.50, cached_input: 0.01 }
   judgments.default:
     kind: systemone
     provider: subq
@@ -61,7 +64,7 @@ routes:
   judgments.fallback:
     kind: systemone
     provider: openrouter
-    # Same pinned model and price as turns.default: https://openrouter.ai/anthropic/claude-haiku-5.5 (read 2026-12-10).
+    # Same pinned model and price as turns.alt: https://openrouter.ai/anthropic/claude-haiku-5.5 (read 2026-12-10).
     model: anthropic/claude-haiku-5.5
     timeout_ms: 5000
     systemone_adapter: chat_json

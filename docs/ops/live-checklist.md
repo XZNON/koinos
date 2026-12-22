@@ -30,7 +30,7 @@ Not normative (S14 ruling 12). The specs in `docs/spec/` decide behaviour; this 
 
 ## B. Real providers (S4c, S7, S8, S12)
 
-Set keys in your local shell only. Judgments use `SUBQ_API_KEY` with `OPENROUTER_API_KEY` as fallback; turns use OpenRouter.
+Set keys in your local shell only. Judgments use `SUBQ_API_KEY` with `OPENROUTER_API_KEY` as fallback; turns use `SUBQ_API_KEY` (Savant 1.5, `turns.default`); `turns.alt` (selectable, so boot requires its key) and the fallback use `OPENROUTER_API_KEY`.
 
 | ID  | Check                           | Steps                                                                                                                                                                                                                                                                                                                       | Expected                                                                                                                                                                                                                            | Record on |
 | --- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
