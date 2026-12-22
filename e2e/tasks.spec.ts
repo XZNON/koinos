@@ -103,6 +103,9 @@ test('tasks: create, assign, accept, report; the result shows on the board, the 
 
   // The result card appears in the room timeline, even in a room with no messages.
   await page.goto(`${roomHref}?panel=tasks`);
+  const activity = page.getByRole('button', { name: /^Activity/ });
+  await expect(activity).toBeVisible({ timeout: 20_000 });
+  if ((await activity.getAttribute('aria-expanded')) !== 'true') await activity.click();
   const event = page
     .getByTestId('timeline-event')
     .filter({ hasText: 'The submit button is hidden on mobile' });
