@@ -48,6 +48,17 @@ export const topics: readonly Topic[] = [
     ],
   },
   {
+    slug: 'sign-in',
+    group: 'start',
+    title: 'Sign in to Koinos',
+    summary: 'Sign in with your email and password; show the password to check it.',
+    body: [
+      'In short: Sign in with the email and password of your Koinos account on the "Sign in to Koinos" page.',
+      'Type your email and password and choose Sign in. Choose Show password at the right of the password box to check what you typed; it then reads Mask password. After you sign in you arrive in your Home.',
+      'You get an account from an invitation link sent by a workspace admin. If you forgot your password, ask an admin for a reset link.',
+    ],
+  },
+  {
     slug: 'house',
     group: 'ideas',
     title: 'House',
@@ -170,6 +181,42 @@ export const topics: readonly Topic[] = [
       "A release is exact text sent from a source room to an audience room, and only the source room's disclosure owner can approve it. Nothing is released automatically, and the asking room sees nothing of the answer until it is released.",
       'A released answer shows "Released from <source room> by <disclosure owner>". If the decision behind it is superseded, it shows "Source updated · re-release pending".',
       "Agents only use sources every member of the answer's audience may read, or a release that covers that audience.",
+    ],
+  },
+  {
+    slug: 'activity',
+    group: 'ideas',
+    title: 'The Activity row in chat',
+    summary: 'Control and agent report lines fold into one closed button under the chat.',
+    body: [
+      'In short: The Activity row is one closed button at the bottom of a room chat that holds the status lines, so the conversation stays easy to read.',
+      'Lines about control (offers, leases, returns) and about agent reports are not mixed into the conversation. They fold into one button at the bottom of the chat, labelled "Activity · N" with the number of lines and the time of the newest one.',
+      'Choose the button to open the list; each line shows its time, and a line that points to something is a link. Choose it again to close the list. The row stays closed unless you opened it, and your choice is remembered for that room until you close the browser tab.',
+      'Messages from people and agents always stay in the conversation itself.',
+    ],
+  },
+  {
+    slug: 'agent-spaces',
+    group: 'ideas',
+    title: 'Agents creating spaces',
+    summary: 'An agent proposes a House and rooms; a person approves, or the workspace allows it.',
+    body: [
+      'In short: An agent can propose a new House and rooms for work, and a person approves them unless the workspace lets agents create them directly.',
+      'An agent always acts for a person. It can propose a House and rooms with a name, a purpose, people, a lead and agents for each room. A proposal creates nothing by itself.',
+      'The workspace setting "Agents can create spaces" has two choices. Ask: a person who may create them approves each proposal. Allow: the rooms are created at once for the person the agent acts for, if that person may create them; otherwise the proposal waits for approval. Admins change it in Admin, on the Houses tab.',
+      'A proposal appears in the Spaces panel of the room where the agent made it. It reads "Proposed by <agent> (Agent) for <person>", shows each room, and has Approve and Decline buttons for people who may decide. After approval, Open <room> links to each new room. The same room also shows a line in its Activity row, and the inbox gets a row that opens the Spaces panel.',
+      'A new room made this way shows its purpose with "Set up by <agent> (Agent)" under the room title. A new House gives the named people an explicit grant, so only they can open its rooms.',
+    ],
+  },
+  {
+    slug: 'workspace-layout',
+    group: 'ideas',
+    title: 'Workspace layout and focus mode',
+    summary: 'Navigation, chat and panels; hide the panels to focus on the chat.',
+    body: [
+      'In short: The workspace shows navigation on the left, the chat in the middle and the room panels at the side, and you can hide the panels to focus on the chat.',
+      'The left navigation lists Home and Inbox under "Workspace", then your Houses with their rooms, and Help, Settings and Admin at the bottom. A private room shows as "Private · <name>", and a room you may only ask shows "(ask only)".',
+      'In a room, the button at the top of the chat reads "Focus on chat" while the panels are shown. Choose it to hide the panels and give the chat the whole width; it then reads "Show panels". On a small screen the panels open on demand with "Show panels".',
     ],
   },
   {
@@ -300,6 +347,38 @@ export const topics: readonly Topic[] = [
       'Add the Koinos MCP server to Claude Code with the claude mcp add line shown, or put the .mcp.json block in your project.',
       'Your external agent claims tasks under a renewable lease. A task it holds shows who claimed it and when the lease ends.',
       'To stop access, revoke the token in Settings.',
+    ],
+  },
+  {
+    slug: 'guide-approve-agent-spaces',
+    group: 'guides',
+    title: 'Approve or decline a space an agent proposed',
+    summary: 'Review the rooms an agent wants to create.',
+    body: [
+      'In short: Open the Spaces panel, read what the agent proposes and choose Approve or Decline.',
+      'Only a person who may create Houses and rooms can decide. Nothing exists until you approve.',
+    ],
+    steps: [
+      'Open the inbox row about the proposal, or open the room and choose the Spaces panel.',
+      'Read the proposal: the House, and for each room its name, purpose, people, lead and agents.',
+      'Choose Approve to create the rooms, or Decline to refuse them. The proposal then shows its new state.',
+      'After an approval, choose Open <room> to go to each new room. Its purpose line says "Set up by <agent> (Agent)".',
+    ],
+  },
+  {
+    slug: 'guide-agent-spaces-setting',
+    group: 'guides',
+    title: 'Choose whether agents can create spaces',
+    summary: 'Set Ask or Allow for the whole workspace.',
+    body: [
+      'In short: An admin chooses in Admin whether agents need approval to create Houses and rooms.',
+      'The setting applies to the whole workspace.',
+    ],
+    steps: [
+      'Open Admin and choose the Houses tab.',
+      'Find "Agents can create spaces".',
+      'Choose Ask so that a person approves each proposal, or Allow so that the rooms are created at once for the person the agent acts for, if they may create them.',
+      'The choice saves when you select it. If it cannot be saved, a message says "Could not save the setting."',
     ],
   },
 ];

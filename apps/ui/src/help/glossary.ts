@@ -436,4 +436,28 @@ export const glossary: readonly GlossaryEntry[] = [
     code: 'notification',
     definition: 'A durable pointer to a subject for one principal, priority P0–P3.',
   },
+  {
+    term: 'Activity row',
+    code: 'chat/TimelineEvents',
+    definition:
+      'The closed "Activity · N" button at the bottom of a room chat; it folds control and agent report lines into one list.',
+  },
+  {
+    term: 'Space proposal',
+    code: 'space_proposal',
+    definition:
+      "An agent's proposal of a House and rooms, shown in the room Spaces panel to Approve or Decline (D25).",
+  },
+  {
+    term: 'Agents can create spaces',
+    code: 'workspace.agentSpaces',
+    definition:
+      'A workspace setting in Admin: Ask (a person approves each proposal) or Allow (created at once for the person the agent acts for).',
+  },
+  {
+    term: 'Focus on chat',
+    code: '—',
+    definition:
+      'A button in a room that hides the panels so the chat has the whole width; it then reads Show panels.',
+  },
 ];
