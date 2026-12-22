@@ -1,5 +1,5 @@
 import { MAX_ADDRESSED_AGENTS } from '@koinos/contracts';
-import { ArrowUp, Info, Lock } from 'lucide-react';
+import { ArrowUp, Check, Info, Lock, Sparkles } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { v7 } from 'uuid';
 import type { FormEvent, KeyboardEvent } from 'react';
@@ -214,50 +214,13 @@ export function Composer({ roomId, actorId }: { roomId: string; actorId: string 
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2 border-t border-line bg-composer p-3">
-      {candidates.length > 0 && (
-        <fieldset className="flex flex-wrap items-center gap-1.5 text-xs">
-          <legend className="sr-only">Address agents</legend>
-          <span className="text-ink-muted">Ask:</span>
-          {candidates.map((c) => {
-            const on = selected.includes(c.id);
-            const full = !on && selected.length >= MAX_ADDRESSED_AGENTS;
-            return (
-              <Button
-                key={c.id}
-                variant={on ? 'primary' : 'secondary'}
-                size="sm"
-                aria-pressed={on}
-                disabled={full}
-                title={full ? `At most ${MAX_ADDRESSED_AGENTS} agents` : undefined}
-                onClick={() => setSelected((cur) => toggleSelection(cur, c.id))}
-                className="rounded-full"
-              >
-                {c.name}
-              </Button>
-            );
-          })}
-        </fieldset>
-      )}
-      {isHome && aboutRooms.length > 0 && (
-        <label className="flex items-center gap-2 text-xs text-ink-muted">
-          About room
-          <Select dense value={aboutRoomId} onChange={(e) => setAboutRoomId(e.target.value)}>
-            <option value="">None</option>
-            {aboutRooms.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-      )}
+    <form onSubmit={submit} className="composer flex flex-col gap-2">
       {suggestions.length > 0 && (
         <ul
           id={LISTBOX_ID}
           role="listbox"
           aria-label="Agents"
-          className="max-h-48 overflow-y-auto overscroll-contain rounded-card border border-transparent bg-surface p-1 text-sm shadow-raised"
+          className="max-h-[min(12rem,25dvh)] overflow-y-auto overscroll-contain rounded-card border border-transparent bg-surface p-1 text-sm shadow-raised"
         >
           {suggestions.map((c, i) => (
             <li
@@ -281,7 +244,10 @@ export function Composer({ roomId, actorId }: { roomId: string; actorId: string 
         </ul>
       )}
       {queue.messages.length > 0 && (
-        <ul aria-label="Not yet posted" className="flex flex-col gap-1 text-sm text-ink-muted">
+        <ul
+          aria-label="Not yet posted"
+          className="flex max-h-[25dvh] flex-col gap-1 overflow-y-auto overscroll-contain text-sm text-ink-muted"
+        >
           {queue.messages.map((m, i) => {
             const failed = i === 0 && queue.phase === 'failed';
             return (
@@ -314,7 +280,7 @@ export function Composer({ roomId, actorId }: { roomId: string; actorId: string 
       )}
       <div
         data-tour="composer"
-        className="flex items-end gap-2 rounded-container border border-field-line bg-surface p-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent"
+        className="composer-box rounded-container border border-field-line bg-composer"
       >
         <textarea
           ref={area}
@@ -327,8 +293,8 @@ export function Composer({ roomId, actorId }: { roomId: string; actorId: string 
               ? `${LISTBOX_ID}-${suggestions[activeIndex].id}`
               : undefined
           }
-          placeholder="Write to the room. Use @ to ask an agent."
-          className="max-h-[200px] min-h-9 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-ink-strong outline-none placeholder:text-ink-muted"
+          placeholder={candidates.length ? 'Write a message or use @…' : 'Write a message…'}
+          className="block w-full max-h-[200px] min-h-10 min-w-0 resize-none bg-transparent px-2 py-1.5 text-sm text-ink-strong outline-none placeholder:text-ink-muted"
           value={text}
           onChange={(e) => {
             setText(e.target.value);
@@ -338,17 +304,66 @@ export function Composer({ roomId, actorId }: { roomId: string; actorId: string 
           onKeyDown={onKeyDown}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
         />
-        <IconButton
-          type="submit"
-          variant="primary"
-          label="Send"
-          disabled={text.trim().length === 0 || tooMany}
-          className="rounded-full"
-        >
-          <ArrowUp aria-hidden size={16} strokeWidth={2} absoluteStrokeWidth />
-        </IconButton>
+        <div className="flex items-end justify-between gap-2">
+          <div className="composer-tools flex min-w-0 flex-wrap items-center gap-2">
+            {candidates.length > 0 && (
+              <fieldset className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
+                <legend className="sr-only">Address agents</legend>
+                <span className="text-ink-muted">Ask:</span>
+                {candidates.map((c) => {
+                  const on = selected.includes(c.id);
+                  const full = !on && selected.length >= MAX_ADDRESSED_AGENTS;
+                  return (
+                    <Button
+                      key={c.id}
+                      variant={on ? 'primary' : 'secondary'}
+                      size="sm"
+                      aria-pressed={on}
+                      disabled={full}
+                      title={full ? `At most ${MAX_ADDRESSED_AGENTS} agents` : undefined}
+                      onClick={() => setSelected((cur) => toggleSelection(cur, c.id))}
+                      className="agent-pick rounded-full"
+                    >
+                      {on ? (
+                        <Check aria-hidden size={14} absoluteStrokeWidth />
+                      ) : (
+                        <Sparkles aria-hidden size={14} absoluteStrokeWidth strokeWidth={1.5} />
+                      )}
+                      <span className="truncate">{c.name}</span>
+                    </Button>
+                  );
+                })}
+              </fieldset>
+            )}
+            {isHome && aboutRooms.length > 0 && (
+              <label className="flex min-w-0 items-center gap-2 text-xs whitespace-nowrap text-ink-muted">
+                About room
+                <Select dense value={aboutRoomId} onChange={(e) => setAboutRoomId(e.target.value)}>
+                  <option value="">None</option>
+                  {aboutRooms.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            )}
+          </div>
+          <IconButton
+            type="submit"
+            variant="primary"
+            label="Send"
+            disabled={text.trim().length === 0 || tooMany}
+            className="send-action rounded-full"
+            title="Send"
+          >
+            <ArrowUp aria-hidden size={16} strokeWidth={2} absoluteStrokeWidth />
+          </IconButton>
+        </div>
       </div>
-      <p className="px-1 text-xs text-ink-muted">Enter to send, Shift+Enter for a new line</p>
+      <p className="composer-hint text-center text-xs text-ink-muted">
+        Enter to send, Shift+Enter for a new line
+      </p>
       {detail.data && !detail.data.viewerCan.control && (
         <p
           data-testid="read-only-hint"

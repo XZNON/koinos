@@ -14,6 +14,7 @@ import { AmberBar } from './AmberBar.js';
 import { RateLimitNote } from './RateLimitNote.js';
 import { DemoBadge } from './DemoBadge.js';
 import { InboxBell } from './InboxBell.js';
+import { Jump } from './Jump.js';
 import { Nav } from './Nav.js';
 import { PersonaSwitcher } from './PersonaSwitcher.js';
 import { useIsDesktop } from './useIsDesktop.js';
@@ -83,9 +84,9 @@ export function Shell() {
     <div className="flex h-dvh flex-col bg-app">
       <header
         inert={drawerOpen}
-        className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line bg-header px-2 sm:gap-4 sm:px-4"
+        className="workspace-header flex shrink-0 items-center justify-between border-b border-line bg-header"
       >
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <div className="workspace-name flex min-w-0 items-center gap-2 sm:gap-3">
           <IconButton
             ref={menuButton}
             label="Open menu"
@@ -95,15 +96,16 @@ export function Shell() {
           >
             <Menu aria-hidden size={16} strokeWidth={1.5} absoluteStrokeWidth />
           </IconButton>
-          <Wordmark className="shrink-0 text-sm" wordClassName="max-sm:sr-only" />
-          <span aria-hidden className="h-4 w-px shrink-0 bg-line max-sm:hidden" />
+          <Wordmark size={27} className="shrink-0 text-[22px]" wordClassName="max-sm:sr-only" />
+          <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-line max-sm:hidden" />
           <span className="truncate text-sm font-medium text-ink-strong">
             {session.data.workspace.name}
           </span>
           <WorkspaceSwitcher />
           <DemoBadge />
         </div>
-        <div className="flex shrink-0 items-center gap-1 text-sm sm:gap-2">
+        <Jump disabled={drawerOpen} />
+        <div className="workspace-tools flex items-center gap-1 text-sm sm:gap-2">
           <PersonaSwitcher />
           <InboxBell />
           <ThemeToggle />
@@ -116,19 +118,22 @@ export function Shell() {
           </NavLink>
           <span aria-hidden className="h-4 w-px bg-line max-sm:hidden" />
           <span className="flex items-center gap-2 text-ink-strong">
-            <Avatar name={session.data.actor.displayName} id={session.data.actor.id} size={24} />
-            <span className="max-md:sr-only">{session.data.actor.displayName}</span>
+            <Avatar name={session.data.actor.displayName} id={session.data.actor.id} size={30} />
+            <span className="max-w-32 truncate font-medium max-lg:sr-only">
+              {session.data.actor.displayName}
+            </span>
           </span>
           {!isForge && (
             <Button
               variant="ghost"
               size="sm"
-              className="max-md:size-7 max-md:px-0"
+              title="Sign out"
+              className="size-8 px-0"
               disabled={signOut.isPending}
               onClick={() => signOut.mutate()}
             >
               <LogOut aria-hidden size={14} strokeWidth={1.5} absoluteStrokeWidth />
-              <span className="max-md:sr-only">Sign out</span>
+              <span className="sr-only">Sign out</span>
             </Button>
           )}
         </div>

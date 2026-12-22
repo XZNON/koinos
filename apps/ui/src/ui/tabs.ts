@@ -8,8 +8,8 @@ export function tabClass(active: boolean, extra?: string): string {
   return cx(
     '-mb-px rounded-t-control border-b-2 px-3 py-2 text-sm',
     active
-      ? 'border-accent font-medium text-ink-strong'
-      : 'border-transparent text-ink-muted hover:text-ink-strong',
+      ? 'border-accent font-semibold text-accent-ink'
+      : 'border-transparent text-ink-muted hover:bg-sunken hover:text-ink-strong',
     extra,
   );
 }

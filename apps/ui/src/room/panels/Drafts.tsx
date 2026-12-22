@@ -77,7 +77,7 @@ export function Drafts({ roomId }: { roomId: string }) {
   const canCreate = Boolean(room.data && isController(room.data, session.data?.actor.id));
   const newDraft =
     canCreate && !creating ? (
-      <Button variant="secondary" size="sm" onClick={() => setCreating(true)}>
+      <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
         <Plus aria-hidden size={16} strokeWidth={2} absoluteStrokeWidth />
         New draft
       </Button>

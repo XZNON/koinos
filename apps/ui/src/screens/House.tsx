@@ -1,4 +1,4 @@
-import { Lock } from 'lucide-react';
+import { ArrowUpRight, Hash, Lock } from 'lucide-react';
 import { HouseRoster } from '../agents/HouseRoster.js';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
@@ -68,9 +68,9 @@ export function House() {
   const isHouseAdmin = Boolean(data.myGrant?.isAdmin) || Boolean(session.data?.isAdmin);
 
   return (
-    <section className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-6">
+    <section className="workspace-page mx-auto flex w-full max-w-4xl flex-col gap-6 p-6">
       <div className="flex items-center gap-2">
-        <h1 className="text-lg font-semibold text-ink-strong">{data.name}</h1>
+        <h1 className="page-title text-ink-strong">{data.name}</h1>
         <InfoTip screen="this House" topic="house">
           A House is a project or group: members with grants, rooms, shared decisions and an agent
           roster. A full grant covers every non-private room of the House, including rooms created
@@ -111,17 +111,34 @@ export function House() {
               <li key={room.id} data-testid="house-room">
                 <Card
                   interactive={room.access === 'direct'}
-                  className="relative flex items-center justify-between gap-2 p-3 text-sm"
+                  className="room-tile relative flex flex-col items-start gap-4 p-4 text-sm"
                 >
+                  <div className="flex w-full items-center justify-between">
+                    <span className="room-mark">
+                      {room.access === 'direct' && room.kind !== 'private' ? (
+                        <Hash aria-hidden size={16} absoluteStrokeWidth />
+                      ) : (
+                        <Lock aria-hidden size={16} absoluteStrokeWidth />
+                      )}
+                    </span>
+                    {room.access === 'direct' && (
+                      <ArrowUpRight
+                        className="text-ink-muted"
+                        aria-hidden
+                        size={16}
+                        absoluteStrokeWidth
+                      />
+                    )}
+                  </div>
                   {room.access === 'direct' ? (
                     <Link
                       to={`/rooms/${room.id}`}
-                      className="min-w-0 truncate font-medium text-ink-strong after:absolute after:inset-0 after:rounded-card"
+                      className="max-w-full font-semibold text-ink-strong hover:text-accent-ink after:absolute after:inset-0 after:rounded-card"
                     >
                       {room.name}
                     </Link>
                   ) : (
-                    <span className="min-w-0 truncate font-medium text-ink-muted">{room.name}</span>
+                    <span className="max-w-full font-medium text-ink-muted">{room.name}</span>
                   )}
                   <Badge tone={room.access === 'direct' ? 'neutral' : 'warning'}>
                     {room.access !== 'direct' && (

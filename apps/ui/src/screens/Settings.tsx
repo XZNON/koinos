@@ -88,9 +88,9 @@ function UseOutsideJira() {
 /** Settings (10 §2): personal access tokens (S11) and, in Forge, linking an outside account. */
 export function Settings() {
   return (
-    <div className="mx-auto w-full max-w-4xl p-6">
+    <div className="workspace-page settings-page mx-auto w-full max-w-3xl p-6">
       <div className="flex items-center gap-2">
-        <h1 className="text-lg font-semibold text-ink-strong">Settings</h1>
+        <h1 className="page-title text-ink-strong">Settings</h1>
         <InfoTip screen="access tokens" topic="tokens">
           A personal access token lets your own MCP client, such as Claude Code, join as an external
           agent acting for you. The token and its configuration are shown once, and you can revoke a

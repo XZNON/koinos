@@ -61,8 +61,8 @@ export function HandoffOffer() {
   const targetPath = h.target.kind === 'task' ? `/tasks/${h.target.id}` : `/rooms/${h.roomId}`;
 
   return (
-    <article className="mx-auto flex max-w-xl flex-col gap-4 p-6 text-sm text-ink">
-      <h1 className="text-xl font-semibold text-ink-strong">
+    <article className="workspace-page mx-auto flex max-w-xl flex-col gap-4 p-6 text-sm text-ink">
+      <h1 className="detail-title text-ink-strong">
         {h.kind === 'lease' ? 'Control lease' : 'Transfer of ownership'}
       </h1>
       <Panel>

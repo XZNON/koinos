@@ -5,7 +5,8 @@ const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 
 /** `--color-x: oklch(L C H);` declarations inside the block that starts at `marker`. */
 function tokens(marker: string, base: Record<string, string> = {}): Record<string, string> {
-  const at = css.indexOf(marker);
+  // An example selector in a comment must never redirect the dark tests to the light block.
+  const at = css.indexOf('\n' + marker + ' {');
   if (at < 0) throw new Error(`no block ${marker}`);
   const open = css.indexOf('{', at);
   let depth = 0;
