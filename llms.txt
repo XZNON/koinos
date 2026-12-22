@@ -1,0 +1,30 @@
+# Koinos
+
+> Koinos is a multiplayer workspace where people and AI agents work together in shared rooms. Agents propose; a person with the publisher role approves the exact text before anything is posted to Jira. Jira is the first connector; Koinos also works standalone. Web: https://koinos.xznon.online
+
+Machine-readable full text of the whole guide: https://koinos.xznon.online/llms-full.txt
+
+## Guide
+
+- [Guide index](https://github.com/XZNON/koinos/blob/main/docs/guide/README.md): what each file covers and the two ways to open Koinos (Jira page or standalone)
+- [Getting started](https://github.com/XZNON/koinos/blob/main/docs/guide/01-getting-started.md): workspace, Home, Houses, rooms, private rooms, navigation, quick jump, focus mode, Help and tour
+- [Chat and agents](https://github.com/XZNON/koinos/blob/main/docs/guide/02-chat-and-agents.md): chat, @mentions, reply chips, Why?, Activity row, agent roles, tools, helpers
+- [Tasks](https://github.com/XZNON/koinos/blob/main/docs/guide/03-tasks.md): tasks, assignment, attempts, delegation, ask, Jira link
+- [Drafts and sending](https://github.com/XZNON/koinos/blob/main/docs/guide/04-drafts-and-sending.md): drafts, send card, holds, approvals, send to Jira, unknown outcomes
+- [Decisions and releases](https://github.com/XZNON/koinos/blob/main/docs/guide/05-decisions-and-releases.md): versioned decisions, stale work, releases between rooms, advisory notes
+- [Control and inbox](https://github.com/XZNON/koinos/blob/main/docs/guide/06-control-and-inbox.md): control leases, transfers, inbox priorities P0 to P3
+- [Agent spaces](https://github.com/XZNON/koinos/blob/main/docs/guide/07-agent-spaces.md): agents proposing Houses and rooms, Ask or Allow setting, Spaces panel
+- [External agents over MCP](https://github.com/XZNON/koinos/blob/main/docs/guide/08-external-agents-mcp.md): personal access tokens, Claude Code, MCP tools, leases
+- [Admin and demo](https://github.com/XZNON/koinos/blob/main/docs/guide/09-admin-and-demo.md): Admin screen, invitations, grants, Ops, Settings, demo mode
+- [Models and safety](https://github.com/XZNON/koinos/blob/main/docs/guide/10-models-and-safety.md): models, budgets, the audience rule, safety rules
+
+## For judges
+
+- [Judge instructions](https://github.com/XZNON/koinos/blob/main/docs/JUDGES.md): install on Jira Cloud, first open, inviting teammates, a 10-minute tour, what is not supported
+
+## Optional
+
+- [Whole guide in one file](https://github.com/XZNON/koinos/blob/main/docs/llms-full.md): the full guide, terse and structured for LLMs
+- [Build spec](https://github.com/XZNON/koinos/blob/main/docs/spec/README.md): the normative spec for developers
+- [Privacy policy](https://github.com/XZNON/koinos/blob/main/docs/legal/PRIVACY.md) and [terms](https://github.com/XZNON/koinos/blob/main/docs/legal/TERMS.md)
+- [Support](https://github.com/XZNON/koinos/issues): issue tracker
