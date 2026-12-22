@@ -29,7 +29,7 @@ cp ops/.env.example ops/.env
 chmod 600 ops/env/*.env ops/.env
 ```
 
-Fill every name marked required. Secrets: `openssl rand -base64 32`. `KOINOS_SERVICE_TOKEN` is the same value in `web.env` and `worker.env`. `SUBQ_API_KEY` and `OPENROUTER_API_KEY` are both required for the shipped `config/models.yaml`. The password inside `DATABASE_URL` is `POSTGRES_PASSWORD`. Rotate by editing the files and `docker compose up -d web worker`.
+Fill every name marked required. Secrets: `openssl rand -base64 32`. `KOINOS_SERVICE_TOKEN` is the same value in `web.env` and `worker.env`. `SUBQ_API_KEY` (agent turns and primary judgments) and `OPENROUTER_API_KEY` (`judgments.fallback`) are both required for the shipped `config/models.yaml`. The password inside `DATABASE_URL` is `POSTGRES_PASSWORD`. Rotate by editing the files and `docker compose up -d web worker`.
 
 ## 4. Deploy (12 section 9)
 
