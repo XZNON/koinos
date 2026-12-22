@@ -15,6 +15,7 @@ export const TOOL_NAMES = [
   'report',
   'propose_send',
   'direct_task',
+  'propose_space',
 ] as const;
 export const ToolName = z.enum(TOOL_NAMES);
 export type ToolName = z.infer<typeof ToolName>;

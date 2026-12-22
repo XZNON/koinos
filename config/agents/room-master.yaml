@@ -16,6 +16,7 @@ tool_grant:
     ask,
     propose_send,
     direct_task,
+    propose_space,
   ]
 direction: >-
   Keep answers short and grounded in the room's own sources. Say when you do not know.

@@ -13,6 +13,10 @@ export const DRAFT_RULE_NO_SAVE =
 export const DELEGATE_RULE =
   'When the person asks you to get a helper or hand work to an agent, call delegate first, then reply naming the task.';
 
+/** Space rule of a reply run whose grant has `propose_space` (D25): one call, and no claim before the result. */
+export const SPACE_RULE =
+  'When people ask you to set up a House or rooms, call propose_space once with every room, then reply saying whether they were created or are waiting for approval. Never say a room exists unless propose_space returned state approved.';
+
 /** Section 2: the run frame: trigger or task, acting-for person, read-only flag, tool grant, usage rules. */
 export const frameSection: Section = {
   name: 'frame',
@@ -35,6 +39,7 @@ export const frameSection: Section = {
             ]),
         ...(task ? [] : [toolGrant.includes('save_draft') ? DRAFT_RULE_SAVE : DRAFT_RULE_NO_SAVE]),
         ...(!task && toolGrant.includes('delegate') ? [DELEGATE_RULE] : []),
+        ...(!task && toolGrant.includes('propose_space') ? [SPACE_RULE] : []),
         'Never say you did something you did not do. Say so when a source is missing.',
       ]
         .filter(Boolean)

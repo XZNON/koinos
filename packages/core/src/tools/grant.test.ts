@@ -13,6 +13,7 @@ const ALL = [
   'report',
   'propose_send',
   'direct_task',
+  'propose_space',
 ];
 const base = { definitionGrant: ALL, readOnly: false, home: false, roomMaster: true };
 
@@ -23,6 +24,15 @@ describe('replyRunGrant', () => {
     for (const t of ['delegate', 'ask', 'propose_send', 'direct_task']) {
       expect(grant).not.toContain(t);
     }
+  });
+
+  it('INV-06 INV-10 propose_space is never in a Home run or a read-only run, and a definition without it never gets it', () => {
+    expect(replyRunGrant({ ...base, home: true })).not.toContain('propose_space');
+    expect(replyRunGrant({ ...base, readOnly: true })).not.toContain('propose_space');
+    expect(
+      replyRunGrant({ ...base, definitionGrant: ALL.filter((t) => t !== 'propose_space') }),
+    ).not.toContain('propose_space');
+    expect(replyRunGrant(base)).toContain('propose_space');
   });
 
   it('read-only → exactly {get, reply}', () => {

@@ -11,4 +11,5 @@ export const PLACES_OPS = [
   'house.create',
   'house.grants.set',
   'principal.list',
+  'workspace.settings.set',
 ] as const;

@@ -6,7 +6,7 @@ import {
   type HouseSummaryDto,
   type SetGrantBody,
 } from '@koinos/contracts';
-import type { Db } from '@koinos/db';
+import type { Db, Tx } from '@koinos/db';
 import { sql } from 'kysely';
 import type { Actor } from '../authz/actor.js';
 import { buildAgentDtos } from '../agents/read.js';
@@ -99,6 +99,39 @@ export async function getHouse(db: Db, actor: Actor, houseId: string): Promise<H
   };
 }
 
+/**
+ * Creates a House in the caller's transaction: `house.create` is checked here too, and the actor
+ * becomes its admin with a full grant. Shared by `POST /houses` and an approved space proposal (D25).
+ */
+export async function createHouseTx(
+  tx: Tx,
+  actor: Actor,
+  name: string,
+  spaceProposalId?: string,
+): Promise<string> {
+  check(actor, 'house.create', { kind: 'workspace', workspaceId: actor.workspaceId });
+  const house = await tx
+    .insertInto('house')
+    .values({
+      workspace_id: actor.workspaceId,
+      name,
+      space_proposal_id: spaceProposalId ?? null,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await tx
+    .insertInto('house_grant')
+    .values({
+      workspace_id: actor.workspaceId,
+      house_id: house.id,
+      principal_id: actor.principalId,
+      level: 'full',
+      is_admin: true,
+    })
+    .execute();
+  return house.id;
+}
+
 /** `POST /houses`: a workspace admin creates a House and becomes its full-grant admin. */
 export function createHouseCommand(
   db: Db,
@@ -119,22 +152,8 @@ export function createHouseCommand(
       body,
     },
     async (tx) => {
-      const house = await tx
-        .insertInto('house')
-        .values({ workspace_id: actor.workspaceId, name: body.name })
-        .returning('id')
-        .executeTakeFirstOrThrow();
-      await tx
-        .insertInto('house_grant')
-        .values({
-          workspace_id: actor.workspaceId,
-          house_id: house.id,
-          principal_id: actor.principalId,
-          level: 'full',
-          is_admin: true,
-        })
-        .execute();
-      return { status: 201, body: await getHouse(tx, actor, house.id) };
+      const houseId = await createHouseTx(tx, actor, body.name);
+      return { status: 201, body: await getHouse(tx, actor, houseId) };
     },
   );
 }

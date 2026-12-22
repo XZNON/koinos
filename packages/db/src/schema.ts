@@ -225,6 +225,7 @@ export interface Hold {
 }
 
 export interface House {
+  space_proposal_id: string | null;
   created_at: Generated<Timestamp>;
   director_agent_id: string | null;
   id: Generated<string>;
@@ -415,6 +416,8 @@ export interface Room {
   name: string;
   origin_task_id: string | null;
   owner_principal_id: string | null;
+  purpose: string | null;
+  space_proposal_id: string | null;
   ownership_generation: Generated<number>;
   status: Generated<string>;
   workspace_id: string;
@@ -454,6 +457,26 @@ export interface Run {
   token_hash: Buffer | null;
   token_revoked_at: Timestamp | null;
   tool_grant: Generated<string[]>;
+  workspace_id: string;
+}
+
+export interface SpaceProposal {
+  acting_for_principal_id: string;
+  created_at: Generated<Timestamp>;
+  created_house_id: string | null;
+  created_room_ids: Generated<string[]>;
+  created_via: string | null;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  fell_back: Generated<boolean>;
+  house_id: string | null;
+  id: Generated<string>;
+  new_house_name: string | null;
+  proposed_by: string;
+  proposed_in_run_id: string | null;
+  room_id: string;
+  rooms: Json;
+  state: Generated<string>;
   workspace_id: string;
 }
 
@@ -520,6 +543,7 @@ export interface UserAccount {
 }
 
 export interface Workspace {
+  agent_spaces: Generated<string>;
   created_at: Generated<Timestamp>;
   demo_mode: Generated<boolean>;
   id: Generated<string>;
@@ -557,6 +581,7 @@ export interface DB {
   room: Room;
   room_member: RoomMember;
   run: Run;
+  space_proposal: SpaceProposal;
   spend_day: SpendDay;
   task: Task;
   task_dependency: TaskDependency;

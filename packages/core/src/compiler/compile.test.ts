@@ -441,6 +441,27 @@ describe('compile: draft rule (08 §2 frame)', () => {
   });
 });
 
+describe('compile: space rule (08 §2 frame, D25)', () => {
+  const RULE = 'call propose_space once with every room';
+
+  it('a reply run with propose_space carries the rule', () => {
+    const r = compile(snapshot({ toolGrant: ['get', 'reply', 'propose_space'] }));
+    const ctx = r.ok ? r.context : '';
+    expect(ctx).toContain(RULE);
+    expect(ctx).toContain('Never say a room exists unless propose_space returned state approved.');
+  });
+
+  it('a run without propose_space does not', () => {
+    for (const over of [
+      { readOnly: true, toolGrant: ['get', 'reply'] },
+      { toolGrant: ['get', 'reply', 'delegate'] },
+    ]) {
+      const r = compile(snapshot(over));
+      expect(r.ok ? r.context : '').not.toContain(RULE);
+    }
+  });
+});
+
 describe('compile: delegate rule (08 §2 frame)', () => {
   const RULE = 'call delegate first, then reply naming the task';
 

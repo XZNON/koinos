@@ -8,6 +8,7 @@ import {
   releaseTaskTool,
   renewLeaseTool,
 } from './attempts.js';
+import { patProposeSpaceTool } from './spaces.js';
 import {
   patAskTool,
   patDelegateTool,
@@ -81,4 +82,5 @@ export const PAT_TOOLS: readonly PatTool[] = [
   patDelegateTool,
   patProposeDecisionTool,
   patAskTool,
+  patProposeSpaceTool,
 ];
